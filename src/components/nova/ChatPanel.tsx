@@ -742,7 +742,8 @@ function ChatThread({
   }
 
   useEffect(() => {
-    if (bottomRef.current?.getClientRects().length) bottomRef.current.scrollIntoView({ behavior: "smooth" });
+    const container = bottomRef.current?.parentElement;
+    if (container?.getClientRects().length) container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [messages, busy]);
 
   useEffect(() => {
@@ -1238,7 +1239,7 @@ function ChatThread({
             type="submit"
             size="icon"
             disabled={busy || editing || (!attached && !input.trim())}
-            className="glow shrink-0"
+            className="glow mr-12 shrink-0"
           >
             {busy || editing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
           </Button>
