@@ -100,13 +100,14 @@ export function HelpAssistant() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Help Assistant"
-        className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform hover:scale-105"
+        aria-expanded={open}
+        className="fixed right-4 top-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform hover:scale-105"
       >
         {open ? <X className="h-5 w-5" /> : <LifeBuoy className="h-5 w-5" />}
       </button>
 
       {open && (
-        <div className="fixed bottom-20 right-4 z-50 flex h-[28rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="fixed right-4 top-20 z-50 flex h-[min(28rem,calc(100dvh-6rem))] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           <header className="flex items-center gap-2 border-b border-border bg-primary/10 px-4 py-3">
             <LifeBuoy className="h-5 w-5 text-primary" />
             <div className="min-w-0">
@@ -121,8 +122,8 @@ export function HelpAssistant() {
             {msgs.length === 0 && (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  Hello! Tell me what you want to do — I'll open that page and guide you step by step
-                  sikha dunga. Misal:
+                  Hello! Tell me what you want to do — I'll open that page and guide you step by step.
+                  For example:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {SUGGESTIONS.map((s) => (
@@ -203,7 +204,7 @@ export function HelpAssistant() {
                       className="mt-2 inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
                     >
                       <ExternalLink className="h-3 w-3" />
-                      Page kholo
+                      Open page
                     </button>
                   </div>
                 </div>

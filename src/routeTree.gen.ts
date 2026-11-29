@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AboutProjectRouteImport } from './routes/about-project'
 import { Route as AccountDeletionRouteImport } from './routes/account-deletion'
 import { Route as AndroidAppRouteImport } from './routes/android-app'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -90,6 +91,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutProjectRoute = AboutProjectRouteImport.update({
+  id: '/about-project',
+  path: '/about-project',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountDeletionRoute = AccountDeletionRouteImport.update({
@@ -425,6 +431,7 @@ const ApiPublicJobsDailyReportRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/about-project': typeof AboutProjectRoute
   '/account-deletion': typeof AccountDeletionRoute
   '/android-app': typeof AndroidAppRoute
   '/auth': typeof AuthRoute
@@ -494,6 +501,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/about-project': typeof AboutProjectRoute
   '/account-deletion': typeof AccountDeletionRoute
   '/android-app': typeof AndroidAppRoute
   '/auth': typeof AuthRoute
@@ -565,6 +573,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
+  '/about-project': typeof AboutProjectRoute
   '/account-deletion': typeof AccountDeletionRoute
   '/android-app': typeof AndroidAppRoute
   '/auth': typeof AuthRoute
@@ -636,6 +645,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/about-project'
     | '/account-deletion'
     | '/android-app'
     | '/auth'
@@ -705,6 +715,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/about-project'
     | '/account-deletion'
     | '/android-app'
     | '/auth'
@@ -775,6 +786,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/about'
+    | '/about-project'
     | '/account-deletion'
     | '/android-app'
     | '/auth'
@@ -846,6 +858,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
+  AboutProjectRoute: typeof AboutProjectRoute
   AccountDeletionRoute: typeof AccountDeletionRoute
   AndroidAppRoute: typeof AndroidAppRoute
   AuthRoute: typeof AuthRoute
@@ -920,6 +933,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about-project': {
+      id: '/about-project'
+      path: '/about-project'
+      fullPath: '/about-project'
+      preLoaderRoute: typeof AboutProjectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account-deletion': {
@@ -1430,6 +1450,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
+  AboutProjectRoute: AboutProjectRoute,
   AccountDeletionRoute: AccountDeletionRoute,
   AndroidAppRoute: AndroidAppRoute,
   AuthRoute: AuthRoute,

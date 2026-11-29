@@ -45,7 +45,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
-import { VoiceModal, getSpeechRecognition } from "@/components/nova/VoiceModal";
+import { composeVoiceText, finalTranscript, getSpeechRecognition, SILENCE_MS, type SpeechRecognitionLike } from "@/lib/voice-turn";
 import { useLanguage } from "@/i18n/LanguageContext";
 import type { TranslationKey } from "@/i18n/translations";
 import { paintingFromSpace } from "@/lib/free-painting";
@@ -501,7 +501,14 @@ function ChatThread({
   const composerPlaceholder = attached ? t("imageInstruction") : t("askNewQuestion");
   const bottomRef = useRef<HTMLDivElement>(null);
   const convRef = useRef<string | null>(conversationId);
-  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const activeComposerPlaceholder = voiceListening ? t("voiceTypingListening") : composerPlaceholder;
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const voiceBaseRef = useRef("");
+  const voiceTranscriptRef = useRef("");
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceStartRef = useRef<() => void>(() => {});
+  const voiceSubmitRef = useRef<(text: string) => void>(() => {});
   const [githubOpen, setGithubOpen] = useState(false);
   const [vercelOpen, setVercelOpen] = useState(false);
   useEffect(() => {
@@ -510,7 +517,7 @@ function ChatThread({
     const resize = () => {
       const value = textarea.value;
       // Measure the wrapped placeholder too, including on narrow phones.
-      if (!value) textarea.value = composerPlaceholder;
+      if (!value) textarea.value = activeComposerPlaceholder;
       textarea.style.height = "0px";
       textarea.style.height = `${Math.min(160, Math.max(44, textarea.scrollHeight + 2))}px`;
       textarea.value = value;
@@ -524,19 +531,18 @@ function ChatThread({
     });
     observer.observe(textarea);
     return () => observer.disconnect();
-  }, [input, composerPlaceholder]);
+  }, [input, activeComposerPlaceholder]);
   useEffect(() => {
     const h = (e: Event) => {
       const d = (e as CustomEvent<{ prefill?: string; voice?: boolean; github?: boolean }>).detail;
       if (d?.prefill) setInput(d.prefill);
-      if (d?.voice) setVoiceOpen(true);
+      if (d?.voice) voiceStartRef.current();
       if (d?.github) setGithubOpen(true);
     };
     window.addEventListener(CHAT_ACTION_EVT, h);
     return () => window.removeEventListener(CHAT_ACTION_EVT, h);
   }, []);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const voiceResolveRef = useRef<((text: string) => void) | null>(null);
   const voiceQuestionRef = useRef("");
 
   // AI jawab ko awaaz me sunao (browser ka speechSynthesis).
@@ -660,10 +666,6 @@ function ChatThread({
       const usedTool = (message.parts ?? []).some((p) => String(p.type).startsWith("tool-"));
       if (cacheQ && text && !usedTool && cacheQ.length <= 500) writeVoiceCache(cacheQ, lang, text, userId);
       voiceQuestionRef.current = "";
-      if (voiceResolveRef.current) {
-        voiceResolveRef.current(text || t("aiNoReply"));
-        voiceResolveRef.current = null;
-      }
       const id = convRef.current;
       // Preserve project/review references; builds stay in Chat until the user chooses an action.
       const projects: string[] = [], reviews: string[] = [];
@@ -695,6 +697,7 @@ function ChatThread({
   const busy = status === "submitted" || status === "streaming";
   const submitRef = useRef(submit);
   submitRef.current = submit;
+  voiceSubmitRef.current = (text) => { void submit(text); };
   const stopRef = useRef(stop);
   stopRef.current = stop;
   const publishedActivityRef = useRef("");
@@ -865,6 +868,91 @@ function ChatThread({
     }
     return answer;
   }
+
+  function clearVoiceTimer() {
+    if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
+    voiceTimerRef.current = null;
+  }
+
+  function completeVoiceTyping(shouldSubmit: boolean) {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    clearVoiceTimer();
+    recognitionRef.current = null;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    try { recognition.abort(); } catch { /* already stopped */ }
+    setVoiceListening(false);
+    const typed = voiceBaseRef.current;
+    const dictated = voiceTranscriptRef.current.trim();
+    voiceBaseRef.current = "";
+    voiceTranscriptRef.current = "";
+    if (shouldSubmit && dictated) {
+      const value = composeVoiceText(typed, dictated);
+      setInput("");
+      voiceSubmitRef.current(value);
+      return;
+    }
+    setInput(typed);
+    if (shouldSubmit && !dictated) toast.error(t("voiceTypingNoSpeech"));
+  }
+
+  function finishVoiceTyping() {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    clearVoiceTimer();
+    try { recognition.stop(); } catch { completeVoiceTyping(true); }
+  }
+
+  function startVoiceTyping() {
+    if (recognitionRef.current || busy || editing) return;
+    const Recognition = getSpeechRecognition();
+    if (!Recognition) {
+      toast.error(t("voiceTypingUnsupported"));
+      return;
+    }
+    const recognition = new Recognition();
+    recognitionRef.current = recognition;
+    voiceBaseRef.current = input;
+    voiceTranscriptRef.current = "";
+    recognition.lang = { en: "en-US", ur: "ur-PK", hi: "hi-IN", ar: "ar-SA" }[lang] ?? "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      voiceTranscriptRef.current = finalTranscript(voiceTranscriptRef.current, event.results, event.resultIndex);
+      setInput(composeVoiceText(voiceBaseRef.current, voiceTranscriptRef.current));
+      clearVoiceTimer();
+      voiceTimerRef.current = window.setTimeout(finishVoiceTyping, SILENCE_MS);
+    };
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      if (event?.error === "not-allowed") toast.error("Microphone permission blocked");
+      completeVoiceTyping(event?.error === "no-speech");
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) completeVoiceTyping(true);
+    };
+    setVoiceListening(true);
+    try { recognition.start(); } catch {
+      toast.error(t("voiceTypingUnsupported"));
+      completeVoiceTyping(false);
+    }
+  }
+  voiceStartRef.current = startVoiceTyping;
+
+  useEffect(() => () => {
+    clearVoiceTimer();
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try { recognition.abort(); } catch { /* already stopped */ }
+    }
+  }, []);
 
   return (
     <div className="genesis-chat flex min-h-0 flex-1 flex-col bg-background">
@@ -1129,25 +1217,22 @@ function ChatThread({
                 void submit(input);
               }
             }}
-            placeholder={composerPlaceholder}
-            aria-label={composerPlaceholder}
+            placeholder={activeComposerPlaceholder}
+            aria-label={activeComposerPlaceholder}
             rows={2}
             className="max-h-40 min-h-11 min-w-0 flex-1 resize-none border-0 bg-transparent leading-6 focus-visible:ring-0"
           />
           <button
             type="button"
-            className="galaxy-orb h-10 w-10 shrink-0 hover:scale-105"
-            aria-label="Voice chat"
-            onClick={() => {
-              if (!getSpeechRecognition()) {
-                toast.error("Voice not supported in this browser");
-                return;
-              }
-              setVoiceOpen(true);
-            }}
+            className={`galaxy-orb h-10 w-10 shrink-0 transition-transform hover:scale-105 ${voiceListening ? "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}
+            aria-label={voiceListening ? t("voiceTypingStop") : t("voiceTypingStart")}
+            aria-pressed={voiceListening}
+            title={voiceListening ? t("voiceTypingStop") : t("voiceTypingStart")}
+            disabled={busy || editing}
+            onClick={() => { if (voiceListening) finishVoiceTyping(); else startVoiceTyping(); }}
           >
             <span className="galaxy-stars" />
-            <Mic className="relative z-10 mx-auto h-4 w-4 text-primary-foreground" />
+            <Mic className={`relative z-10 mx-auto h-4 w-4 text-primary-foreground ${voiceListening ? "node-pulse" : ""}`} />
           </button>
           <Button
             type="submit"
@@ -1160,18 +1245,6 @@ function ChatThread({
         </div>
       </form>
 
-      {voiceOpen && (
-        <VoiceModal
-          lang={lang}
-          onTranscript={setInput}
-          ask={askByVoice}
-          onClose={() => {
-            voiceResolveRef.current?.("");
-            voiceResolveRef.current = null;
-            setVoiceOpen(false);
-          }}
-        />
-      )}
     </div>
   );
 }

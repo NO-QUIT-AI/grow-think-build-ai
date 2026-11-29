@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun test runner.
 import { expect, test } from "bun:test";
-import { finalTranscript, filterRepeatedWords, micAllowed, silenceElapsed, VOICE_AUDIO_CONSTRAINTS } from "./voice-turn";
+import { composeVoiceText, finalTranscript, filterRepeatedWords, micAllowed, silenceElapsed, VOICE_AUDIO_CONSTRAINTS } from "./voice-turn";
 test("microphone only enabled during unmuted listening", () => {
   expect(micAllowed("speaking", false)).toBe(false);
   expect(micAllowed("thinking", false)).toBe(false);
@@ -22,4 +22,9 @@ test("fourth consecutive repeated word is discarded", () => {
 });
 test("voice streams suppress echo and noise", () => {
   expect(VOICE_AUDIO_CONSTRAINTS).toEqual({echoCancellation:true,noiseSuppression:true,autoGainControl:true});
+});
+test("voice typing preserves typed text without duplicating dictation", () => {
+  expect(composeVoiceText("Make a portfolio", "for my bakery")).toBe("Make a portfolio for my bakery");
+  expect(composeVoiceText("", "for my bakery")).toBe("for my bakery");
+  expect(composeVoiceText("Make a portfolio", "")).toBe("Make a portfolio");
 });
