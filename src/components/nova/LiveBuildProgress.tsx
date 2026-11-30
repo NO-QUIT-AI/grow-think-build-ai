@@ -12,7 +12,7 @@ export function LiveBuildProgress({ activity }: { activity: BuildActivity }) {
     </header>
     <div role="status" className="flex items-center gap-2 text-sm text-primary">
       {busy ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : activity.error ? <AlertCircle className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-      {activity.error ? "Build interrupted" : busy ? activity.steps.length ? "Tools aur coding par kaam ho raha hai…" : "Request par kaam shuru ho raha hai…" : activity.steps.some(s => s.state === "output-error") ? "Tool failed — details neeche hain" : activity.steps.some(s => s.output["planId"] || s.output["costApprovalId"]) ? "Approval / response" : "Response received"}
+      {activity.error ? "Build interrupted" : busy ? activity.steps.length ? "Working on tools and code…" : "Starting work on your request…" : activity.steps.some(s => s.state === "output-error") ? "Tool failed — details below" : activity.steps.some(s => s.output["planId"] || s.output["costApprovalId"]) ? "Approval / response" : "Response received"}
     </div>
     {activity.error && <p role="alert" className="break-words text-sm text-destructive">{activity.error}</p>}
     <div className="grid min-w-0 gap-4 md:grid-cols-2">

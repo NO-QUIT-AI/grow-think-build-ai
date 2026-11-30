@@ -1078,7 +1078,7 @@ function ChatThread({
                             onClick={() => {
                               void navigator.clipboard
                                 ?.writeText(text)
-                                .then(() => toast.success("Guide copy ho gaya"))
+                                .then(() => toast.success("Guide copied"))
                                 .catch(() => toast.error("Copy failed"));
                             }}
                             className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary"
@@ -1131,7 +1131,7 @@ function ChatThread({
               </div>
               <div className="space-y-1">
                  <p className="text-[11px] text-muted-foreground">{t("after")}</p>
-                <img src={edit.after} alt="AI se edit ki hui image" className="w-full rounded-lg border border-border" />
+                <img src={edit.after} alt="AI-edited image" className="w-full rounded-lg border border-border" />
               </div>
             </div>
             <button

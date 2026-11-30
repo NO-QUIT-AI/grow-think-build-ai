@@ -26,7 +26,7 @@ export const Route = createFileRoute("/leaderboard")({
       {
         name: "description",
         content:
-          "NO QUIT AI ke top builders: reputation points, banayi hui apps aur community me sab se zyada madad karne wale members.",
+          "NO QUIT AI top builders: reputation points, apps built and the most helpful community members.",
       },
       { property: "og:title", content: "Top Builders Leaderboard — NO QUIT AI" },
       {

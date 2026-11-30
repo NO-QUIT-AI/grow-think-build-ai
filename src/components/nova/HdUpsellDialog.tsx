@@ -21,12 +21,12 @@ export function HdUpsellDialog({ open, onOpenChange, images, story, reason }: Pr
         <DialogHeader>
           <DialogTitle>Real HD 1 Hour Video ke liye Pro Platform</DialogTitle>
           <DialogDescription>
-            Free preview 15 sec tak hai. 1 ghante ki Real HD video (1080p) ke liye aapko hamare partner platform pe jana hoga. Wahan aap khud pay karke apni video download kar sakte ho. Humara platform aapka storyboard aur images wahan auto bhej dega.
+            The free preview is up to 15 seconds. For a 1-hour real HD (1080p) video, continue on our partner platform, where you can pay and download your video yourself. We'll send your storyboard and images there automatically.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-col gap-2 sm:flex-col">
           <Button className="btn-green" onClick={() => go("creatomate")}>Continue to HD Platform</Button>
-          <Button variant="outline" onClick={() => go("capcut")}>CapCut pe kholo</Button>
+          <Button variant="outline" onClick={() => go("capcut")}>Open in CapCut</Button>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
         </DialogFooter>
       </DialogContent>

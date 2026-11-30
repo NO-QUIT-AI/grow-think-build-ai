@@ -27,20 +27,20 @@ export function ShortcutAppDialog({
             <Smartphone className="h-4 w-4 text-primary" /> Shortcut App
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {target?.name} ko installable app bana diya — icon, splash colour aur full-screen mode
-            sab andar hain.
+            {target?.name} is now an installable app — icon, splash colour and full-screen mode
+            are all included.
           </DialogDescription>
         </DialogHeader>
 
         <ol className="ml-4 list-decimal space-y-1.5 text-xs text-muted-foreground">
-          <li>Neeche se app open ya download karo.</li>
+          <li>Open or download the app below.</li>
           <li>
             Android/Chrome: menu <span className="text-foreground">⋮ → Add to Home screen</span>.
           </li>
           <li>
             iPhone/Safari: <span className="text-foreground">Share → Add to Home Screen</span>.
           </li>
-          <li>Home screen pe NO QUIT AI wala icon aa jayega — tap karo, full-screen app khulega.</li>
+          <li>The NO QUIT AI icon will appear on your home screen — tap it to open the full-screen app.</li>
         </ol>
 
         <div className="mt-2 flex flex-wrap gap-2">
@@ -49,7 +49,7 @@ export function ShortcutAppDialog({
             className="h-8 gap-1 text-xs"
             onClick={() => target && openShortcutAppPreview(target)}
           >
-            <ExternalLink className="h-3.5 w-3.5" /> App kholo
+            <ExternalLink className="h-3.5 w-3.5" /> Open app
           </Button>
           <Button
             size="sm"

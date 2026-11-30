@@ -19,21 +19,21 @@ export const Route = createFileRoute("/callback")({
 });
 
 function CallbackPage() {
-  const [msg, setMsg] = useState("Pollinations se connect ho raha hai...");
+  const [msg, setMsg] = useState("Connecting to Pollinations...");
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const code = p.get("code");
     const state = p.get("state") ?? "";
     if (!code) {
-      setMsg(`Connect nahi hua: ${p.get("error") ?? "code missing"}`);
+      setMsg(`Couldn't connect: ${p.get("error") ?? "code missing"}`);
       return;
     }
     finishPollinationsConnect(code, state)
       .then((back) => {
-        setMsg("Connected! Wapas ja rahe hain...");
+        setMsg("Connected! Going back...");
         window.location.replace(back);
       })
-      .catch((e: unknown) => setMsg(`Connect nahi hua: ${e instanceof Error ? e.message : "error"}`));
+      .catch((e: unknown) => setMsg(`Couldn't connect: ${e instanceof Error ? e.message : "error"}`));
   }, []);
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-6 text-center text-foreground">

@@ -89,7 +89,7 @@ function ScoutPage() {
       {running && (
         <div className="sticky top-0 z-10 flex items-center justify-center gap-3 border-b border-border bg-card/90 px-4 py-3 backdrop-blur">
           <span className="h-3 w-3 rounded-full bg-primary node-pulse" />
-          <p className="animate-pulse text-sm font-medium text-primary">Bhai main dusre AIs se baat kar raha hu...</p>
+          <p className="animate-pulse text-sm font-medium text-primary">Consulting other AIs...</p>
         </div>
       )}
       <div className="mx-auto max-w-[1280px] px-4 py-5">

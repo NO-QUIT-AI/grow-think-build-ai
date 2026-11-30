@@ -314,7 +314,7 @@ function LegacyVoiceModal({ lang, onTranscript, ask, onClose }: {
         };
         startListening();
         tick();
-      } catch { toast.error("Microphone start nahi hua"); onClose(); }
+      } catch { toast.error("Couldn't start the microphone"); onClose(); }
     })();
     return () => {
       aliveRef.current = false;
@@ -341,7 +341,7 @@ function LegacyVoiceModal({ lang, onTranscript, ask, onClose }: {
     if (phaseRef.current === "speaking") { turnRef.current++; stopHuman(); ampRef.current = 0; startListening(); }
     else if (phaseRef.current === "listening" && finalRef.current) endTurn();
   };
-  return <GalaxyScene phase={phase} ampRef={ampRef} micAmpRef={micAmpRef} status={phase === "speaking" ? "Speaking... (tap to interrupt)" : phase === "thinking" ? "Thinking..." : "Bolo, main sun raha hoon"}
+  return <GalaxyScene phase={phase} ampRef={ampRef} micAmpRef={micAmpRef} status={phase === "speaking" ? "Speaking... (tap to interrupt)" : phase === "thinking" ? "Thinking..." : "Go ahead, I'm listening"}
     text={text} muted={muted} userTalking={talking} onMute={toggleMute} onEnd={onClose} onTap={tap} />;
 }
 
@@ -477,7 +477,7 @@ function LiveVoiceModal({ lang, onClose, onFallback }: VoiceProps & { onFallback
   }, [conversation.isSpeaking, connected]);
   const ready = connected;
   const phase: ScenePhase = !ready ? "connecting" : speaking ? "speaking" : thinking ? "thinking" : "listening";
-  const status = !ready ? "Connecting..." : speaking ? "Speaking... (bol kar tok sakte ho)" : muted ? "Muted" : "Bolo, main sun raha hoon";
+  const status = !ready ? "Connecting..." : speaking ? "Speaking... (you can interrupt)" : muted ? "Muted" : "Go ahead, I'm listening";
 
   return (
     <GalaxyScene phase={phase} ampRef={ampRef} micAmpRef={micAmpRef} status={status} text={speaking && reply ? reply : heard}

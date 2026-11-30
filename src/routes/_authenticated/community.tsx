@@ -37,7 +37,7 @@ export const Route = createFileRoute("/_authenticated/community")({
       {
         name: "description",
         content:
-          "NO QUIT AI builders community: apni banayi hui apps share karo, screenshots post karo, like, comment aur remix karo — sab app ke andar.",
+          "NO QUIT AI builders community: share the apps you build, post screenshots, like, comment and remix — all inside the app.",
       },
       { property: "og:title", content: "Community Feed — NO QUIT AI Builders" },
       {
@@ -154,7 +154,7 @@ function Feed({ userId }: { userId: string }) {
   /** Uploads a screenshot to storage and keeps a long-lived link for the post. */
   async function uploadImage(file: File) {
     if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image 10MB se choti honi chahiye");
+      toast.error("Image must be smaller than 10MB");
       return;
     }
     setUploading(true);
@@ -169,13 +169,13 @@ function Feed({ userId }: { userId: string }) {
     }).catch(() => null);
     setUploading(false);
     if (!res?.ok) {
-      toast.error(`Image upload nahi hui${res ? ` (${res.status})` : ""}`);
+      toast.error(`Image upload failed${res ? ` (${res.status})` : ""}`);
       return;
     }
     const { url } = (await res.json()) as { url: string };
     setImageUrl(url);
     setShowExtra(true);
-    toast.success("Screenshot lag gaya");
+    toast.success("Screenshot added");
   }
 
   async function createPost() {
@@ -190,14 +190,14 @@ function Feed({ userId }: { userId: string }) {
     });
     setPosting(false);
     if (error) {
-      toast.error(`Post nahi ho saki: ${error.message}`);
+      toast.error(`Couldn't post: ${error.message}`);
       return;
     }
     setText("");
     setImageUrl("");
     setAppLink("");
     setShowExtra(false);
-    toast.success("Post live ho gayi — +10 reputation points!");
+    toast.success("Post is live — +10 reputation points!");
     void load();
   }
 
@@ -237,7 +237,7 @@ function Feed({ userId }: { userId: string }) {
       .from("post_comments")
       .insert({ post_id: post.id, user_id: userId, comment: value });
     if (error) {
-      toast.error("Comment nahi gaya");
+      toast.error("Couldn't send comment");
       return;
     }
     setCommentText("");
@@ -254,12 +254,12 @@ function Feed({ userId }: { userId: string }) {
 
   async function removePost(id: string) {
     const { error } = await supabase.from("community_posts").delete().eq("id", id);
-    if (error) toast.error("Delete nahi hua");
+    if (error) toast.error("Couldn't delete");
     else void load();
   }
 
   function remix(post: Post) {
-    const prompt = `Is app ka behtar version banao: ${post.content}${
+    const prompt = `Build a better version of this app: ${post.content}${
       post.app_link ? ` (reference: ${post.app_link})` : ""
     }`;
     try {
@@ -267,7 +267,7 @@ function Feed({ userId }: { userId: string }) {
     } catch {
       /* ignore */
     }
-    toast.success("Remix prompt Studio me le ja rahe hain…");
+    toast.success("Taking remix prompt to Studio…");
     void navigate({ to: "/" });
   }
 
@@ -408,7 +408,7 @@ function Feed({ userId }: { userId: string }) {
                   <button
                     onClick={() => void removePost(post.id)}
                     className="ml-auto text-muted-foreground hover:text-destructive"
-                    aria-label="Post delete karo"
+                    aria-label="Delete post"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -56,11 +56,11 @@ function Player() {
       <div className="grid gap-4 md:grid-cols-3">
         <div className="md:col-span-2 rounded-2xl border border-border bg-card p-3">
           <video key={cur?.url} src={cur?.url} controls playsInline className="aspect-video w-full rounded-xl bg-background" />
-          <p className="mt-2 text-sm text-muted-foreground break-all">{cur?.name ?? "Video select ya upload karo"}</p>
+          <p className="mt-2 text-sm text-muted-foreground break-all">{cur?.name ?? "Select or upload a video"}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-3 space-y-3">
           <label className="block cursor-pointer rounded-xl border-2 border-dashed border-primary/50 p-4 text-center text-sm">
-            Video choose karo
+            Choose video
             <input type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
           <div className="h-1.5 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div>

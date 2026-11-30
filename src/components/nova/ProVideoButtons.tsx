@@ -31,7 +31,7 @@ export function ProVideoButtons({ title }: { title: string }) {
   async function run(kind: Kind) {
     const { data: s } = await supabase.auth.getSession();
     const token = s.session?.access_token;
-    if (!token) { toast.error("Pehle login karo"); return; }
+    if (!token) { toast.error("Please sign in first"); return; }
     setBusy(kind);
     setVideo(null);
     try {
@@ -50,8 +50,8 @@ export function ProVideoButtons({ title }: { title: string }) {
         toast.success("Video ready!");
         return;
       }
-      if (!res.ok || !j.id) throw new Error(j.error || "Video start nahi hui");
-      toast.success("Video ban rahi hai… 1-3 minute");
+      if (!res.ok || !j.id) throw new Error(j.error || "Couldn't start the video");
+      toast.success("Creating video… 1-3 minutes");
       for (let i = 0; i < 90; i++) {
         await new Promise((r) => setTimeout(r, 5000));
         const p = await fetch(`${ROUTE[kind]}?id=${encodeURIComponent(j.id)}`, { headers: auth });
@@ -61,9 +61,9 @@ export function ProVideoButtons({ title }: { title: string }) {
           toast.success("Video ready!");
           return;
         }
-        if (st.status === "FAILED") throw new Error("Video fail ho gayi");
+        if (st.status === "FAILED") throw new Error("Video failed");
       }
-      throw new Error("Time out — dobara try karo");
+      throw new Error("Timed out — please try again");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error");
     } finally {

@@ -79,7 +79,7 @@ function StudioPage() {
         body: JSON.stringify({ model, stream: true, messages: [SYSTEM, ...next.slice(-20)] }),
         signal: ac.signal,
       });
-      if (!r.ok || !r.body) throw new Error(r.status === 404 ? `Model "${model}" nahi mila. Terminal me: ollama pull ${model}` : `Ollama error ${r.status}`);
+      if (!r.ok || !r.body) throw new Error(r.status === 404 ? `Model "${model}" not found. In a terminal run: ollama pull ${model}` : `Ollama error ${r.status}`);
       setOnline(true);
       const reader = r.body.getReader();
       const dec = new TextDecoder();
@@ -143,7 +143,7 @@ function StudioPage() {
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
             <li>Install: <a className="text-primary underline" href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com/download</a></li>
             <li>Model lo: <code>ollama pull llama3</code></li>
-            <li>Is site ko allow karo, phir Ollama chalao: <code>OLLAMA_ORIGINS=* ollama serve</code></li>
+            <li>Allow this site, then run Ollama: <code>OLLAMA_ORIGINS=* ollama serve</code></li>
           </ol>
         </div>
       )}
@@ -152,7 +152,7 @@ function StudioPage() {
         {msgs.length === 0 && <p className="pt-16 text-center text-muted-foreground">Apne computer ka AI — free, offline, unlimited. Kuch bhi poocho.</p>}
         {msgs.map((m, i) => (
           <div key={i} className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2 ${m.role === "user" ? "ml-auto bg-primary text-primary-foreground" : "bg-card"}`}>
-            {m.content || (busy && i === msgs.length - 1 ? "Soch raha hoon..." : "")}
+            {m.content || (busy && i === msgs.length - 1 ? "Thinking..." : "")}
           </div>
         ))}
         <div ref={endRef} />

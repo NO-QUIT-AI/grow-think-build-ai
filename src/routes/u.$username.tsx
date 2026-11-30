@@ -26,7 +26,7 @@ export const Route = createFileRoute("/u/$username")({
       { title: `@${params.username} — NO QUIT AI Builder Profile` },
       {
         name: "description",
-        content: `@${params.username} ki NO QUIT AI profile: banayi hui apps, posts, followers aur reputation points.`,
+        content: `@${params.username}'s NO QUIT AI profile: apps built, posts, followers and reputation points.`,
       },
       { property: "og:title", content: `@${params.username} — NO QUIT AI Builder Profile` },
       {
@@ -137,7 +137,7 @@ function ProfileView({ meId }: { meId: string }) {
       const { error } = await supabase
         .from("follows")
         .insert({ follower_id: meId, following_id: profile.id });
-      if (error) toast.error("Follow nahi hua");
+      if (error) toast.error("Couldn't follow");
       else await notify({ userId: profile.id, actorId: meId, type: "follow" });
     }
     setBusy(false);
@@ -150,7 +150,7 @@ function ProfileView({ meId }: { meId: string }) {
       await ensureConversation(meId, profile.id);
       void navigate({ to: "/messages", search: { u: profile.id } });
     } catch {
-      toast.error("Chat open nahi hui");
+      toast.error("Couldn't open chat");
     }
   }
 
@@ -162,7 +162,7 @@ function ProfileView({ meId }: { meId: string }) {
       setFriendState("outgoing");
       toast.success("Friend request bhej di");
     } catch {
-      toast.error("Request nahi gayi");
+      toast.error("Couldn't send request");
     } finally {
       setBusy(false);
     }
@@ -179,7 +179,7 @@ function ProfileView({ meId }: { meId: string }) {
   if (profile === null) {
     return (
       <CommunityShell userId={meId} title="Profile">
-        <p className="panel p-4 text-sm text-muted-foreground">@{username} nahi mila.</p>
+        <p className="panel p-4 text-sm text-muted-foreground">@{username} not found.</p>
       </CommunityShell>
     );
   }
@@ -247,7 +247,7 @@ function ProfileView({ meId }: { meId: string }) {
       </h3>
 
       {posts.length === 0 && (
-        <p className="panel p-4 text-sm text-muted-foreground">Abhi koi post nahi hai.</p>
+        <p className="panel p-4 text-sm text-muted-foreground">No posts yet.</p>
       )}
 
       <div className="space-y-3">

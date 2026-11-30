@@ -96,12 +96,12 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
           | { ok: boolean; error?: string }
           | null;
         if (!res.ok || !json?.ok) {
-          if (manual) toast.error(json?.error ?? "Mind soch nahi saka");
+          if (manual) toast.error(json?.error ?? "Mind couldn't think right now");
           return;
         }
-        if (manual) toast.success("Nayi soch add ho gayi");
+        if (manual) toast.success("New thought added");
       } catch {
-        if (manual) toast.error("Mind se connect nahi ho saka");
+        if (manual) toast.error("Couldn't connect to Mind");
       } finally {
         setThinking(false);
       }
@@ -168,7 +168,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
   async function toggleLike(id: string, liked: boolean) {
     const { error } = await supabase.from("memories").update({ liked: !liked }).eq("id", id);
     if (error) {
-      toast.error("Like update nahi ho saka");
+      toast.error("Couldn't update like");
       return;
     }
     setMemories((prev) => {
@@ -181,7 +181,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
   async function remove(id: string) {
     const { error } = await supabase.from("memories").delete().eq("id", id);
     if (error) {
-      toast.error("Delete nahi ho saka");
+      toast.error("Couldn't delete");
       return;
     }
     setMemories((prev) => {
@@ -202,8 +202,8 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
 
         <p className="text-xs text-muted-foreground">
           {memories.length === 0
-            ? "Chat karo — abhi 0 learnings hain, jitni zyada knowledge hogi Mind utni behtar nayi soch nikalega."
-            : `${memories.length} learnings se ab tak ${thoughts.length} nayi sochein nikli hain — har 90 second me Mind khud kuch naya seekhta hai.`}
+            ? "Start chatting — there are 0 learnings so far. The more knowledge Mind has, the better its new thoughts."
+            : `${memories.length} learnings have produced ${thoughts.length} new thoughts so far — Mind keeps learning on its own.`}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -228,7 +228,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
         <div className="space-y-2">
           {thoughts.length === 0 && (
             <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-              Abhi koi soch nahi — "Socho" dabao ya chat me kuch banwao.
+              No thoughts yet — press "Think" or build something in chat.
             </p>
           )}
           {thoughts.map((t) => (
@@ -322,7 +322,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
           <Sparkles className="h-6 w-6 text-primary node-pulse" />
            <p className="text-sm font-medium">{t("emptyMemory")}</p>
           <p className="text-xs text-muted-foreground">
-            Chat me kuch banwayen — har domain, blueprint aur website yahan save hoti hai.
+            Build something in chat — every domain, blueprint and website is saved here.
           </p>
         </div>
       )}

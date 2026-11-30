@@ -51,10 +51,10 @@ export function BuildDomain({
     setBusy(true);
     const { data, error } = await supabase.rpc("publish_build", { _build_id: buildId });
     setBusy(false);
-    if (error || !data) { toast.error("Publish nahi ho saka"); return; }
+    if (error || !data) { toast.error("Couldn't publish"); return; }
     onChange(data, edits);
     const link = liveUrls(data).share;
-    toast.success("App live ho gayi 🎉", {
+    toast.success("App is live 🎉", {
       description: link,
       action: { label: "Copy", onClick: () => void navigator.clipboard.writeText(link) },
     });
@@ -67,7 +67,7 @@ export function BuildDomain({
     if (error || !data) { toast.error(error?.message ?? "Rename fail"); return; }
     onChange(data, edits + 1);
     setEditing(false);
-    toast.success("Subdomain update ho gaya");
+    toast.success("Subdomain updated");
   }
 
   if (!subdomain) {
@@ -84,7 +84,7 @@ export function BuildDomain({
       <div className="flex flex-wrap items-center gap-2">
         <Globe className="h-4 w-4 text-primary" />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-primary">{urls.share}</span>
-        <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => { void navigator.clipboard.writeText(urls.share); toast.success("Link copy ho gaya"); }}>
+        <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => { void navigator.clipboard.writeText(urls.share); toast.success("Link copied"); }}>
           <Copy className="h-3.5 w-3.5" /> Copy
         </Button>
         <Button variant="secondary" size="sm" className="h-7 gap-1 text-xs" onClick={() => window.open(urls.working, "_blank", "noopener")}>
@@ -117,8 +117,8 @@ export function BuildDomain({
           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditing(false)}>Cancel</Button>
         </div>
       )}
-      {editing && <p className="mt-1 text-[10px] text-muted-foreground">Sirf ek baar change ho sakta hai.</p>}
-      <p className="mt-2 text-[10px] text-muted-foreground">✅ Public hai — link wala koi bhi dekh sakta hai.</p>
+      {editing && <p className="mt-1 text-[10px] text-muted-foreground">Can only be changed once.</p>}
+      <p className="mt-2 text-[10px] text-muted-foreground">✅ Public — anyone with the link can view it.</p>
       <CustomDomainHelp target={urls.working} />
     </div>
   );
@@ -156,18 +156,18 @@ function CustomDomainHelp({ target }: { target: string }) {
               <ExternalLink className="h-3.5 w-3.5" /> {s.label}
             </Button>
           ))}
-          <p className="w-full text-[10px] text-muted-foreground">Kharidne ke baad "Apna domain lagao" se usay is app par laga do.</p>
+          <p className="w-full text-[10px] text-muted-foreground">After buying, connect it to this app with "Use your own domain".</p>
         </div>
       )}
       {open === "own" && (
         <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
-          <li>Apne domain provider (Namecheap, GoDaddy, waghera) mein login karo{clean ? <> aur <b className="text-foreground">{clean}</b> kholo</> : null}.</li>
-          <li><b className="text-foreground">Domain / URL Forwarding</b> (Redirect) setting kholo.</li>
+          <li>Sign in to your domain provider (Namecheap, GoDaddy, etc.){clean ? <> and open <b className="text-foreground">{clean}</b></> : null}.</li>
+          <li><b className="text-foreground">Domain / URL Forwarding</b> (Redirect) settings.</li>
           <li>
             Forward to yeh link do:{" "}
-            <button type="button" className="font-mono text-primary underline" onClick={() => { void navigator.clipboard.writeText(target); toast.success("Link copy ho gaya"); }}>{target}</button>
+            <button type="button" className="font-mono text-primary underline" onClick={() => { void navigator.clipboard.writeText(target); toast.success("Link copied"); }}>{target}</button>
           </li>
-          <li>Type "Permanent (301)" chuno, save karo. 10 min – 24 ghante mein domain chal jayega.</li>
+          <li>Choose type "Permanent (301)" and save. The domain will work within 10 minutes – 24 hours.</li>
         </ol>
       )}
     </div>

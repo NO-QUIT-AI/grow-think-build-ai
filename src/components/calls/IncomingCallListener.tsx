@@ -47,7 +47,7 @@ export function IncomingCallListener() {
           await savePush({ data: { token } });
           await nativeCallPush.fullScreenSettings();
         }
-      } catch { if (!disposed) toast.error("Call notifications enable nahi huin; Android notification settings check karein."); }
+      } catch { if (!disposed) toast.error("Call notifications couldn't be enabled; check Android notification settings."); }
     };
     toast("Background call notifications", { id: "call-push-permission", duration: Infinity, action: { label: "Enable", onClick: () => { void enable(); } } });
     const refreshToken = () => { if (document.visibilityState === "visible") void nativeCallPush.refresh().then(async result => { if (result.token && !disposed) await savePush({ data: { token: result.token } }); }).catch(() => {}); };
@@ -68,17 +68,17 @@ export function IncomingCallListener() {
       if (disposed) return;
       query.delete("incomingCall"); query.delete("callAction");
       window.history.replaceState(null, "", window.location.pathname + (query.size ? `?${query}` : ""));
-      if (!row || !isFreshRingingCall(row as CallInvite)) { toast.error("Call ab available nahi hai"); return; }
+      if (!row || !isFreshRingingCall(row as CallInvite)) { toast.error("This call is no longer available"); return; }
       if (action === "reject") {
         const changed = await updateCallStatus(id, "rejected");
         if (changed) await sendCallSystemMessage(row.from_user, row.to_user, row.to_user, `missed ${row.call_type}`);
       } else if (action === "accept") {
         const changed = await updateCallStatus(id, "accepted");
         if (changed) void navigate({ to: "/call/$roomId", params: { roomId: row.room_id }, search: { type: row.call_type === "video" ? "video" : "audio", friendId: row.from_user, inviteId: id } });
-        else toast.error("Call ab available nahi hai");
+        else toast.error("This call is no longer available");
       } else setInvite(row as CallInvite);
     };
-    void open().catch(() => toast.error("Call open nahi hui; dobara try karein"));
+    void open().catch(() => toast.error("Couldn't open the call; please try again"));
     return () => { disposed = true; };
   }, [user?.id, navigate]);
 
@@ -161,7 +161,7 @@ export function IncomingCallListener() {
     try {
       const changed = await updateCallStatus(current.id, "accepted");
       close();
-      if (!changed) { toast.error("Call ab available nahi hai"); return; }
+      if (!changed) { toast.error("This call is no longer available"); return; }
       void navigate({
       to: "/call/$roomId",
       params: { roomId: current.room_id },
@@ -171,7 +171,7 @@ export function IncomingCallListener() {
         inviteId: current.id,
       },
       });
-    } catch { toast.error("Call accept nahi hui; dobara try karo"); }
+    } catch { toast.error("Couldn't accept the call; please try again"); }
     finally { setAnswering(false); }
   };
 
@@ -187,7 +187,7 @@ export function IncomingCallListener() {
       current.to_user,
       `missed ${current.call_type}`,
       );
-    } catch { toast.error("Call reject nahi hui; dobara try karo"); }
+    } catch { toast.error("Couldn't decline the call; please try again"); }
     finally { setAnswering(false); }
   };
 

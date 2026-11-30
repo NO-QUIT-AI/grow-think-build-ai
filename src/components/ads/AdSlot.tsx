@@ -68,7 +68,7 @@ export function AdSlot({
         )}
       >
         <span className="h-1 w-1 rounded-full bg-muted-foreground/40" />
-        Ad space — abhi khali hai
+        Ad space — currently empty
       </div>
     );
   }

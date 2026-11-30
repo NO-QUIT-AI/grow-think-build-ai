@@ -56,6 +56,7 @@ export const translations = {
     earn_howTo: "How to earn",
     earn_recent: "Recent earnings",
     earn_noEarnings: "No earnings yet — start with mining.",
+    plan_start: "Shall I start?",
     earn_serverNote:
       "Time is checked on the server — only one claim per 24 hours. Press \"Claim & Restart\" when the session ends.",
     rule_mining: "Mining (24 hours)",
@@ -285,6 +286,7 @@ export const translations = {
     earn_howTo: "Kaise kamao",
     earn_recent: "Recent earnings",
     earn_noEarnings: "Abhi koi earning nahi — mining se shuru karo.",
+    plan_start: "کیا میں شروع کروں؟",
     earn_serverNote:
       "Time server se check hota hai — 24 ghante me sirf ek claim. Session khatam hone par \"Claim & Restart\" dabao.",
     rule_mining: "Mining (24 ghante)",
@@ -356,6 +358,7 @@ export const translations = {
     earn_howTo: "Kaise kamaye",
     earn_recent: "Recent earnings",
     earn_noEarnings: "Abhi koi earning nahi — mining se shuru karo.",
+    plan_start: "क्या मैं शुरू करूँ?",
     earn_serverNote:
       "Time server se check hota hai — 24 ghante me sirf ek claim. Session khatam hone par \"Claim & Restart\" dabao.",
     rule_mining: "Mining (24 ghante)",
@@ -428,6 +431,7 @@ export const translations = {
     earn_howTo: "كيف تكسب",
     earn_recent: "الأرباح الأخيرة",
     earn_noEarnings: "لا أرباح بعد — ابدأ بالتعدين.",
+    plan_start: "هل أبدأ؟",
     earn_serverNote:
       "يتم التحقق من الوقت على الخادم — استلام واحد فقط كل 24 ساعة.",
     rule_mining: "التعدين (24 ساعة)",

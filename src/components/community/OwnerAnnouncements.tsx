@@ -31,22 +31,22 @@ export function OwnerAnnouncements({ userId }: { userId: string }) {
   }, [load, userId]);
 
   async function publish() {
-    if (!title.trim() || !body.trim()) { toast.error("Title aur message dono likho"); return; }
+    if (!title.trim() || !body.trim()) { toast.error("Enter both a title and a message"); return; }
     setBusy(true);
     const { error } = await supabase
       .from("community_announcements")
       .insert({ author_id: userId, title: title.trim(), body: body.trim() });
     setBusy(false);
-    if (error) { toast.error("Sirf owner announcement kar sakta hai"); return; }
+    if (error) { toast.error("Only the owner can post announcements"); return; }
     setTitle("");
     setBody("");
-    toast.success("Announcement publish ho gayi");
+    toast.success("Announcement published");
     void load();
   }
 
   async function remove(id: string) {
     const { error } = await supabase.from("community_announcements").delete().eq("id", id);
-    if (error) { toast.error("Delete nahi hui"); return; }
+    if (error) { toast.error("Couldn't delete"); return; }
     void load();
   }
 
@@ -58,7 +58,7 @@ export function OwnerAnnouncements({ userId }: { userId: string }) {
             <Shield className="h-4 w-4" /> Admin Panel — Owner Announcement
           </div>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Announcement title" className="mb-2 h-9 text-sm" maxLength={120} />
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Sab users ke liye message likho…" rows={3} maxLength={2000} className="mb-2 text-sm" />
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a message for all users…" rows={3} maxLength={2000} className="mb-2 text-sm" />
           <Button size="sm" onClick={publish} disabled={busy}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Megaphone className="h-4 w-4" />} Announce
           </Button>

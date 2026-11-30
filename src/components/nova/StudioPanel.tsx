@@ -119,8 +119,8 @@ export function StudioPanel({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       savedCode(result.code, result.canUndo);
-      toast.success("Code save ho gaya");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Save nahi ho saka"); }
+      toast.success("Code saved");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); }
     finally { setSaving(false); }
   }
 
@@ -171,9 +171,9 @@ export function StudioPanel({
     setPdfBusy(true);
     try {
       await downloadHtmlAsPdf(html, `${fileBase()}.pdf`);
-      toast.success("PDF download ho gaya");
+      toast.success("PDF downloaded");
     } catch {
-      toast.error("PDF nahi ban saka");
+      toast.error("Couldn't create PDF");
     } finally {
       setPdfBusy(false);
     }
@@ -186,9 +186,9 @@ export function StudioPanel({
     setPngBusy(true);
     try {
       await downloadHtmlAsPng(html, `${fileBase()}.png`, device === "mobile" ? 420 : 1280);
-      toast.success("PNG download ho gaya");
+      toast.success("PNG downloaded");
     } catch {
-      toast.error("PNG nahi ban saka");
+      toast.error("Couldn't create PNG");
     } finally {
       setPngBusy(false);
     }
@@ -221,7 +221,7 @@ export function StudioPanel({
     if (scripts.trim()) zip.file("script.js", scripts);
     zip.file(
       "README.txt",
-      `${active?.prompt ?? "NO QUIT AI build"}\n\nNO QUIT AI se banaya gaya. index.html ko browser me kholein.\n`,
+      `${active?.prompt ?? "NO QUIT AI build"}\n\nMade with NO QUIT AI. Open index.html in a browser.\n`,
     );
 
     const blob = await zip.generateAsync({ type: "blob" });
@@ -230,22 +230,22 @@ export function StudioPanel({
     link.download = `${fileBase()}.zip`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-    toast.success("ZIP download ho gaya");
+    toast.success("ZIP downloaded");
   }
 
   async function copyLink() {
     if (!html) return;
     const sub = await ensureSubdomain();
     if (!sub) {
-      toast.error("Live link nahi ban saka, dobara try karein");
+      toast.error("Couldn't create a live link, please try again");
       return;
     }
     const url = liveUrls(sub).share;
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Live link copy ho gaya", { description: url });
+      toast.success("Live link copied", { description: url });
     } catch {
-      toast.error("Copy nahi ho saka");
+      toast.error("Couldn't copy");
     }
   }
 
@@ -254,7 +254,7 @@ export function StudioPanel({
     return (
       <div className="panel mt-2 flex flex-col items-center gap-2 p-8 text-center">
         <Sparkles className="h-6 w-6 text-primary node-pulse" />
-        <p className="text-sm font-medium">Studio cabin khali hai</p>
+        <p className="text-sm font-medium">Studio is empty</p>
         <p className="text-xs text-muted-foreground">
           Chat me kaho: “mere coffee brand ki landing page bana do” — NO QUIT AI yahin live bana kar dikhayegi.
         </p>
@@ -320,7 +320,7 @@ export function StudioPanel({
           <span className="shrink-0 text-xs font-medium text-muted-foreground">Live URL:</span>
           <input
             readOnly
-            value={liveLink || (publishing ? "Link ban raha hai…" : "")}
+            value={liveLink || (publishing ? "Creating link…" : "")}
             aria-label="Live URL"
             onFocus={(e) => e.currentTarget.select()}
             className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-xs text-primary outline-none"
@@ -438,7 +438,7 @@ export function StudioPanel({
       <div className="flex items-center gap-2 px-1 pb-1 text-xs text-muted-foreground">
         <Check className="h-3.5 w-3.5 text-primary" />
         <span>
-          Studio me changes save karne se memory update hoti hai. New version banane ke liye Builds tab se Improve use karein.
+          Saving changes in Studio updates this build. To create a new version, use Improve in the Builds tab.
         </span>
       </div>
     </div>

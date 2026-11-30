@@ -61,9 +61,9 @@ function AuthPage() {
   async function copyLink() {
     try {
       await navigator.clipboard.writeText("https://noquitai.com/auth");
-      toast.success("Link copy ho gaya — Chrome ya Safari mein paste karein.");
+      toast.success("Link copied — paste it in Chrome or Safari.");
     } catch {
-      toast.error("Copy nahi hua. noquitai.com/auth browser mein khud likhein.");
+      toast.error("Couldn't copy. Type noquitai.com/auth in your browser.");
     }
   }
 
@@ -94,13 +94,13 @@ function AuthPage() {
             }
             setMode("signin");
             throw new Error(
-              "Ye email pehle se registered hai. Agar pehle Google se account banaya tha to neeche 'Continue with Google' dabayein.",
+              "This email is already registered. If you created the account with Google, press 'Continue with Google' below.",
             );
           }
           throw error;
         }
         if (!data.session) {
-          toast.success("Confirmation email bhej di hai — inbox (aur spam) check karke link par click karein, phir login karein.", { duration: 10000 });
+          toast.success("Confirmation email sent — check your inbox (and spam), click the link, then sign in.", { duration: 10000 });
           setNeedsConfirm(true);
           setMode("signin");
           return;
@@ -111,11 +111,11 @@ function AuthPage() {
         if (error) {
           if (/not confirmed/i.test(error.message)) {
             setNeedsConfirm(true);
-            throw new Error("Pehle apni email confirm karein — inbox mein link bheja gaya hai.");
+            throw new Error("Please confirm your email first — a link was sent to your inbox.");
           }
           if (/invalid login credentials/i.test(error.message)) {
             throw new Error(
-              "Email ya password ghalat hai. Agar account Google se banaya tha to 'Continue with Google' dabayein. Naya ho to 'Sign up' karein.",
+              "Incorrect email or password. If you signed up with Google, press 'Continue with Google'. New here? Press 'Sign up'.",
             );
           }
           throw error;
@@ -131,7 +131,7 @@ function AuthPage() {
 
   async function resendConfirmation() {
     if (!email) {
-      toast.error("Pehle email likhein.");
+      toast.error("Enter your email first.");
       return;
     }
     const { error } = await supabase.auth.resend({
@@ -140,19 +140,19 @@ function AuthPage() {
       options: { emailRedirectTo: window.location.origin },
     });
     if (error) toast.error(error.message);
-    else toast.success("Confirmation email dobara bhej di gayi.");
+    else toast.success("Confirmation email sent again.");
   }
 
   async function google() {
     if (inApp) {
-      toast.error("Google login is app ke andar wale browser mein band hai. Neeche 'Chrome mein kholein' dabayein.", { duration: 9000 });
+      toast.error("Google sign-in is blocked in this in-app browser. Press 'Open in Chrome' below.", { duration: 9000 });
       return;
     }
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
     if (result.error) {
-      toast.error(`Google login nahi hua: ${result.error.message}`, { duration: 9000 });
+      toast.error(`Google sign-in failed: ${result.error.message}`, { duration: 9000 });
       return;
     }
     if (result.redirected) return;
@@ -180,18 +180,18 @@ function AuthPage() {
         </Button>
         {inApp ? (
           <div role="alert" className="mt-3 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs text-foreground">
-            <p className="font-medium">Ye page WhatsApp/Instagram ya kisi app ke andar khula hai.</p>
+            <p className="font-medium">This page is open inside WhatsApp/Instagram or another app.</p>
             <p className="mt-1 text-muted-foreground">
-              Google yahan login nahi hone deta. Chrome ya Safari mein kholein, ya neeche email aur password se login karein.
+              Google doesn't allow sign-in here. Open in Chrome or Safari, or sign in with email and password below.
             </p>
             <div className="mt-3 flex gap-2">
-              <Button type="button" size="sm" onClick={openInBrowser}>Chrome mein kholein</Button>
-              <Button type="button" size="sm" variant="outline" onClick={copyLink}>Link copy karein</Button>
+              <Button type="button" size="sm" onClick={openInBrowser}>Open in Chrome</Button>
+              <Button type="button" size="sm" variant="outline" onClick={copyLink}>Copy link</Button>
             </div>
           </div>
         ) : (
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            Sabse aasaan: ek click mein Google se account ban jata hai.
+            Easiest: create an account with Google in one click.
           </p>
         )}
 
@@ -204,7 +204,7 @@ function AuthPage() {
           {mode === "signup" && (
             <div className="space-y-2">
               <Label htmlFor="name">{t("auth_name")}</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Imran" />
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
             </div>
           )}
           <div className="space-y-2">
@@ -249,7 +249,7 @@ function AuthPage() {
 
         {needsConfirm && (
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            Account on karne ke liye email confirm karna zaroori hai. Email nahi mili?{" "}
+            You need to confirm your email to activate your account. Didn't get the email?{" "}
             <button type="button" onClick={resendConfirmation} className="font-medium text-primary underline-offset-4 hover:underline">
               Dobara bhejein
             </button>

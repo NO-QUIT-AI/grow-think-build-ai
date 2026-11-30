@@ -50,12 +50,12 @@ export function InviteDialog({
        toast.success(t("copyLinkSuccess"));
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Copy nahi ho saka — link manually select karo");
+      toast.error("Couldn't copy — select the link manually");
     }
   }
 
   async function share() {
-    const text = `NO QUIT AI join karo — chat karo aur websites, apps aur domain names banwao:\n${link}`;
+    const text = `Join NO QUIT AI — chat and get websites, apps and domain names built:\n${link}`;
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({ title: "NO QUIT AI", text, url: link });
@@ -99,7 +99,7 @@ export function InviteDialog({
 
         <p className="text-xs text-muted-foreground">
           {count === null
-            ? "Invites load ho rahe hain…"
+            ? "Loading invites…"
             : count === 0
                ? t("noInvites")
                : t("inviteCount", { count })}

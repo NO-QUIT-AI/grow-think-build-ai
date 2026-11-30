@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/admin/owner")({
   head: () => ({
     meta: [
       { title: "Owner Panel — NO QUIT AI" },
-      { name: "description", content: "NO QUIT AI owner panel: Pro users manage karo aur viral video views par bonus do." },
+      { name: "description", content: "NO QUIT AI owner panel: manage Pro users and award bonuses for viral video views." },
       { property: "og:title", content: "Owner Panel — NO QUIT AI" },
       { property: "og:description", content: "Manage Pro users and viral video bonuses for NO QUIT AI." },
       { property: "og:type", content: "website" },
@@ -75,7 +75,7 @@ function OwnerPage() {
   return (
     <CommunityShell userId={user.id} title="Owner Panel" subtitle="Sirf owner ke liye">
       {denied ? (
-        <section className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Yeh page sirf app ke owner ke liye hai.</section>
+        <section className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">This page is only for the app owner.</section>
       ) : !data ? (
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
       ) : (
@@ -91,8 +91,8 @@ function OwnerPage() {
                     <div className="truncate text-xs text-muted-foreground">@{u.username} · {u.plan === "pro" ? "PRO" : "Free"}</div>
                   </div>
                   <Button size="sm" variant={u.plan === "pro" ? "outline" : "default"}
-                    onClick={() => act({ action: "set_plan", userId: u.id, plan: u.plan === "pro" ? "free" : "pro" }, "Plan update ho gaya")}>
-                    {u.plan === "pro" ? "Free karo" : "Pro banao"}
+                    onClick={() => act({ action: "set_plan", userId: u.id, plan: u.plan === "pro" ? "free" : "pro" }, "Plan updated")}>
+                    {u.plan === "pro" ? "Make Free" : "Make Pro"}
                   </Button>
                 </div>
               ))}
@@ -103,7 +103,7 @@ function OwnerPage() {
             <h2 className="mb-1 flex items-center gap-2 font-semibold"><Gift className="h-4 w-4 text-primary" /> Viral video bonus</h2>
             <p className="mb-3 text-xs text-muted-foreground">Har 1000 views = {data.bonusPer1000} NQAI. Ek video par bonus sirf ek baar.</p>
             <div className="space-y-2">
-              {data.videos.length === 0 && <p className="text-sm text-muted-foreground">Abhi koi video nahi.</p>}
+              {data.videos.length === 0 && <p className="text-sm text-muted-foreground">No videos yet.</p>}
               {data.videos.map((v) => (
                 <div key={v.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2 text-sm">
                   <a href={v.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-primary underline">{v.title || "Video"}</a>

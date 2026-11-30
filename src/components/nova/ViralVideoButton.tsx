@@ -13,7 +13,7 @@ import { needsHdPartner, type Quality } from "@/lib/hd-upsell";
 type Props = { html: string; title: string; memoryId?: string | null; images?: string[]; story?: unknown };
 
 function narration(title: string) {
-  return `Arey bhai, dekho! Maine abhi NO QUIT AI se sirf ek prompt me ${title} bana diya. Na code likha, na designer hire kiya. Ye dekho screens, buttons, sab kuch ready. Pehle aisa kaam din lagata tha, ab chand seconds. Tum bhi apna idea likho, aur NO QUIT AI tumhare liye build kar dega. Link bio me hai. No quit, just growth!`;
+  return `Look at this! I just built ${title} with NO QUIT AI from a single prompt. No coding, no designer. Screens, buttons, everything is ready. This used to take days, now it takes seconds. Write your idea and NO QUIT AI will build it for you. Link in bio. No quit, just growth!`;
 }
 
 function loadImage(src: string) {
@@ -37,32 +37,32 @@ export function ViralVideoButton({ html, title, memoryId, images = [], story }: 
   async function generate() {
     if (!html || busy) return;
     if (typeof MediaRecorder === "undefined") {
-      toast.error("Ye browser video record nahi kar sakta");
+      toast.error("This browser can't record video");
       return;
     }
     setBusy(true);
     try {
       const { data: s } = await supabase.auth.getSession();
       const token = s.session?.access_token;
-      if (!token) throw new Error("Pehle login karo");
+      if (!token) throw new Error("Please sign in first");
       const { data: plan } = await supabase.from("user_plans").select("plan").eq("user_id", s.session!.user.id).maybeSingle();
       const pro = plan?.plan === "pro";
       const W = pro ? 1080 : 720;
       const H = pro ? 1920 : 1280;
 
-      setStep("Awaaz ban rahi hai...");
+      setStep("Creating voice...");
       const ttsRes = await fetch("/api/tts", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ text: narration(title) }),
       });
-      if (!ttsRes.ok) throw new Error(`Voice nahi bani (${ttsRes.status})`);
+      if (!ttsRes.ok) throw new Error(`Couldn't create voice (${ttsRes.status})`);
       const audioBuf = await ttsRes.arrayBuffer();
 
-      setStep("Build ki screen capture ho rahi hai...");
+      setStep("Capturing build screens...");
       const [shot, avatar] = await Promise.all([renderHtmlToCanvas(html, 420, 2), loadImage(avatarAsset.url)]);
 
-      setStep("Video record ho rahi hai...");
+      setStep("Recording video...");
       const ac = new AudioContext();
       const decoded = await ac.decodeAudioData(audioBuf.slice(0));
       const duration = Math.min(45, Math.max(30, decoded.duration + 1.5));
@@ -163,7 +163,7 @@ export function ViralVideoButton({ html, title, memoryId, images = [], story }: 
       const blob = new Blob(chunks, { type });
       const local = URL.createObjectURL(blob);
 
-      setStep("Cloud me save ho rahi hai...");
+      setStep("Saving to cloud...");
       const up = await fetch("/api/viral-video", {
         method: "POST",
         headers: {
@@ -179,7 +179,7 @@ export function ViralVideoButton({ html, title, memoryId, images = [], story }: 
       setResult({ url, local });
       toast.success("Viral video ready! 🎬");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Video nahi ban saki");
+      toast.error(e instanceof Error ? e.message : "Couldn't create the video");
     } finally {
       setBusy(false);
       setStep("");
@@ -239,7 +239,7 @@ export function ViralVideoButton({ html, title, memoryId, images = [], story }: 
                   size="sm"
                   variant="outline"
                   className="gap-1"
-                  onClick={() => void navigator.clipboard.writeText(result.url).then(() => toast.success("Link copy ho gaya"))}
+                  onClick={() => void navigator.clipboard.writeText(result.url).then(() => toast.success("Link copied"))}
                 >
                   <Copy className="h-4 w-4" /> Copy Link
                 </Button>
@@ -253,7 +253,7 @@ export function ViralVideoButton({ html, title, memoryId, images = [], story }: 
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Video download karke TikTok/Shorts par post karo. Zyada views par bonus credits milenge!
+                Download the video and post it on TikTok/Shorts. More views earn bonus credits!
               </p>
             </div>
           )}

@@ -41,7 +41,7 @@ export function GitHubChatAction({ output, disabled, onConnected }: {
   }
   async function connect() {
     const popup = window.open("", "nqai-chat-github", "width=600,height=720");
-    if (!popup) { setError("Popups allow karein phir Connect dabayein."); return; }
+    if (!popup) { setError("Allow popups, then press Connect."); return; }
     await act(async () => {
       try {
         const started = await start();
@@ -52,10 +52,10 @@ export function GitHubChatAction({ output, disabled, onConnected }: {
             if (event.data.type !== "github-complete" && event.data.type !== "github-failed") return;
             cleanup();
             if (event.data.type === "github-complete" && typeof event.data.code === "string" && typeof event.data.nonce === "string") resolve({ code: event.data.code, nonce: event.data.nonce });
-            else reject(new Error("GitHub permission nahi mili."));
+            else reject(new Error("GitHub permission was not granted."));
           };
           window.addEventListener("message", onMessage);
-          const poll = window.setInterval(() => { if (popup.closed) { cleanup(); reject(new Error("Permission window close ho gayi.")); } }, 500);
+          const poll = window.setInterval(() => { if (popup.closed) { cleanup(); reject(new Error("The permission window was closed.")); } }, 500);
           const timeout = window.setTimeout(() => { cleanup(); reject(new Error("Permission timed out.")); }, 300000);
           popup.location.href = started.authorizationUrl;
         });
@@ -68,10 +68,10 @@ export function GitHubChatAction({ output, disabled, onConnected }: {
   return <section aria-label="Chat GitHub action" className="my-3 min-w-0 space-y-3 border-y border-border py-3">
     {connection && !ready && <>
       <h3 className="font-semibold">{connected ? "Connected to GitHub ✅" : "Connect Your GitHub"}</h3>
-      {account.isPending && <p className="text-sm text-muted-foreground">Connection check ho raha hai…</p>}
+      {account.isPending && <p className="text-sm text-muted-foreground">Checking connection…</p>}
       {chosen && <p className="break-all text-sm text-primary">Selected repository: {chosen}</p>}
       <p className="text-sm">NO QUIT AI will only read your repos to help fix code. We will not delete anything without your permission.</p>
-      <p className="text-xs text-muted-foreground">Reviewed code sirf Approve ke baad nayi branch mein jayega; main unchanged. AI review mein safe code AI service ko bheja jayega.</p>
+      <p className="text-xs text-muted-foreground">Reviewed code goes to a new branch only after you approve; Main stays unchanged. AI review sends safe code to the AI service.</p>
       <div className="flex flex-wrap gap-2">
         {!connected && <Button disabled={busy || disabled || account.isPending} onClick={() => void connect()}><Github />Connect GitHub</Button>}
         {connected && <Button variant="outline" disabled={busy || disabled} onClick={() => void act(() => load())}><Github />Select repository</Button>}
@@ -81,7 +81,7 @@ export function GitHubChatAction({ output, disabled, onConnected }: {
       {connected && chosen && <><p className="break-all text-sm">{chosen} — is repo ko chat use karega?</p><Button disabled={busy || disabled} className="h-auto whitespace-normal" onClick={() => void act(async () => { const repo = chosen; await select({ data: { repo } }); await account.refetch(); setReady(true); setNotice("GitHub connected; repository confirmed ✅"); onConnected(); })}>Confirm repository & Continue</Button></>}
     </>}
     {previewId && <>
-      {status.isPending && <p className="text-sm">Before / After load ho raha hai…</p>}
+      {status.isPending && <p className="text-sm">Loading Before / After…</p>}
       {proposal && changes.success && <>
         <h3 className="font-semibold">Before / After</h3>
         <p className="whitespace-pre-wrap text-sm">{proposal.summary}</p>
@@ -90,14 +90,14 @@ export function GitHubChatAction({ output, disabled, onConnected }: {
           <p className="break-all text-sm font-medium">{change.path}</p>
           <div className="grid min-w-0 gap-2 md:grid-cols-2">{[{ label: "Before", code: change.before }, { label: "After", code: change.after }].map(value => <div key={value.label} className="min-w-0 overflow-hidden rounded-md border border-border"><p className="border-b border-border p-2 text-xs">{value.label}</p><pre className="max-h-64 overflow-auto bg-secondary/40 p-2 text-xs"><code>{value.code || "New file"}</code></pre></div>)}</div>
         </div>)}
-        {proposal.status === "pending" ? <><p className="text-xs text-muted-foreground">Approve karne se sirf ye reviewed changes nayi branch mein push honge. Main untouched; merge/publish nahi hoga. Tests run nahi hue.</p><div className="flex flex-wrap gap-2"><Button disabled={busy || disabled} className="h-auto whitespace-normal" onClick={() => void act(async () => { const result = await approve({ data: { id: proposal.id, confirmed: true } }); setNotice(`Nayi branch pushed ✅ ${result.branch}. Main unchanged.`); await status.refetch(); })}><GitBranch />Approve & Push New Branch</Button><Button variant="outline" disabled={busy || disabled} onClick={() => void act(async () => { await discard({ data: { id: proposal.id } }); await status.refetch(); })}>Discard</Button></div></> : <p className="text-sm">Status: {proposal.status}</p>}
-        {proposal.status === "pushed" && <div className="space-y-3"><p className="break-all text-sm text-primary">Nayi branch pushed ✅ {proposal.target_branch}</p><Button variant="outline" className="h-auto whitespace-normal" disabled={busy || disabled || candidates.isPending || mergeStatus !== null} onClick={() => setConfirmMerge(true)}><GitMerge />Confirm to Main Branch</Button>{mergeStatus === "merged" && <p role="status" className="text-sm text-primary">Main branch update ho gayi ✅</p>}{mergeStatus && mergeStatus !== "merged" && <p className="text-sm text-muted-foreground">Merge approval use ho chuki hai; automatic retry nahi hoga.</p>}{candidates.error && <p role="alert" className="text-sm text-destructive">Merge status load nahi hua.</p>}</div>}
+        {proposal.status === "pending" ? <><p className="text-xs text-muted-foreground">Approving pushes only these reviewed changes to a new branch. Main is untouched; nothing is merged or published. Tests have not run.</p><div className="flex flex-wrap gap-2"><Button disabled={busy || disabled} className="h-auto whitespace-normal" onClick={() => void act(async () => { const result = await approve({ data: { id: proposal.id, confirmed: true } }); setNotice(`Nayi branch pushed ✅ ${result.branch}. Main unchanged.`); await status.refetch(); })}><GitBranch />Approve & Push New Branch</Button><Button variant="outline" disabled={busy || disabled} onClick={() => void act(async () => { await discard({ data: { id: proposal.id } }); await status.refetch(); })}>Discard</Button></div></> : <p className="text-sm">Status: {proposal.status}</p>}
+        {proposal.status === "pushed" && <div className="space-y-3"><p className="break-all text-sm text-primary">Nayi branch pushed ✅ {proposal.target_branch}</p><Button variant="outline" className="h-auto whitespace-normal" disabled={busy || disabled || candidates.isPending || mergeStatus !== null} onClick={() => setConfirmMerge(true)}><GitMerge />Confirm to Main Branch</Button>{mergeStatus === "merged" && <p role="status" className="text-sm text-primary">Main branch updated ✅</p>}{mergeStatus && mergeStatus !== "merged" && <p className="text-sm text-muted-foreground">This merge approval has been used; it won't retry automatically.</p>}{candidates.error && <p role="alert" className="text-sm text-destructive">Couldn't load merge status.</p>}</div>}
       </>}
       {!status.isPending && !proposal && !status.error && <p className="text-sm text-muted-foreground">Preview unavailable for this account.</p>}
     </>}
     {busy && <Loader2 aria-label="GitHub working" className="h-4 w-4 animate-spin" />}
     {(error || status.error || account.error) && <p role="alert" className="break-words text-sm text-destructive">{error || (status.error instanceof Error ? status.error.message : account.error instanceof Error ? account.error.message : "Review unavailable.")}</p>}
     {notice && <p role="status" className="break-words text-sm text-primary">{notice}</p>}
-    <Dialog open={confirmMerge} onOpenChange={open => { if (!busy) setConfirmMerge(open); }}><DialogContent><DialogHeader><DialogTitle>Main branch mein merge approve karein?</DialogTitle></DialogHeader><p className="break-all text-sm">{proposal?.repo}: {proposal?.target_branch} → main</p><p className="text-sm text-muted-foreground">Sirf reviewed code merge hoga. Connected hosting automatically deploy kar sakti hai; conflicts aur branch protection bypass nahi honge.</p><div className="flex flex-wrap gap-2"><Button disabled={busy || disabled || !proposal || mergeStatus !== null} onClick={() => { if (!proposal) return; setConfirmMerge(false); void act(async () => { try { await merge({ data: { id: proposal.id, repo: proposal.repo, confirmed: true } }); setNotice("Main branch update ho gayi ✅"); } finally { await candidates.refetch(); } }); }}><GitMerge />Approve & Merge To Main</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmMerge(false)}>Cancel</Button></div></DialogContent></Dialog>
+    <Dialog open={confirmMerge} onOpenChange={open => { if (!busy) setConfirmMerge(open); }}><DialogContent><DialogHeader><DialogTitle>Approve merge into Main?</DialogTitle></DialogHeader><p className="break-all text-sm">{proposal?.repo}: {proposal?.target_branch} → main</p><p className="text-sm text-muted-foreground">Only reviewed code will be merged. Connected hosting may deploy automatically; conflicts and branch protection are never bypassed.</p><div className="flex flex-wrap gap-2"><Button disabled={busy || disabled || !proposal || mergeStatus !== null} onClick={() => { if (!proposal) return; setConfirmMerge(false); void act(async () => { try { await merge({ data: { id: proposal.id, repo: proposal.repo, confirmed: true } }); setNotice("Main branch updated ✅"); } finally { await candidates.refetch(); } }); }}><GitMerge />Approve & Merge To Main</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmMerge(false)}>Cancel</Button></div></DialogContent></Dialog>
   </section>;
 }

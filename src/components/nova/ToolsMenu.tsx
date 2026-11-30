@@ -70,7 +70,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       setTorch(track);
       toast.success("Flashlight ON — dobara tap = OFF");
     } catch {
-      toast.error("Is phone/browser me flashlight support nahi");
+      toast.error("This phone/browser doesn't support the flashlight");
     }
   }
 
@@ -100,7 +100,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
         toast(v ? "Jalsa Mode Active — QR connect ready" : "Jalsa Mode OFF");
         return;
       }
-      case "t2i": chat({ prefill: "Ek image banao: " }); return;
+      case "t2i": chat({ prefill: "Create an image: " }); return;
       case "pdf": {
         const i = document.createElement("input");
         i.type = "file"; i.accept = "application/pdf";
@@ -119,7 +119,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       <div className="border-b border-border/50 p-3 pt-12">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tool search karo..." className="pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tools..." className="pl-9" />
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-2">
@@ -154,7 +154,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
             ))}
           </div>
         ))}
-        {list.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">Koi tool nahi mila</p>}
+        {list.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">No tools found</p>}
       </div>
 
       <Dialog open={!!modal} onOpenChange={(o) => !o && setModal(null)}>
@@ -171,7 +171,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
               setModal(null);
             }}
           >
-            {modal === "call" ? "Call karo" : "WhatsApp pe bhejo"}
+            {modal === "call" ? "Call" : "Send on WhatsApp"}
           </Button>
         </DialogContent>
       </Dialog>

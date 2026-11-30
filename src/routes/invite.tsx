@@ -16,12 +16,12 @@ export const Route = createFileRoute("/invite")({
       {
         name: "description",
         content:
-          "Tumhe NO QUIT AI par invite kiya gaya hai — command do aur websites, app blueprints aur domain names bana kar live preview pao. Free sign up karo.",
+          "You've been invited to NO QUIT AI — give a command and get websites, app blueprints and domain names with a live preview. Sign up free.",
       },
       { property: "og:title", content: "Invite: NO QUIT AI — Websites, Apps & Domains from Chat" },
       {
         property: "og:description",
-        content: "Join NO QUIT AI: chat karo aur apne liye websites aur apps banwao.",
+        content: "Join NO QUIT AI: chat and get websites and apps built for you.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -57,8 +57,8 @@ function InvitePage() {
         </div>
 
         <p className="mb-5 text-sm text-muted-foreground">
-          Tumhe NO QUIT AI par bulaya gaya hai. Sirf command do — AI plan banati
-          hai, code likhti hai aur live preview kar deti hai.
+          You've been invited to NO QUIT AI. Just give a command — the AI plans,
+          writes the code and shows a live preview.
         </p>
 
         <ul className="mb-6 space-y-3 text-sm">
@@ -72,15 +72,15 @@ function InvitePage() {
             Website build + Studio me live preview + shortcut app
           </Perk>
           <Perk icon={<Brain className="h-4 w-4 text-accent" />}>
-            Mind engine har chat se khud nayi soch add karta hai
+            The Mind engine adds new thoughts from every chat
           </Perk>
         </ul>
 
         <Button asChild className="w-full">
-          <Link to="/auth">Free account banao</Link>
+          <Link to="/auth">Create a free account</Link>
         </Button>
         <p className="mt-3 text-center text-xs text-muted-foreground">
-          Pehle se account hai?{" "}
+          Already have an account?{" "}
           <Link to="/auth" className="text-primary underline-offset-4 hover:underline">
             Sign in
           </Link>

@@ -59,7 +59,7 @@ function CallPage() {
     try {
       const changed = inviteId && await updateCallStatus(inviteId, "ended");
       if (changed && user && peerRef.current) await sendCallSystemMessage(user.id, peerRef.current, user.id, `ended ${type}`);
-    } catch { toast.error("Call band ho gayi; history update nahi hui"); }
+    } catch { toast.error("Call ended; history couldn't be updated"); }
     finally { void navigate({ to: "/messages", search: { u: peerRef.current } }); }
   };
 
@@ -72,13 +72,13 @@ function CallPage() {
     setFailed(""); setReady(false); endedRef.current = false;
     setSpeakerOn(true); speakerRef.current = true;
     const validate = async () => {
-      if (!inviteId) throw new Error("Call invitation nahi mili.");
+      if (!inviteId) throw new Error("Call invitation not found.");
       const invite = await fetchCallInvite(inviteId);
       if (!invite || invite.room_id !== roomId || invite.status !== "accepted" || (invite.from_user !== user.id && invite.to_user !== user.id)) {
-        throw new Error("Call ab active nahi hai ya aap is call ka hissa nahi hain.");
+        throw new Error("This call is no longer active, or you are not part of it.");
       }
       const peer = invite.from_user === user.id ? invite.to_user : invite.from_user;
-      if (invite.call_type !== type || (friendId && friendId !== peer)) throw new Error("Call invitation match nahi hui.");
+      if (invite.call_type !== type || (friendId && friendId !== peer)) throw new Error("Call invitation doesn't match.");
       if (cancelled) return;
       validated = true; peerRef.current = peer;
       const refresh = () => {
@@ -119,7 +119,7 @@ function CallPage() {
       // UIKit renders its own loading/error states while joining.
       setReady(true);
     };
-    void validate().catch(error => { if (!cancelled) setFailed(error instanceof Error ? error.message : "Call load nahi hui"); });
+    void validate().catch(error => { if (!cancelled) setFailed(error instanceof Error ? error.message : "Couldn't load the call"); });
 
     return () => {
       cancelled = true;

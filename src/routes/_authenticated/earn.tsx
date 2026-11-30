@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/earn")({
       {
         name: "description",
         content:
-          "NO QUIT AI par ad dekh kar roz NQAI coins mine karo, invite link share kar ke daily bonus lo aur dost invite kar ke mining speed barhao.",
+          "Mine NQAI coins daily on NO QUIT AI, share your invite link for a daily bonus and invite friends to boost mining speed.",
       },
       { property: "og:title", content: "Earn NQAI Coins — NO QUIT AI" },
       {
@@ -114,11 +114,11 @@ function Earn({ userId }: { userId: string }) {
     setBusy(true);
     try {
       const result = await startMining();
-      if (result.ok === false && result.reason === "already_mining") toast.info("Mining pehle se chal rahi hai.");
+      if (result.ok === false && result.reason === "already_mining") toast.info("Mining is already running.");
       else toast.success(`Mining shuru! ${formatCoins(result.mining_rate)} ${COIN} har ghanta.`);
       await load();
     } catch {
-      toast.error("Mining shuru nahi ho saki, dobara try karo.");
+      toast.error("Couldn't start mining, please try again.");
     } finally {
       setBusy(false);
     }
@@ -135,13 +135,13 @@ function Earn({ userId }: { userId: string }) {
       } else if (result.reason === "cooldown") {
         toast.info(`Agla claim ${countdown(result.next_claim_at, skew.current)} baad.`);
       } else if (result.reason === "not_mining") {
-        toast.info("Pehle mining start karo.");
+        toast.info("Start mining first.");
       } else {
-        toast.info("Abhi kuch mine nahi hua — thori dair baad claim karo.");
+        toast.info("Nothing mined yet — claim a little later.");
       }
       await load();
     } catch {
-      toast.error("Claim nahi ho saka, thori dair baad try karo.");
+      toast.error("Couldn't claim, please try again later.");
     } finally {
       setBusy(false);
     }
@@ -149,13 +149,13 @@ function Earn({ userId }: { userId: string }) {
 
   async function shareInvite() {
     const link = inviteLink(inviteCode);
-    const text = `NO QUIT AI join karo — mera invite code: ${inviteCode}\n${link}`;
+    const text = `Join NO QUIT AI — my invite code: ${inviteCode}\n${link}`;
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
         await navigator.share({ title: "NO QUIT AI", text, url: link });
       } else {
         await navigator.clipboard.writeText(link);
-        toast.success("Invite link copy ho gaya");
+        toast.success("Invite link copied");
       }
     } catch {
       /* share cancel */

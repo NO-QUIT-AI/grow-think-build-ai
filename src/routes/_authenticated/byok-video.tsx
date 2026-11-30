@@ -12,9 +12,9 @@ export const Route = createFileRoute("/_authenticated/byok-video")({
   head: () => ({
     meta: [
       { title: "Bring Your Own Key Movie Maker — NO QUIT AI" },
-      { name: "description", content: "Apni Fal.ai key se lambi AI videos banayein. Key sirf aap ke browser me rehti hai." },
+      { name: "description", content: "Create long AI videos with your own Fal.ai key. The key stays only in your browser." },
       { property: "og:title", content: "BYOK Movie Maker — NO QUIT AI" },
-      { property: "og:description", content: "Script likhein, scenes me tootay, apni key se generate, browser me jod kar download." },
+      { property: "og:description", content: "Write a script, split it into scenes, generate with your key, then join and download in the browser." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -37,14 +37,14 @@ function ByokVideo() {
 
   useEffect(() => { const k = loadKeys(); setKeys(k); setDraft(k); }, []);
 
-  const save = (p: ByokProvider) => { const next = { ...keys, [p]: draft[p]?.trim() }; setKeys(next); saveKeys(next); toast.success(`${PROVIDERS[p].name} key is device par save ho gayi`); };
-  const remove = (p: ByokProvider) => { const next = { ...keys }; delete next[p]; setKeys(next); setDraft({ ...draft, [p]: "" }); saveKeys(next); toast.success("Key delete ho gayi"); };
+  const save = (p: ByokProvider) => { const next = { ...keys, [p]: draft[p]?.trim() }; setKeys(next); saveKeys(next); toast.success(`${PROVIDERS[p].name} key saved on this device`); };
+  const remove = (p: ByokProvider) => { const next = { ...keys }; delete next[p]; setKeys(next); setDraft({ ...draft, [p]: "" }); saveKeys(next); toast.success("Key deleted"); };
 
   const done = scenes.filter(s => s.status === "done").length;
 
   async function generate() {
     const key = keys.fal;
-    if (!key) { toast.error("Pehle Fal.ai key connect karein"); return; }
+    if (!key) { toast.error("Connect a Fal.ai key first"); return; }
     const parts = scenes.length ? scenes : splitScript(script).map(text => ({ text, status: "pending" as const }));
     if (!parts.length) { toast.error("Script likhein"); return; }
     const ctrl = new AbortController(); abortRef.current = ctrl;
@@ -54,7 +54,7 @@ function ByokVideo() {
       for (let i = 0; i < list.length; i++) {
         if (list[i]!.status === "done") continue;
         list[i] = { ...list[i]!, status: "working" }; setScenes([...list]);
-        setLabel(`Scene ${i + 1} of ${list.length} ban raha hai…`);
+        setLabel(`Scene ${i + 1} of ${list.length} is being created…`);
         try {
           const url = await falGenerate(key, model, list[i]!.text, ctrl.signal);
           list[i] = { ...list[i]!, status: "done", url };
@@ -65,12 +65,12 @@ function ByokVideo() {
         }
         setScenes([...list]);
       }
-      setLabel("Clips download ho rahe hain…");
+      setLabel("Downloading clips…");
       const blobs = await Promise.all(list.map(s => fetch(s.url!).then(r => r.blob())));
       const out = await mergeClips(blobs, setLabel);
-      setMovie(URL.createObjectURL(out)); setLabel("Movie tayyar hai!");
+      setMovie(URL.createObjectURL(out)); setLabel("Movie is ready!");
     } catch (e) {
-      toast.error((e as Error).message); setLabel("Ruk gaya — dobara 'Generate' dabane se baqi scenes se continue hoga.");
+      toast.error((e as Error).message); setLabel("Stopped — press 'Generate' again to continue with the remaining scenes.");
     } finally { setBusy(false); }
   }
 
@@ -80,7 +80,7 @@ function ByokVideo() {
         <header className="space-y-2">
           <Link to="/" className="text-sm text-muted-foreground">← NO QUIT AI</Link>
           <h1 className="font-heading text-3xl font-bold flex items-center gap-2"><Film className="h-7 w-7 text-primary" /> BYOK Movie Maker</h1>
-          <p className="text-muted-foreground">Apni AI key lagayein, apna kharcha khud. Key sirf is device ke browser me save hoti hai — hamare server par kabhi nahi jaati.</p>
+          <p className="text-muted-foreground">Use your own AI key and pay your own costs. The key is saved only in this device's browser — it never reaches our server.</p>
         </header>
 
         <section className="space-y-4 rounded-xl border border-border bg-card p-5">
@@ -93,7 +93,7 @@ function ByokVideo() {
               </div>
               <p className="text-xs text-muted-foreground">{PROVIDERS[p].note}</p>
               <div className="flex gap-2">
-                <Input type="password" placeholder="API key paste karein" value={draft[p] ?? ""} onChange={e => setDraft({ ...draft, [p]: e.target.value })} />
+                <Input type="password" placeholder="Paste API key" value={draft[p] ?? ""} onChange={e => setDraft({ ...draft, [p]: e.target.value })} />
                 <Button onClick={() => save(p)} disabled={!draft[p]?.trim()}>Save</Button>
                 {keys[p] && <Button variant="outline" size="icon" aria-label="Delete key" onClick={() => remove(p)}><Trash2 className="h-4 w-4" /></Button>}
               </div>
@@ -103,10 +103,10 @@ function ByokVideo() {
 
         <section className="space-y-4 rounded-xl border border-border bg-card p-5">
           <h2 className="font-heading text-xl font-semibold">Apni kahani / script</h2>
-          <Textarea rows={8} value={script} disabled={busy} onChange={e => { setScript(e.target.value); setScenes([]); }} placeholder="Poori kahani likhein — app isay 5-10 second ke scenes me tod degi." />
+          <Textarea rows={8} value={script} disabled={busy} onChange={e => { setScript(e.target.value); setScenes([]); }} placeholder="Write the full story — the app will split it into 5-10 second scenes." />
           <div className="flex flex-wrap items-center gap-2">
             <Input className="max-w-xs" value={model} onChange={e => setModel(e.target.value)} aria-label="Fal model" disabled={busy} />
-            <Button variant="outline" disabled={busy || !script.trim()} onClick={() => setScenes(splitScript(script).map(text => ({ text, status: "pending" })))}>Scenes banao</Button>
+            <Button variant="outline" disabled={busy || !script.trim()} onClick={() => setScenes(splitScript(script).map(text => ({ text, status: "pending" })))}>Create scenes</Button>
             {busy ? <Button variant="destructive" onClick={() => abortRef.current?.abort()}><Square className="h-4 w-4" /> Stop</Button>
               : <Button onClick={generate} disabled={!script.trim()}>Generate (meri key se)</Button>}
           </div>

@@ -58,17 +58,17 @@ function AutoVideo() {
   }
   async function stock(keyword: string, signal?: AbortSignal): Promise<StockClip[]> {
     const { data } = await supabase.auth.getSession();
-    if (!data.session) { setNotice("Free stock clips ke liye login karo. Apne clips abhi choose kar sakte ho."); return []; }
+    if (!data.session) { setNotice("Sign in for free stock clips. You can choose your own clips now."); return []; }
     const response = await fetch(`/api/auto-video-clips?q=${encodeURIComponent(keyword)}`, { headers: { authorization: `Bearer ${data.session.access_token}` }, signal: signal ?? null });
     const body = await response.json() as { clips?: StockClip[]; error?: string; configured?: boolean };
     if (!response.ok) throw new Error(body.error ?? "Clips unavailable");
-    if (body.configured === false) setNotice("Pixabay ki key abhi connected nahi. Offline voice aur captions wali video banegi.");
-    else if (!body.clips?.length) setNotice("Pixabay clips nahi mile. Offline voice aur captions wali video banegi; apna clip bhi choose kar sakte ho.");
+    if (body.configured === false) setNotice("Pixabay isn't connected yet. A video with offline voice and captions will be created.");
+    else if (!body.clips?.length) setNotice("No Pixabay clips found. A video with offline voice and captions will be created; you can also choose your own clip.");
     return body.clips ?? [];
   }
   async function searchClips() {
     if (!active || clipBusy) return; setClipBusy(true); setError("");
-    try { const clips = await stock(active.search_keyword); setChoices(clips); if (!clips.length) toast("Koi clip nahi mila; apna clip choose karo."); }
+    try { const clips = await stock(active.search_keyword); setChoices(clips); if (!clips.length) toast("No clip found; choose your own clip."); }
     catch (e) { setError(e instanceof Error ? e.message : "Clip search fail"); }
     finally { setClipBusy(false); }
   }
@@ -76,7 +76,7 @@ function AutoVideo() {
     const { renderStoryVideo } = await import("@/lib/auto-video-render");
     const blob = await renderStoryVideo(items, { natural: natural && items.some(scene => scene.clip || scene.localClip), music, musicFile, signal: controller.signal, onProgress: (percent, label) => { setProgress(percent); setStatus(label); } });
     if (controller.signal.aborted) return;
-    const url = URL.createObjectURL(blob); resultRef.current = url; setResult(url); toast.success("Video ready — download karo!");
+    const url = URL.createObjectURL(blob); resultRef.current = url; setResult(url); toast.success("Video ready — download it!");
   }
   async function generate(fresh: boolean) {
     if (busy || (!story.trim() && fresh)) return;
@@ -85,17 +85,17 @@ function AutoVideo() {
     try {
       let items = scenes;
       if (fresh) {
-        items = splitStory(story); setScenes(items); setSelected(0); setChoices([]); setStatus("Story se scenes ban rahe hain…");
+        items = splitStory(story); setScenes(items); setSelected(0); setChoices([]); setStatus("Creating scenes from your story…");
         for (let i = 0; i < items.length; i++) {
-          if (controller.signal.aborted) throw new Error("Render cancel ho gaya");
+          if (controller.signal.aborted) throw new Error("Render cancelled");
           const scene = items[i]; if (!scene) continue;
           try { const clips = await stock(scene.search_keyword, controller.signal); const clip = clips[0]; if (clip) items = items.map((s, j) => j === i ? { ...s, clip } : s); }
-          catch (e) { if (controller.signal.aborted) throw e; setNotice("Stock clips unavailable. Text scenes use ho rahi hain; apna clip bhi choose kar sakte ho."); }
+          catch (e) { if (controller.signal.aborted) throw e; setNotice("Stock clips unavailable. Using text scenes; you can also choose your own clip."); }
         }
         setScenes(items);
       }
       await render(items, controller);
-    } catch (e) { setError(controller.signal.aborted ? "Render cancel ho gaya. Scenes abhi bhi yahan hain." : e instanceof Error ? e.message : "Video nahi ban saki"); }
+    } catch (e) { setError(controller.signal.aborted ? "Render cancelled. Your scenes are still here." : e instanceof Error ? e.message : "Couldn't create the video"); }
     finally { setBusy(false); cancel.current = null; }
   }
   function listen() {
@@ -104,7 +104,7 @@ function AutoVideo() {
   }
   async function playResult() {
     try { await player.current?.play(); }
-    catch { toast.error("Is browser mein MP4 play nahi hui; download karke video player mein kholo."); }
+    catch { toast.error("This browser can't play the MP4; download it and open it in a video player."); }
   }
 
   return (
@@ -118,7 +118,7 @@ function AutoVideo() {
 
       <section className="border-b border-border pb-7">
         <div className="mb-3 flex items-center justify-between gap-2"><label htmlFor="story" className="font-display text-lg font-semibold">01 / Your story</label><span className="text-xs text-muted-foreground">9:16 · MP4</span></div>
-        <Textarea id="story" value={story} disabled={busy} onChange={e => setStory(e.target.value)} placeholder="Ek ladka gareebi se ameer banta hai…" className="min-h-32 rounded-lg bg-card text-base" />
+        <Textarea id="story" value={story} disabled={busy} onChange={e => setStory(e.target.value)} placeholder="A boy rises from poverty to success…" className="min-h-32 rounded-lg bg-card text-base" />
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <Button disabled={busy || !story.trim()} onClick={() => void generate(true)} className="gap-2 rounded-lg">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clapperboard className="h-4 w-4" />}Generate Video Auto</Button>
           <label className="flex items-center gap-2 text-sm"><Switch checked={music} disabled={busy} onCheckedChange={value => { setMusic(value); clearResult(); }} />Background music</label>

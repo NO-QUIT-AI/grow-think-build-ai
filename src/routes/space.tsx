@@ -20,7 +20,7 @@ export const Route = createFileRoute("/space")({
 function SpacePage() {
   const [d, setD] = useState<Apod | null>(null);
   useEffect(() => {
-    fetch("/api/nasa-apod").then((r) => r.json()).then(setD).catch(() => setD({ error: "Load nahi hua" }));
+    fetch("/api/nasa-apod").then((r) => r.json()).then(setD).catch(() => setD({ error: "Couldn't load" }));
   }, []);
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">

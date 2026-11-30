@@ -44,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/cv")({
       {
         name: "description",
         content:
-          "NO QUIT AI CV Maker: apni tafseel bharo, photo add karo, AI se behtar karwao aur ek tap me professional CV PDF download karo.",
+          "NO QUIT AI CV Maker: fill in your details, add a photo, polish with AI and download a professional CV PDF in one tap.",
       },
       { property: "og:title", content: "CV Maker — NO QUIT AI" },
       {
@@ -131,9 +131,9 @@ function CvBuilder({ userId }: { userId: string }) {
     setBusy("photo");
     try {
       set("photo", await compressPhoto(file));
-      toast.success("Photo CV me lag gayi");
+      toast.success("Photo added to CV");
     } catch {
-      toast.error("Photo add nahi ho saki");
+      toast.error("Couldn't add photo");
     } finally {
       setBusy(null);
     }
@@ -145,9 +145,9 @@ function CvBuilder({ userId }: { userId: string }) {
       const id = await saveCv(userId, activeId, data);
       setActiveId(id);
       setSaved(await listCvs(userId));
-      toast.success("CV save ho gaya — kabhi bhi update kar sakte ho");
+      toast.success("CV saved — you can update it anytime");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Save nahi hua");
+      toast.error(error instanceof Error ? error.message : "Couldn't save");
     } finally {
       setBusy(null);
     }
@@ -165,7 +165,7 @@ function CvBuilder({ userId }: { userId: string }) {
       }));
       toast.success("AI ne CV behtar kar diya — Save karna na bhoolein");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "AI se jawab nahi aaya");
+      toast.error(error instanceof Error ? error.message : "No response from AI");
     } finally {
       setBusy(null);
     }
@@ -354,7 +354,7 @@ function CvBuilder({ userId }: { userId: string }) {
                       data.experience.map((row, i) => (i === index ? { ...row, period: v } : row)),
                     )
                   }
-                  placeholder="2022 — Abhi tak"
+                  placeholder="2022 — Present"
                 />
               </div>
               <Textarea
@@ -462,7 +462,7 @@ function CvBuilder({ userId }: { userId: string }) {
             onClick={() => {
               void downloadCvPdf(data)
                 .then(() => showRewardAd())
-                .catch(() => toast.error("PDF nahi ban saka"));
+                .catch(() => toast.error("Couldn't create PDF"));
             }}
           >
              <FileDown className="h-4 w-4" /> {t("downloadPdf")}

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/admin/ads")({
       {
         name: "description",
         content:
-          "NO QUIT AI ad earnings dashboard: ad views, estimated revenue aur AdSense payout setup checklist.",
+          "NO QUIT AI ad earnings dashboard: ad views, estimated revenue and AdSense payout setup checklist.",
       },
       { property: "og:title", content: "Ad Earnings — NO QUIT AI" },
       {
@@ -49,7 +49,7 @@ function AdminAdsPage() {
     return (
       <CommunityShell userId={user.id} title="Ad Earnings" subtitle="Sirf owner ke liye">
         <section className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          Yeh page sirf app ke owner ke liye hai.
+          This page is only for the app owner.
         </section>
       </CommunityShell>
     );
@@ -91,15 +91,15 @@ function AdsDashboard({ userId }: { userId: string }) {
   const checks = [
     {
       ok: isAdsActive(ads),
-      label: "Publisher ID (ADSENSE_PUBLISHER_ID) set hai",
+      label: "Publisher ID (ADSENSE_PUBLISHER_ID) is set",
     },
-    { ok: ads.slots.feed.length > 0, label: "Feed ad unit ID set hai" },
-    { ok: ads.slots.footer.length > 0, label: "Footer ad unit ID set hai" },
-    { ok: isAdsActive(ads) && ads.slots.feed.length > 0, label: "Live site par asli ads chal rahe hain" },
+    { ok: ads.slots.feed.length > 0, label: "Feed ad unit ID is set" },
+    { ok: ads.slots.footer.length > 0, label: "Footer ad unit ID is set" },
+    { ok: isAdsActive(ads) && ads.slots.feed.length > 0, label: "Real ads are running on the live site" },
   ];
 
   return (
-    <CommunityShell userId={userId} title="Ad Earnings" subtitle="Ad views aur payout setup">
+    <CommunityShell userId={userId} title="Ad Earnings" subtitle="Ad views and payout setup">
       <section className="grid grid-cols-2 gap-3">
         {cards.map((card) => (
           <div key={card.label} className="rounded-2xl border border-border bg-card p-4">
@@ -117,7 +117,7 @@ function AdsDashboard({ userId }: { userId: string }) {
           ${estimateEarnings(stats?.last30 ?? 0, rpm).toFixed(2)}
         </p>
         <label className="mt-3 block text-xs text-muted-foreground">
-          RPM (1000 views par kitne dollar — AdSense report se dekh kar likhein)
+          RPM (dollars per 1,000 views — enter it from your AdSense report)
           <input
             type="number"
             min={0}
@@ -128,8 +128,8 @@ function AdsDashboard({ userId }: { userId: string }) {
           />
         </label>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Yeh sirf andaza hai. Asli paisa Google aap ke AdSense account me jama karta hai — yahan
-          sirf ginti rakhi ja rahi hai.
+          This is only an estimate. Google pays real earnings into your AdSense account — this page
+          only keeps a count.
         </p>
       </section>
 
@@ -150,13 +150,13 @@ function AdsDashboard({ userId }: { userId: string }) {
       </section>
 
       <section className="mt-4 rounded-2xl border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">Paisa account me kaise aata hai</h2>
+        <h2 className="text-sm font-semibold">How payouts reach your account</h2>
         <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs text-muted-foreground">
-          <li>AdSense account apne naam se banayein aur site add karein.</li>
-          <li>Site approve hone ke baad ad units banayein aur un ke ID yahan app me save karein.</li>
-          <li>User ad dekhta hai → Google us view/click ka paisa aap ke AdSense balance me jama karta hai.</li>
-          <li>AdSense me address verify karein (PIN letter) aur bank / payoneer detail dalein.</li>
-          <li>Balance $100 hote hi Google har mahine 21-26 tareekh ko bank me bhej deta hai.</li>
+          <li>Create an AdSense account in your name and add the site.</li>
+          <li>After the site is approved, create ad units and save their IDs in the app.</li>
+          <li>A user views an ad → Google credits that view/click to your AdSense balance.</li>
+          <li>Verify your address in AdSense (PIN letter) and add bank / Payoneer details.</li>
+          <li>Once your balance reaches $100, Google pays out monthly between the 21st and 26th.</li>
         </ol>
         <Button asChild variant="outline" className="mt-3 w-full">
           <a href="https://www.google.com/adsense" target="_blank" rel="noopener noreferrer">

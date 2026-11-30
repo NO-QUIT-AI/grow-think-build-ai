@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_authenticated/messages")({
       {
         name: "description",
         content:
-          "NO QUIT AI ke andar members se private realtime chat karo — koi app chhodne ki zaroorat nahi.",
+          "Chat privately in real time with members inside NO QUIT AI — no need to leave the app.",
       },
       { property: "og:title", content: "Messages — NO QUIT AI Community Chat" },
       {
@@ -184,7 +184,7 @@ function Inbox({ meId }: { meId: string }) {
       .from("dm_messages")
       .insert({ conversation_id: activeId, sender_id: meId, text: value });
     if (error) {
-      toast.error("Message nahi gaya");
+      toast.error("Message not sent");
       return;
     }
     await supabase
@@ -221,7 +221,7 @@ function Inbox({ meId }: { meId: string }) {
         resolved = true; cleanupOutgoing();
         void navigate({ to: "/call/$roomId", params: { roomId: row.room_id }, search: { type: row.call_type, friendId: row.to_user, inviteId: row.id } });
       } else if (["rejected", "missed", "ended"].includes(row.status)) {
-        resolved = true; cleanupOutgoing(); toast.error("Call answer nahi hui");
+        resolved = true; cleanupOutgoing(); toast.error("Call wasn't answered");
       }
     };
     const refresh = () => { void fetchCallInvite(outgoing.id).then(row => { if (row) receive(row); }).catch(() => {}); };
@@ -259,7 +259,7 @@ function Inbox({ meId }: { meId: string }) {
       });
       stream.getTracks().forEach((track) => track.stop());
     } catch {
-      toast.error("Mic/Camera permission chahiye call ke liye");
+      toast.error("Calls need microphone/camera permission");
       return;
     }
     if (await hasActiveCall(meId)) {
@@ -268,7 +268,7 @@ function Inbox({ meId }: { meId: string }) {
     }
     const invite = await createCallInvite(meId, otherId, callType);
     if (!invite) {
-      toast.error("Call start nahi hui");
+      toast.error("Couldn't start the call");
       return;
     }
     setOutgoing(invite);
@@ -280,9 +280,9 @@ function Inbox({ meId }: { meId: string }) {
           await sendCallSystemMessage(meId, invite.to_user, meId, `missed ${invite.call_type}`);
           cleanupOutgoing();
         }
-      })().catch(() => { toast.error("Call status update nahi hui"); cleanupOutgoing(); });
+      })().catch(() => { toast.error("Couldn't update call status"); cleanupOutgoing(); });
     }, Math.max(0, CALL_RING_TIMEOUT_MS - (Date.now() - Date.parse(invite.created_at))));
-    } catch { toast.error("Call start nahi hui; dobara try karo"); }
+    } catch { toast.error("Couldn't start the call; please try again"); }
     finally { startingCall.current = false; }
   }
 
@@ -292,7 +292,7 @@ function Inbox({ meId }: { meId: string }) {
     cleanupOutgoing();
     void (async () => {
       if (await updateCallStatus(invite.id, "missed")) await sendCallSystemMessage(meId, invite.to_user, meId, `missed ${invite.call_type}`);
-    })().catch(() => toast.error("Call cancel status update nahi hui"));
+    })().catch(() => toast.error("Couldn't update call cancellation"));
   }
 
   useEffect(() => () => {
