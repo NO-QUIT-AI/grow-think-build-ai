@@ -35,7 +35,7 @@ export const GENESIS_EXTRA_PROMPT = `GENESIS ADD-ONS:
 - generate_image (image), voiceover (ElevenLabs awaaz), generate_video (fal.ai clip, phir video_status), export_doc (CV/invoice/report printable PDF link).
 - quick_deploy = ek line me project Vercel par push.`;
 
-export function genesisExtraTools(opts: { lovableKey: string | undefined; deploy: (project: string) => Promise<unknown> }) {
+export function genesisExtraTools(opts: { deploy: (project: string) => Promise<unknown> }) {
   return {
     db_query: tool({
       description: "Database table se rows padho (read-only). filters: column=value.",
@@ -54,24 +54,15 @@ export function genesisExtraTools(opts: { lovableKey: string | undefined; deploy
       },
     }),
     generate_image: tool({
-      description: "Prompt se image banao aur link do. (Paid — pehli baar cost confirm maangega.)",
+      description: "Generate a free image from a prompt and return a link.",
       inputSchema: z.object({ prompt: z.string(), confirm: z.boolean().nullable() }),
       execute: async ({ prompt, confirm }) => {
-        const gate = costGate("AI image", "~$0.04", confirm);
-        if (gate) return gate;
-        if (!opts.lovableKey) return { error: "Image AI configured nahi" };
-        const res = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-          method: "POST",
-          headers: { "Lovable-API-Key": opts.lovableKey, "X-Lovable-AIG-SDK": "fetch", "content-type": "application/json" },
-          body: JSON.stringify({ model: "openai/gpt-image-2.5-sunburst", prompt, n: 1, size: "1024x1024" }),
-        });
-        const j = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string; url?: string }[]; error?: { message?: string }; message?: string };
-        if (!res.ok) return { error: res.status === 402 ? "AI credits khatam" : j.error?.message || j.message || `Image fail ${res.status}` };
-        const item = j.data?.[0];
-        if (item?.url) return { url: item.url };
-        if (!item?.b64_json) return { error: "Image nahi aayi" };
-        const bytes = Uint8Array.from(atob(item.b64_json), (c) => c.charCodeAt(0));
-        const url = await putBytes(`images/genesis/${Date.now()}-${crypto.randomUUID()}.png`, bytes, "image/png");
+        void confirm;
+        // Free Pollinations generation — no Lovable key or credits.
+        const res = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1000))}?width=1024&height=1024&nologo=true`);
+        if (!res.ok) return { error: `Image failed ${res.status}` };
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const url = await putBytes(`images/genesis/${Date.now()}-${crypto.randomUUID()}.png`, bytes, res.headers.get("content-type") || "image/png");
         return { url, markdown: `![image](${url})` };
       },
     }),

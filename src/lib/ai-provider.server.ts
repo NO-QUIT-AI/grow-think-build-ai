@@ -12,10 +12,12 @@ export function isCodingRequest(text: string) {
 
 // Called only from authenticated server handlers; no keys are read at import time.
 export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[] {
+  // General order: OpenRouter → Gemini → Groq → DeepSeek. Coding always leads with DeepSeek.
   const configs = [
+    { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1", model: vision ? "google/gemini-2.5-flash" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
+    { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
     { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1", model: vision ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile" },
     { name: "DeepSeek", key: process.env["DEEPSEEK_API_KEY"], baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat" },
-    { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
   ];
   if (task === "coding") configs.sort((a, b) => Number(b.name === "DeepSeek") - Number(a.name === "DeepSeek"));
   return configs.flatMap(c => {
@@ -30,7 +32,7 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
 /** Fail over at the model boundary, never replay already emitted text/tool calls. */
 export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model {
   const first = candidates[0];
-  if (!first) throw new Error("AI keys configured nahi hain (Groq / DeepSeek / Gemini).");
+  if (!first) throw new Error("AI keys configured nahi hain (OpenRouter / Gemini / Groq / DeepSeek).");
   let active = 0;
   const stopped = (signal?: AbortSignal) => { if (signal?.aborted) throw signal.reason ?? new Error("Request cancelled"); };
   const bounded = async <T>(work: PromiseLike<T>, signal: AbortSignal): Promise<T> => {
@@ -63,7 +65,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
           console.warn(`[AI] ${candidate.name} unavailable; trying next provider`);
         }
       }
-      throw new Error("Groq, DeepSeek aur Gemini abhi jawab nahi de rahe; keys, balance ya quota check karein.");
+      throw new Error("AI providers (OpenRouter, Gemini, Groq, DeepSeek) are not responding right now; check keys, balance or quota.");
     },
     async doStream(options) {
       for (let i = active; i < candidates.length; i++) {
@@ -101,7 +103,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
           console.warn(`[AI] ${candidate.name} stream unavailable; trying next provider`);
         }
       }
-      throw new Error("Groq, DeepSeek aur Gemini abhi jawab nahi de rahe; keys, balance ya quota check karein.");
+      throw new Error("AI providers (OpenRouter, Gemini, Groq, DeepSeek) are not responding right now; check keys, balance or quota.");
     },
   };
 }

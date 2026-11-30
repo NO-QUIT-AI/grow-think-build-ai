@@ -1,7 +1,7 @@
 // @ts-nocheck -- Bun test runner.
 import { afterEach, expect, test } from "bun:test";
 import { aiCandidates, fallbackModel, createChatModel, isCodingRequest } from "./ai-provider.server";
-const saved = { GROQ_API_KEY: process.env.GROQ_API_KEY, DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY, GEMINI_API_KEY: process.env.GEMINI_API_KEY };
+const saved = { OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY, GROQ_API_KEY: process.env.GROQ_API_KEY, DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY, GEMINI_API_KEY: process.env.GEMINI_API_KEY };
 afterEach(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
 const options = { prompt: [], abortSignal: new AbortController().signal };
 function mock(name, calls, parts, error = false) {
@@ -10,21 +10,27 @@ function mock(name, calls, parts, error = false) {
     doStream: async () => { calls.push(name); if (error) throw new Error("402"); return { stream: new ReadableStream({ start(c) { parts.forEach(p => c.enqueue(p)); c.close(); } }) }; },
   } };
 }
-test("provider order is exactly Groq → DeepSeek → Gemini", () => {
+test("general order is OpenRouter → Gemini → Groq → DeepSeek; coding leads with DeepSeek", () => {
+  process.env.OPENROUTER_API_KEY = "test-or"; process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
+  expect(aiCandidates().map(c => c.name)).toEqual(["OpenRouter", "Gemini", "Groq", "DeepSeek"]);
+  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["DeepSeek", "OpenRouter", "Gemini", "Groq"]);
+  delete process.env.OPENROUTER_API_KEY;
+});
+test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates().map(c => c.name)).toEqual(["Groq", "DeepSeek", "Gemini"]);
-  expect(aiCandidates(true).map(c => c.name)).toEqual(["Groq", "Gemini"]);
+  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Groq", "DeepSeek"]);
+  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini", "Groq"]);
 });
 test("missing keys are skipped rather than stopping the chain", () => {
   delete process.env.GROQ_API_KEY; delete process.env.DEEPSEEK_API_KEY; process.env.GEMINI_API_KEY = "test";
   expect(aiCandidates().map(c => c.name)).toEqual(["Gemini"]);
 });
-test("coding prioritizes DeepSeek and voice prioritizes Groq", () => {
+test("coding prioritizes DeepSeek; voice follows the general order", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["DeepSeek", "Groq", "Gemini"]);
-  expect(aiCandidates(false, "voice").map(c => c.name)).toEqual(["Groq", "DeepSeek", "Gemini"]);
-  expect(aiCandidates().at(-1).model.modelId).toBe("gemini-3.8-flash");
-  expect(createChatModel(true).modelId).toBe("deepseek-groq-gemini");
+  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["DeepSeek", "Gemini", "Groq"]);
+  expect(aiCandidates(false, "voice").map(c => c.name)).toEqual(["Gemini", "Groq", "DeepSeek"]);
+  expect(aiCandidates().at(0).model.modelId).toBe("gemini-3.8-flash");
+  expect(createChatModel(true).modelId).toBe("deepseek-gemini-groq");
 });
 test("main chat continues when Gemini key is missing", () => {
   process.env.GROQ_API_KEY = "test-groq"; delete process.env.GEMINI_API_KEY;
@@ -77,6 +83,6 @@ test("cancellation stops without using the next provider", async () => {
 });
 test("all providers unavailable reports a safe final error", async () => {
   const calls = [];
-  await expect(fallbackModel([mock("Groq", calls, [], true), mock("DeepSeek", calls, [], true), mock("Gemini", calls, [], true)]).doStream(options)).rejects.toThrow("Groq, DeepSeek aur Gemini");
+  await expect(fallbackModel([mock("Groq", calls, [], true), mock("DeepSeek", calls, [], true), mock("Gemini", calls, [], true)]).doStream(options)).rejects.toThrow("AI providers");
   expect(calls).toEqual(["Groq", "DeepSeek", "Gemini"]);
 });

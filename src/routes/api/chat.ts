@@ -410,7 +410,7 @@ export const Route = createFileRoute("/api/chat")({
           const deploy = (project: string) =>
             (g.vercel_deploy.execute as (i: { project: string }, o: unknown) => Promise<unknown>)({ project }, {});
           const { vercelDomainTools, withAuditAndGrants, VERCEL_DOMAIN_PROMPT } = await import("@/lib/genesis-vercel.server");
-          const ownerTools={...allTools,...g,...genesisExtraTools({lovableKey: process.env["LOVABLE_API_KEY"] ?? "",deploy}),...genesisAutonomyTools(),...vercelDomainTools(supabase,userId),...studioTools};
+          const ownerTools={...allTools,...g,...genesisExtraTools({deploy}),...genesisAutonomyTools(),...vercelDomainTools(supabase,userId),...studioTools};
           allTools = withAuditAndGrants(
             { ...ownerTools,...superTools(supabase,userId,[...Object.keys(ownerTools),"self_patch","self_revert"]),...selfUpdateTools(supabase,userId) },
             supabase,
