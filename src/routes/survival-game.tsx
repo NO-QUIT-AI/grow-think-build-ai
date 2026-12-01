@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionGame } from "@/components/survival/ActionGame";
 import { GAMES, type GameMode, sceneImage } from "@/lib/survival-game";
 
 export const Route = createFileRoute("/survival-game")({
@@ -19,9 +20,12 @@ function SurvivalGame() {
   const [step, setStep] = useState(0);
   const [score, setScore] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
+  const [action, setAction] = useState<GameMode | null>(null);
 
   const game = GAMES.find((g) => g.id === mode);
   const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); };
+
+  if (action) return <main className="mx-auto min-h-screen max-w-2xl px-3 py-4"><ActionGame mode={action} onExit={() => setAction(null)} /></main>;
 
   if (!game) {
     return (
@@ -31,12 +35,15 @@ function SurvivalGame() {
         <p className="mt-2 text-lg text-muted-foreground">Pick a danger. Choose the safe answer. Learn how to stay alive.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {GAMES.map((g) => (
-            <button key={g.id} onClick={() => reset(g.id)}
-              className="rounded-2xl border-2 border-primary/40 bg-card p-6 text-left transition hover:border-primary hover:bg-secondary/60">
+            <div key={g.id} className="rounded-2xl border-2 border-primary/40 bg-card p-6">
               <div className="text-5xl">{g.emoji}</div>
               <div className="mt-3 font-display text-2xl font-bold">{g.title}</div>
               <div className="mt-1 text-muted-foreground">{g.blurb}</div>
-            </button>
+              <div className="mt-4 grid gap-2">
+                <Button size="lg" className="h-14 text-lg" onClick={() => setAction(g.id)}>🎮 Play action game</Button>
+                <Button size="lg" variant="outline" className="h-12" onClick={() => reset(g.id)}>📝 Quiz</Button>
+              </div>
+            </div>
           ))}
         </div>
       </main>
