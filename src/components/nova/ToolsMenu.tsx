@@ -36,6 +36,7 @@ const TOOLS: Tool[] = [
   { id: "voice", name: "Voice Tools", icon: Mic, section: "AI TOOLS" },
   { id: "scout", name: "Scott Coach / Master Scout Agent", icon: Radar, section: "AI TOOLS" },
   { id: "github", name: "GitHub Connect", icon: Github, section: "AI TOOLS" },
+  { id: "survival", name: "Emergency Survival Game", icon: ShieldCheck, section: "AI TOOLS" },
   { id: "space", name: "Space Photo (NASA)", icon: ImageIcon, section: "AI TOOLS" },
 ];
 
@@ -80,6 +81,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "history": setShowHistory((v) => !v); return;
       case "builds": case "websites": case "domains": tab("builds"); return;
       case "cvs": onClose(); void navigate({ to: "/cv" }); return;
+      case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
       case "space": onClose(); void navigate({ to: "/space" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;
       case "byok-video": onClose(); void navigate({ to: "/byok-video" }); return;

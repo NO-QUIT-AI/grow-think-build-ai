@@ -1,0 +1,111 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowLeft, RotateCcw, Trophy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { GAMES, type GameMode, sceneImage } from "@/lib/survival-game";
+
+export const Route = createFileRoute("/survival-game")({
+  head: () => ({
+    meta: [
+      { title: "Emergency Survival Game — NO QUIT AI" },
+      { name: "description", content: "Free game that teaches what to do in a fire, earthquake, flood or war. Pick the safe answer and learn survival tips." },
+    ],
+  }),
+  component: SurvivalGame,
+});
+
+function SurvivalGame() {
+  const [mode, setMode] = useState<GameMode | null>(null);
+  const [step, setStep] = useState(0);
+  const [score, setScore] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+
+  const game = GAMES.find((g) => g.id === mode);
+  const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); };
+
+  if (!game) {
+    return (
+      <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
+        <Link to="/" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4" /> Home</Link>
+        <h1 className="font-display text-3xl font-bold sm:text-4xl">Emergency Survival Game</h1>
+        <p className="mt-2 text-lg text-muted-foreground">Pick a danger. Choose the safe answer. Learn how to stay alive.</p>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {GAMES.map((g) => (
+            <button key={g.id} onClick={() => reset(g.id)}
+              className="rounded-2xl border-2 border-primary/40 bg-card p-6 text-left transition hover:border-primary hover:bg-secondary/60">
+              <div className="text-5xl">{g.emoji}</div>
+              <div className="mt-3 font-display text-2xl font-bold">{g.title}</div>
+              <div className="mt-1 text-muted-foreground">{g.blurb}</div>
+            </button>
+          ))}
+        </div>
+      </main>
+    );
+  }
+
+  const done = step >= game.scenes.length;
+  if (done) {
+    const max = game.scenes.length * 10;
+    return (
+      <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
+        <div className="rounded-2xl border-2 border-primary/50 bg-card p-6 text-center">
+          <Trophy className="mx-auto size-14 text-primary" />
+          <h1 className="mt-2 font-display text-3xl font-bold">Survival Score</h1>
+          <p className="mt-2 font-display text-5xl font-bold text-primary">{score} / {max}</p>
+          <p className="mt-2 text-lg">{score === max ? "Perfect! You are a survival hero!" : score >= max / 2 ? "Good job! Keep practicing." : "Keep learning — try again!"}</p>
+        </div>
+        <section className="mt-6 rounded-2xl border bg-card p-6">
+          <h2 className="font-display text-2xl font-bold">{game.emoji} Survival Tips</h2>
+          <ul className="mt-3 space-y-2 text-lg">
+            {game.tips.map((t) => <li key={t} className="flex gap-2"><span>✅</span><span>{t}</span></li>)}
+          </ul>
+        </section>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <Button size="lg" className="h-14 text-lg" onClick={() => reset(game.id)}><RotateCcw /> Play again</Button>
+          <Button size="lg" variant="outline" className="h-14 text-lg" onClick={() => reset(null)}>Choose another game</Button>
+        </div>
+      </main>
+    );
+  }
+
+  const scene = game.scenes[step]!;
+  const answered = picked !== null;
+  const right = picked === scene.correct;
+  const choose = (i: number) => { if (answered) return; setPicked(i); if (i === scene.correct) setScore((s) => s + 10); };
+
+  return (
+    <main className="mx-auto min-h-screen max-w-3xl px-4 py-6">
+      <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <button onClick={() => reset(null)} className="inline-flex min-w-0 items-center gap-2 text-muted-foreground"><ArrowLeft className="size-4 shrink-0" /><span className="truncate">{game.emoji} {game.title}</span></button>
+        <div className="shrink-0 rounded-full bg-primary/15 px-4 py-1 font-bold text-primary">⭐ {score} points</div>
+      </div>
+      <p className="text-sm text-muted-foreground">Scene {step + 1} of {game.scenes.length}</p>
+      <div className="mt-2 aspect-video overflow-hidden rounded-2xl border bg-secondary">
+        <img key={scene.image} src={sceneImage(scene.image)} alt={scene.text} className="size-full object-cover" loading="eager" />
+      </div>
+      <h1 className="mt-4 font-display text-2xl font-bold">{scene.text}</h1>
+      <div className="mt-4 space-y-3">
+        {scene.options.map((o, i) => {
+          const state = !answered ? "" : i === scene.correct ? "border-green-500 bg-green-500/15" : i === picked ? "border-red-500 bg-red-500/15" : "opacity-60";
+          return (
+            <button key={o} onClick={() => choose(i)} disabled={answered}
+              className={`flex w-full items-center gap-4 rounded-2xl border-2 bg-card p-4 text-left text-lg transition hover:border-primary ${state}`}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground">{"ABC"[i]}</span>
+              <span className="min-w-0">{o}</span>
+            </button>
+          );
+        })}
+      </div>
+      {answered && (
+        <div className={`mt-5 rounded-2xl border-2 p-5 ${right ? "border-green-500 bg-green-500/10" : "border-red-500 bg-red-500/10"}`}>
+          <p className="font-display text-2xl font-bold">{right ? "🎉 Well done! You survived! +10 points" : "❌ Wrong! This could cost your life."}</p>
+          {!right && <p className="mt-2 text-lg">The right answer was: <b>{scene.options[scene.correct]}</b></p>}
+          <p className="mt-2 text-lg">{scene.why}</p>
+          <Button size="lg" className="mt-4 h-14 w-full text-lg" onClick={() => { setStep((s) => s + 1); setPicked(null); }}>
+            {step + 1 < game.scenes.length ? "Next scene →" : "See my score 🏆"}
+          </Button>
+        </div>
+      )}
+    </main>
+  );
+}

@@ -30,6 +30,7 @@ import { Route as PlayerRouteImport } from './routes/player'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ScottRouteImport } from './routes/scott'
 import { Route as SpaceRouteImport } from './routes/space'
+import { Route as SurvivalGameRouteImport } from './routes/survival-game'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAutoVideoRouteImport } from './routes/_authenticated/auto-video'
 import { Route as AuthenticatedByokVideoRouteImport } from './routes/_authenticated/byok-video'
@@ -181,6 +182,11 @@ const ScottRoute = ScottRouteImport.update({
 const SpaceRoute = SpaceRouteImport.update({
   id: '/space',
   path: '/space',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurvivalGameRoute = SurvivalGameRouteImport.update({
+  id: '/survival-game',
+  path: '/survival-game',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -449,6 +455,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
+  '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
@@ -519,6 +526,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
+  '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
@@ -591,6 +599,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
+  '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/_authenticated/auto-video': typeof AuthenticatedAutoVideoRoute
   '/_authenticated/byok-video': typeof AuthenticatedByokVideoRoute
@@ -663,6 +672,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/scott'
     | '/space'
+    | '/survival-game'
     | '/terms'
     | '/auto-video'
     | '/byok-video'
@@ -733,6 +743,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/scott'
     | '/space'
+    | '/survival-game'
     | '/terms'
     | '/auto-video'
     | '/byok-video'
@@ -804,6 +815,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/scott'
     | '/space'
+    | '/survival-game'
     | '/terms'
     | '/_authenticated/auto-video'
     | '/_authenticated/byok-video'
@@ -876,6 +888,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ScottRoute: typeof ScottRoute
   SpaceRoute: typeof SpaceRoute
+  SurvivalGameRoute: typeof SurvivalGameRoute
   TermsRoute: typeof TermsRoute
   ApiAgentsNightlyRoute: typeof ApiAgentsNightlyRoute
   ApiAgentsStatusRoute: typeof ApiAgentsStatusRoute
@@ -1059,6 +1072,13 @@ declare module '@tanstack/react-router' {
       path: '/space'
       fullPath: '/space'
       preLoaderRoute: typeof SpaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/survival-game': {
+      id: '/survival-game'
+      path: '/survival-game'
+      fullPath: '/survival-game'
+      preLoaderRoute: typeof SurvivalGameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1468,6 +1488,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ScottRoute: ScottRoute,
   SpaceRoute: SpaceRoute,
+  SurvivalGameRoute: SurvivalGameRoute,
   TermsRoute: TermsRoute,
   ApiAgentsNightlyRoute: ApiAgentsNightlyRoute,
   ApiAgentsStatusRoute: ApiAgentsStatusRoute,
