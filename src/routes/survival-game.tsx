@@ -4,12 +4,17 @@ import { ArrowLeft, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionGame } from "@/components/survival/ActionGame";
 import { GAMES, type GameMode, sceneImage } from "@/lib/survival-game";
+import survivalCover from "@/assets/survival-rescue-cover.jpg.asset.json";
 
 export const Route = createFileRoute("/survival-game")({
   head: () => ({
     meta: [
       { title: "Emergency Survival Game — NO QUIT AI" },
-      { name: "description", content: "Free game that teaches what to do in a fire, earthquake, flood or war. Pick the safe answer and learn survival tips." },
+      { name: "description", content: "Play free full-map survival adventures: run, rescue people and reach safety through fire, flood, war and earthquakes." },
+      { property: "og:title", content: "Emergency Survival Game — NO QUIT AI" },
+      { property: "og:description", content: "Four free scrolling rescue maps with running, cartoon combat and a live mini-map." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: SurvivalGame,
@@ -25,17 +30,18 @@ function SurvivalGame() {
   const game = GAMES.find((g) => g.id === mode);
   const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); };
 
-  if (action) return <main className="mx-auto min-h-screen max-w-2xl px-3 py-4"><ActionGame mode={action} onExit={() => setAction(null)} /></main>;
+  if (action) return <main className="mx-auto min-h-screen w-full max-w-6xl"><ActionGame key={action} mode={action} onExit={() => setAction(null)} /></main>;
 
   if (!game) {
     return (
       <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
         <Link to="/" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4" /> Home</Link>
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Emergency Survival Game</h1>
-        <p className="mt-2 text-lg text-muted-foreground">Pick a danger. Choose the safe answer. Learn how to stay alive.</p>
+        <p className="mt-2 text-lg text-muted-foreground">Run to safety. Help others. Become a rescue hero.</p>
+        <img src={survivalCover.url} alt="Illustrated survival rescue map with buildings, water and a helicopter" className="mt-6 aspect-video w-full rounded-lg object-cover" />
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {GAMES.map((g) => (
-            <div key={g.id} className="rounded-2xl border-2 border-primary/40 bg-card p-6">
+            <div key={g.id} className="rounded-lg border-2 border-primary/40 bg-card p-6">
               <div className="text-5xl">{g.emoji}</div>
               <div className="mt-3 font-display text-2xl font-bold">{g.title}</div>
               <div className="mt-1 text-muted-foreground">{g.blurb}</div>
@@ -75,7 +81,8 @@ function SurvivalGame() {
     );
   }
 
-  const scene = game.scenes[step]!;
+  const scene = game.scenes[step];
+  if (!scene) return null;
   const answered = picked !== null;
   const right = picked === scene.correct;
   const choose = (i: number) => { if (answered) return; setPicked(i); if (i === scene.correct) setScore((s) => s + 10); };

@@ -76,3 +76,8 @@ Phase 3:
 
 - [x] Applied paid-video caps (default 3/hour, 10/user/day, 50/app/day), private task ownership, UUID-bound owners, locked reputation/referral writes, owner-only ad metrics, authenticated audio/Jalsa AI, per-user caches and 13 login-gated tool pages.
 - [ ] Finish protection verification and publish: blocked by depleted workspace credits; Cloudflare WAF read returned 403 and requires Zone WAF/Bot permissions plus change confirmations. Paid API limits and navigation regression tests added; full signed-in/two-user and live deployment verification remain.
+
+# Full-map survival upgrade
+- [x] Replace boxed action board with free Canvas 2.5D scrolling maps, animated runner and mini-map; saved free Pollinations cover, no paid inference.
+- [x] Add war bombs/helicopter/tanks/gear/cartoon combat, flood breaking bridge/snakes/boat rescue (+50), fire child/elder rescue/extinguisher/blocked lift/stairs, earthquake cover/debris and green destinations.
+- [x] Twelve rule tests pass; mobile/desktop hold-to-run works without overflow/page errors; all four result screens checked with deterministic simulation. Fire pickup → move around lift → real Rescue buttons twice → outdoor safe zone HERO/283 score verified without teleporting. Pause/restart checked. Real phone feel/performance and complete non-fire routes remain unverified; no publish or GitHub Main writes.

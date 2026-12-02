@@ -1,0 +1,3 @@
+- Keep full-map survival simulation in browser-safe pure TypeScript and Canvas rendering separate; one animation loop advances state before drawing to avoid React frame renders.
+- Read Canvas colors from page-scoped global CSS tokens; optional free image artwork must never gate gameplay or invoke paid inference.
+- Development-only window.__survival exposes state, action(name), and sim(seconds, x, y); reuse these deterministic hooks for rules and slow sandbox verification, never ship them as user controls.

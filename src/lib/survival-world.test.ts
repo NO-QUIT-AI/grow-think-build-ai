@@ -1,0 +1,12 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld, rescue, fight, cover, stepWorld, canMove, RESCUE_SCORE } from './survival-world';
+describe('full-map survival rules',()=>{
+ it('flood rescue earns exactly 50 points once and requires a boat',()=>{const w=createWorld('flood'),p=w.people[0];assert.ok(p);w.player={x:p.x,y:p.y};assert.equal(rescue(w),false);w.inventory.push('boat');assert.equal(rescue(w),true);assert.equal(RESCUE_SCORE,50);assert.equal(w.score,50);assert.equal(rescue(w),false);assert.equal(w.score,50);});
+ it('combat requires a stick or shield and stuns without killing',()=>{const w=createWorld('war'),e=w.enemies[0];assert.ok(e);w.player={x:e.x-50,y:e.y};assert.equal(fight(w),false);w.inventory.push('shield');assert.equal(fight(w),true);assert.equal(e.stunned,6);assert.equal(w.enemies.length,2);});
+ it('fire has a child and elder; rescuing both beats escaping alone',()=>{const w=createWorld('fire');assert.deepEqual(w.people.map(p=>p.name),['Child','Elder']);for(const p of w.people){w.player={x:p.x,y:p.y};rescue(w);}w.player={...w.safe};stepWorld(w,.01,{x:0,y:0});assert.equal(w.rescued,2);assert.equal(w.score,300);assert.equal(w.message,'HERO — everyone is safe!');const solo=createWorld('fire');solo.player={...solo.safe};stepWorld(solo,.01,{x:0,y:0});assert.equal(solo.score,200);});
+ it('the fire lift is blocked',()=>{const w=createWorld('fire'),lift=w.blocks.find(b=>b.kind==='lift');assert.ok(lift);assert.equal(canMove(w,{x:lift.x+20,y:lift.y+20}),false);});
+ it('earthquake cover works only near a table and safe exit waits until shaking stops',()=>{const w=createWorld('earthquake');assert.equal(cover(w),false);const t=w.tables[0];assert.ok(t);w.player={...t};assert.equal(cover(w),true);w.player={...w.safe};w.time=7;stepWorld(w,.01,{x:0,y:0});assert.equal(w.status,'play');w.time=10;stepWorld(w,.01,{x:0,y:0});assert.equal(w.status,'won');});
+ it('the flood bridge breaks after 20 seconds and blocks its crossing',()=>{const w=createWorld('flood');w.time=20;stepWorld(w,.05,{x:0,y:0});assert.equal(w.bridgeBroken,true);assert.equal(canMove(w,{x:1200,y:760}),false);});
+ it('all four full maps have reachable safe zones and living survivors',()=>{for(const mode of ['war','flood','fire','earthquake'] as const){const w=createWorld(mode);assert.equal(w.width,2400);assert.equal(w.height,1800);assert.ok(canMove(w,w.safe));assert.ok(w.people.length>0);}});
+});

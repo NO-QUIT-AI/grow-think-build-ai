@@ -1,182 +1,74 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, Shield } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import type { GameMode } from "@/lib/survival-game";
-import { LEVELS, damage, finalScore, key, type Pos } from "@/lib/survival-action";
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Heart, HandHeart, Shield, Pause, Play, RotateCcw, Swords, Trophy, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { GAMES, type GameMode } from '@/lib/survival-game';
+import { createWorld, stepWorld, rescue, fight, cover, extinguish, nearbyPerson, nearbyEnemy, GOALS, distance, type Point } from '@/lib/survival-world';
+import { drawWorld, screenToWorld, type Palette, type Camera } from './draw-world';
 
-type Status = "intro" | "play" | "won" | "lost";
-const TIME = 75;
-
-function parse(map: string[]) {
-  let player: Pos = { x: 1, y: 1 }; const people: Pos[] = []; let item: Pos | null = null; const tables = new Set<string>(); let lift: Pos | null = null; let start: Pos | null = null;
-  map.forEach((row, y) => [...row].forEach((c, x) => {
-    if (c === "P") player = { x, y }; if (c === "H") people.push({ x, y }); if (c === "I") item = { x, y };
-    if (c === "T") tables.add(key({ x, y })); if (c === "L") lift = { x, y }; if (c === "F") start = { x, y };
-  }));
-  return { player, people, item: item as Pos | null, tables, lift: lift as Pos | null, start: start as Pos | null };
-}
-
-export function ActionGame({ mode, onExit }: { mode: GameMode; onExit: () => void }) {
-  const L = LEVELS[mode];
-  const W = L.map[0]!.length, Hh = L.map.length;
-  const init = useRef(parse(L.map)).current;
-  const [status, setStatus] = useState<Status>("intro");
-  const [player, setPlayer] = useState<Pos>(init.player);
-  const [people, setPeople] = useState<Pos[]>(init.people);
-  const [followers, setFollowers] = useState(0);
-  const [rescued, setRescued] = useState(0);
-  const [hasItem, setHasItem] = useState(false);
-  const [health, setHealth] = useState(100);
-  const [time, setTime] = useState(TIME);
-  const [hazards, setHazards] = useState<Set<string>>(new Set());
-  const [warns, setWarns] = useState<Set<string>>(new Set());
-  const [blasts, setBlasts] = useState<Set<string>>(new Set());
-  const [cover, setCover] = useState(0);
-  const [shaking, setShaking] = useState(false);
-  const [msg, setMsg] = useState(L.goal);
-  const tick = useRef(0);
-  const st = useRef({ player, hazards, warns, cover, hasItem, followers });
-  st.current = { player, hazards, warns, cover, hasItem, followers };
-
-  const wall = (p: Pos) => L.map[p.y]?.[p.x] === "#" || p.x < 0 || p.y < 0 || p.x >= W || p.y >= Hh;
-  const isExit = (p: Pos) => L.map[p.y]?.[p.x] === "E";
-
-  const reset = () => { setPlayer(init.player); setPeople(init.people); setFollowers(0); setRescued(0); setHasItem(false); setHealth(100); setTime(TIME);
-    setHazards(new Set(init.start ? [key(init.start)] : [])); setWarns(new Set()); setBlasts(new Set()); setCover(0); setMsg(L.goal); tick.current = 0; setStatus("play"); };
-
-  const move = useCallback((dx: number, dy: number) => {
-    if (status !== "play" || st.current.cover > 0) return;
-    const n = { x: st.current.player.x + dx, y: st.current.player.y + dy };
-    if (wall(n)) return;
-    if (mode === "fire" && init.lift && n.x === init.lift.x && n.y === init.lift.y) { setMsg("🚫 Never use the lift in a fire! Lifts stop and fill with smoke. Use the stairs."); return; }
-    setPlayer(n);
-    setPeople((ps) => { const hit = ps.find((p) => p.x === n.x && p.y === n.y); if (!hit) return ps;
-      setFollowers((f) => f + 1); setMsg("🤝 You are helping someone! Take them to safety."); return ps.filter((p) => p !== hit); });
-    if (init.item && !st.current.hasItem && n.x === init.item.x && n.y === init.item.y) { setHasItem(true); setMsg(`✅ ${L.itemTip}`); }
-    if (isExit(n)) {
-      if (st.current.followers > 0) { setRescued((r) => r + st.current.followers); setFollowers(0); }
-      setStatus("won");
-    }
-  }, [status, mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const takeCover = () => {
-    if (status !== "play") return;
-    if (mode === "earthquake" && !init.tables.has(key(st.current.player))) setMsg("⚠️ Find a table first (🪑) and press Hide!");
-    setCover(3);
-  };
-
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      const m: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
-      if (m[e.key]) { e.preventDefault(); move(...m[e.key]!); } if (e.key === " ") { e.preventDefault(); takeCover(); }
-    };
-    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  });
-
-  useEffect(() => {
-    if (status !== "play") return;
-    const id = setInterval(() => {
-      tick.current++; const t = tick.current; const s = st.current;
-      if (t % 2 === 0) setTime((v) => v - 1);
-      setCover((c) => Math.max(0, c - 1));
-      const floor: Pos[] = []; L.map.forEach((r, y) => [...r].forEach((c, x) => { if (c !== "#" && c !== "E") floor.push({ x, y }); }));
-      let hz = new Set(s.hazards);
-      // spread hazards
-      if (mode === "fire" && t % 4 === 0) { [...hz].forEach((h) => { const [x, y] = h.split(",").map(Number) as [number, number];
-        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(Math.random() * 4)]!; const n = { x: x + nb[0]!, y: y + nb[1]! }; if (!wall(n) && !isExit(n)) hz.add(key(n)); }); }
-      if (mode === "flood" && t % 14 === 0) { const row = Hh - 2 - Math.floor(t / 14) + 1; floor.filter((p) => p.y === row).forEach((p) => hz.add(key(p))); }
-      // timed explosions / debris with warning first
-      let bl = new Set<string>();
-      if ((mode === "war" || mode === "earthquake") && t % 6 === 3) {
-        const w = new Set<string>(); const n = mode === "war" ? 2 : 4;
-        for (let i = 0; i < n; i++) { const c = floor[Math.floor(Math.random() * floor.length)]!; w.add(key(c));
-          if (mode === "war") [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => w.add(key({ x: c.x + a!, y: c.y + b! }))); }
-        if (Math.random() < 0.4) w.add(key(s.player));
-        setWarns(w); if (mode === "earthquake") { setShaking(true); setMsg("🌍 SHAKING! Hide under a table now!"); } else setMsg("⚠️ Bomb warning! Lie flat now!");
-      }
-      if ((mode === "war" || mode === "earthquake") && t % 6 === 5) {
-        bl = new Set(s.warns); setWarns(new Set()); setShaking(false);
-        if (mode === "earthquake") bl.forEach((b) => { if (!init.tables.has(b)) hz.add(b); });
-      }
-      if (mode === "earthquake" && hz.size > 6) hz = new Set([...hz].slice(-6));
-      setHazards(hz); setBlasts(bl);
-      const pk = key(s.player); const onTable = init.tables.has(pk); let d = 0;
-      if (bl.has(pk) || (mode === "earthquake" && bl.size > 0 && !(s.cover > 0 && onTable))) d += damage(mode, "blast", s.cover > 0, onTable, s.hasItem);
-      if (hz.has(pk)) d += damage(mode, "hazard", s.cover > 0, onTable, s.hasItem);
-      if (d > 0) setHealth((h) => { const v = h - d; if (v <= 0) setStatus("lost"); return Math.max(0, v); });
-    }, 500);
-    return () => clearInterval(id);
-  }, [status, mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => { if (time <= 0 && status === "play") setStatus("lost"); }, [time, status]);
-
-  const cells = [];
-  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
-    const k = key({ x, y }); const c = L.map[y]![x]; const isP = player.x === x && player.y === y;
-    let e = ""; let bg = "bg-secondary/40";
-    if (c === "#") bg = "bg-slate-500/60"; if (c === "E") { bg = "bg-green-600/40"; e = mode === "flood" ? "🏠" : mode === "war" ? "🛡️" : "🌳"; }
-    if (c === "T") e = "🪑"; if (c === "L") e = "🛗"; if (init.item && !hasItem && init.item.x === x && init.item.y === y) e = L.itemName.split(" ").pop()!;
-    if (people.some((p) => p.x === x && p.y === y)) e = "🙋";
-    if (hazards.has(k)) { e = L.hazardEmoji; bg = mode === "flood" ? "bg-blue-600/50" : "bg-orange-600/40"; }
-    if (warns.has(k)) { bg = "bg-yellow-500/40 animate-pulse"; e = e || L.warnEmoji; }
-    if (blasts.has(k)) { e = L.hazardEmoji; bg = "bg-red-600/60"; }
-    if (isP) e = cover > 0 ? (mode === "earthquake" ? "🫣" : "🧎") : "🧍";
-    cells.push(<div key={k} className={`grid aspect-square place-items-center rounded-sm text-[clamp(14px,4.5vw,28px)] ${bg}`}>{e}{isP && followers > 0 && <span className="absolute text-xs">+{followers}</span>}</div>);
-  }
-
-  if (status === "intro") return (
-    <div className="rounded-2xl border-2 border-primary/40 bg-card p-6">
-      <h2 className="font-display text-2xl font-bold">🎮 {L.title}</h2>
-      <p className="mt-2 text-lg">{L.goal}</p>
-      <ul className="mt-3 space-y-1 text-muted-foreground">
-        <li>⬆️⬇️⬅️➡️ Move with the big arrow buttons (or keyboard).</li>
-        <li>🛡️ Press “{L.coverLabel}” to protect yourself.</li>
-        <li>🙋 Walk to people to help them — they follow you to safety.</li>
-        <li>❤️ Keep your health above zero before time runs out.</li>
-      </ul>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <Button size="lg" className="h-14 text-lg" onClick={reset}>Start game ▶</Button>
-        <Button size="lg" variant="outline" className="h-14 text-lg" onClick={onExit}>Back</Button>
-      </div>
-    </div>
-  );
-
-  if (status !== "play") {
-    const won = status === "won"; const score = finalScore(health, rescued, won);
-    return (
-      <div className={`rounded-2xl border-2 p-6 text-center ${won ? "border-green-500 bg-green-500/10" : "border-red-500 bg-red-500/10"}`}>
-        <p className="text-6xl">{won ? "🏆" : "💔"}</p>
-        <h2 className="mt-2 font-display text-3xl font-bold">{won ? "You survived!" : "You did not survive"}</h2>
-        <p className="mt-2 text-lg">People you helped: <b>{rescued}</b> · Health left: <b>{health}</b></p>
-        <p className="mt-2 font-display text-4xl font-bold text-primary">Survival Score: {score}</p>
-        {!won && <p className="mt-2 text-lg">{L.goal}</p>}
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <Button size="lg" className="h-14 text-lg" onClick={reset}>Play again</Button>
-          <Button size="lg" variant="outline" className="h-14 text-lg" onClick={onExit}>Back</Button>
-        </div>
-      </div>
-    );
-  }
-
-  const pad = "h-16 w-16 text-lg";
-  return (
-    <div>
-      <div className="mb-2 mr-14 grid grid-cols-3 gap-2 text-center font-bold">
-        <div className="rounded-xl bg-card p-2"><Heart className="mr-1 inline size-4 text-red-500" />{health}</div>
-        <div className="rounded-xl bg-card p-2">⏱ {time}s</div>
-        <div className="rounded-xl bg-card p-2">🤝 {rescued + followers}</div>
-      </div>
-      <p className="mb-2 min-h-12 rounded-xl border bg-card p-2 text-center">{msg}{hasItem && <span className="ml-2">· {L.itemName}</span>}</p>
-      <div className={`relative grid gap-0.5 rounded-xl border bg-background p-1 ${shaking ? "animate-[shake_0.15s_infinite]" : ""}`} style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }}>{cells}</div>
-      <div className="mt-4 grid grid-cols-[auto_1fr] items-center gap-4">
-        <div className="grid grid-cols-3 gap-1">
-          <span /><Button className={pad} onClick={() => move(0, -1)} aria-label="Up"><ArrowUp /></Button><span />
-          <Button className={pad} onClick={() => move(-1, 0)} aria-label="Left"><ArrowLeft /></Button>
-          <Button className={pad} variant="outline" onClick={() => move(0, 1)} aria-label="Down"><ArrowDown /></Button>
-          <Button className={pad} onClick={() => move(1, 0)} aria-label="Right"><ArrowRight /></Button>
-        </div>
-        <Button className="h-24 text-lg" variant={cover > 0 ? "secondary" : "default"} onClick={takeCover}><Shield /> {L.coverLabel}</Button>
-      </div>
-    </div>
-  );
+type Debug = { state: ReturnType<typeof createWorld>; action:(name:string)=>void; sim:(seconds:number,x?:number,y?:number)=>void };
+declare global { interface Window { __survival?: Debug } }
+const COLORS = ['ground','tile','road','line','wall','roof','side','ink','muted','safe','danger','fire','water','skin','hero','shadow','paper','grass'] as const;
+export function ActionGame({ mode, onExit }: { mode:GameMode; onExit:()=>void }) {
+ const canvas=useRef<HTMLCanvasElement>(null),wrap=useRef<HTMLDivElement>(null),world=useRef(createWorld(mode));
+ const keys=useRef(new Set<string>()),target=useRef<Point|null>(null),paused=useRef(false),camera=useRef<Camera>({x:300,y:160,scale:1,width:900,height:600});
+ const [hud,setHud]=useState(()=>snapshot(world.current));const [pause,setPause]=useState(false);const [ready,setReady]=useState(false);
+ function snapshot(w:ReturnType<typeof createWorld>){return {health:Math.round(w.health),score:w.score,rescued:w.rescued,total:w.people.length,status:w.status,message:w.message,inventory:[...w.inventory],help:!!nearbyPerson(w),fight:!!nearbyEnemy(w)&&w.inventory.some(i=>i==='stick'||i==='shield'),cover:w.cover>0,distance:Math.round(distance(w.player,w.safe)/10)};}
+ const refresh=()=>setHud(snapshot(world.current));
+ const act=(name:string)=>{const w=world.current;if(paused.current)return;if(name==='rescue')rescue(w);if(name==='fight')fight(w);if(name==='cover')cover(w);if(name==='extinguish')extinguish(w);refresh();};
+ const restart=()=>{world.current=createWorld(mode);camera.current.x=world.current.player.x;camera.current.y=world.current.player.y;paused.current=false;setPause(false);target.current=null;keys.current.clear();refresh();};
+ useEffect(()=>{
+  const el=canvas.current,box=wrap.current;if(!el||!box)return;
+  const ctx=el.getContext('2d');if(!ctx)return;
+  const styles=getComputedStyle(box),palette={} as Palette;for(const key of COLORS)palette[key]=styles.getPropertyValue(`--game-${key}`).trim();
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let frame=0,last=0,ui=0,visible=true,drew=false;
+  const resize=()=>{const r=box.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio,2);el.width=Math.round(r.width*dpr);el.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);camera.current.width=r.width;camera.current.height=r.height;camera.current.scale=r.width<600?.82:1.1;};
+  const observer=new ResizeObserver(resize);observer.observe(box);resize();
+  const clear=()=>{keys.current.clear();target.current=null;};
+  const visibility=()=>{visible=!document.hidden;last=0;clear();};
+  const down=(e:KeyboardEvent)=>{if((e.target instanceof HTMLElement)&&['INPUT','TEXTAREA'].includes(e.target.tagName))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D','e','f'].includes(e.key)){e.preventDefault();keys.current.add(e.key.toLowerCase());target.current=null;if(!e.repeat){if(e.key===' ')act('cover');if(e.key==='e')act('rescue');if(e.key==='f')act('fight');}}};
+  const up=(e:KeyboardEvent)=>keys.current.delete(e.key.toLowerCase());
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',visibility);
+  if(import.meta.env.DEV)window.__survival={get state(){return world.current;},action:act,sim:(seconds,x=0,y=0)=>{for(let n=0;n<seconds*60;n++)stepWorld(world.current,1/60,{x,y});refresh();}};
+  const loop=(now:number)=>{
+   const dt=last?Math.min((now-last)/1000,.05):0;last=now;const w=world.current;
+   const input={x:Number(keys.current.has('arrowright')||keys.current.has('d'))-Number(keys.current.has('arrowleft')||keys.current.has('a')),y:Number(keys.current.has('arrowdown')||keys.current.has('s'))-Number(keys.current.has('arrowup')||keys.current.has('w'))};
+   if(target.current&&distance(target.current,w.player)>18){input.x=target.current.x-w.player.x;input.y=target.current.y-w.player.y;}else if(target.current)target.current=null;
+   if(visible&&!paused.current)stepWorld(w,dt,input);
+   const cam=camera.current;cam.x+=(w.player.x-cam.x)*(1-Math.exp(-8*dt));cam.y+=(w.player.y-cam.y)*(1-Math.exp(-8*dt));drawWorld(ctx,w,cam,palette,reduced);
+   if(now-ui>120){ui=now;refresh();}if(!drew){drew=true;setReady(true);}frame=requestAnimationFrame(loop);
+  };frame=requestAnimationFrame(loop);
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',visibility);delete window.__survival;};
+ },[mode]); // Scene lifetime only: mutable simulation, input and pause live in refs.
+ const hold=(key:string)=>({onPointerDown:(e:React.PointerEvent<HTMLButtonElement>)=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);keys.current.add(key);target.current=null;},onPointerUp:()=>keys.current.delete(key),onPointerCancel:()=>keys.current.delete(key),onLostPointerCapture:()=>keys.current.delete(key)});
+ const game=GAMES.find(g=>g.id===mode);
+ return <div className="survival-world w-full">
+  <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+   <div className="min-w-0"><p className="text-xs font-bold uppercase text-primary">Emergency Survival</p><h1 className="truncate font-display text-xl font-bold">{game?.emoji} {game?.title} · Rescue Run</h1></div>
+   <div className="mr-12 flex gap-2"><Button variant="outline" size="icon" aria-label={pause?'Resume game':'Pause game'} title={pause?'Resume':'Pause'} onClick={()=>{paused.current=!paused.current;setPause(paused.current);keys.current.clear();}}>{pause?<Play/>:<Pause/>}</Button><Button variant="ghost" size="icon" aria-label="Leave game" title="Leave game" onClick={onExit}><X/></Button></div>
+  </header>
+  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-bold" aria-label="Game status">
+   <span className="flex items-center gap-1"><Heart className="size-4 text-destructive"/> {hud.health}</span><span className="text-accent">Score {hud.score}</span><span className="flex items-center gap-1"><HandHeart className="size-4 text-primary"/> {hud.rescued}/{hud.total} safe</span><span className="text-muted-foreground">{hud.distance} m to safety</span>
+  </div>
+  <div ref={wrap} data-scene-ready={ready?'true':undefined} className="survival-stage relative w-full overflow-hidden bg-background">
+   <canvas ref={canvas} className="block size-full touch-none" aria-label={`${game?.title} full map with player, rescue survivors and green safe zone`} onPointerDown={e=>{if(paused.current||world.current.status!=='play')return;const r=e.currentTarget.getBoundingClientRect();target.current=screenToWorld(e.clientX-r.left,e.clientY-r.top,camera.current);}}/>
+   {(pause||hud.status!=='play')&&<div className="absolute inset-0 flex items-center justify-center bg-background/85 p-5"><div className="w-full max-w-md text-center">
+    <Trophy className="mx-auto mb-3 size-12 text-accent"/><h2 className="font-display text-3xl font-bold">{pause?'Paused':hud.status==='won'?mode==='fire'&&hud.rescued===2?'HERO!':'You survived!':'Try again'}</h2>
+    {!pause&&<><p className="mt-3 text-2xl font-bold text-primary">Survival Score: {hud.score}</p><p className="mt-2">{hud.rescued} of {hud.total} people brought to safety</p><ul className="mt-4 space-y-2 text-left text-sm text-muted-foreground">{game?.tips.slice(0,3).map(t=><li key={t}>• {t}</li>)}</ul></>}
+    <div className="mt-5 flex justify-center gap-3"><Button size="lg" onClick={pause?()=>{paused.current=false;setPause(false);}:restart}>{pause?<Play/>:<RotateCcw/>}{pause?'Resume':'Play again'}</Button><Button size="lg" variant="outline" onClick={onExit}>Maps</Button></div>
+   </div></div>}
+  </div>
+  <p className="min-h-14 border-b border-border px-4 py-3 text-sm" aria-live="polite">{hud.message}</p>
+  <div className="flex flex-wrap items-center justify-between gap-4 px-3 py-4 sm:px-6">
+   <div className="grid shrink-0 grid-cols-3 gap-1 touch-none"><span/><Button className="size-14 p-0" aria-label="Move up" {...hold('arrowup')}><ArrowUp/></Button><span/><Button className="size-14 p-0" aria-label="Move left" {...hold('arrowleft')}><ArrowLeft/></Button><Button className="size-14 p-0" aria-label="Move down" {...hold('arrowdown')}><ArrowDown/></Button><Button className="size-14 p-0" aria-label="Move right" {...hold('arrowright')}><ArrowRight/></Button></div>
+   <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:max-w-sm sm:grid-cols-2">
+    <Button className="h-14 px-3" variant={hud.cover?'secondary':'outline'} disabled={hud.status!=='play'||pause} onClick={()=>act('cover')}><Shield/>{mode==='fire'?'Crawl low':mode==='earthquake'?'Take cover':'Duck'}</Button>
+    <Button className="h-14 px-3" disabled={!hud.help||hud.status!=='play'||pause} onClick={()=>act('rescue')}><HandHeart/>Rescue +50</Button>
+    {mode==='fire'&&<Button className="h-14 px-3" disabled={!hud.inventory.includes('extinguisher')||hud.status!=='play'||pause} onClick={()=>act('extinguish')}>🧯 Clear fire</Button>}
+    {hud.fight&&<Button className="h-14 px-3" variant="secondary" disabled={hud.status!=='play'||pause} onClick={()=>act('fight')}><Swords/>Fight</Button>}
+   </div>
+  </div>
+  <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground"><span>{hud.inventory.length?`Gear: ${hud.inventory.join(' · ')}`:'Gear: none'}</span><span className="ml-auto">Free · No paid APIs</span></div>
+  <p className="px-4 pb-4 text-xs text-muted-foreground">Fictional game, not emergency training. In real danger, follow local emergency services. Never enter floodwater or fight people or snakes; evacuate rather than re-enter a burning building.</p>
+ </div>;
 }

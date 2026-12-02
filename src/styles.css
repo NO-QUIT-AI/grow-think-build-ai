@@ -115,6 +115,30 @@
 .dark {
   color-scheme: dark;
 }
+.survival-world {
+  --game-ground: #708773;
+  --game-tile: #b2b7a3;
+  --game-road: #657278;
+  --game-line: #d0d5c6;
+  --game-wall: #9caebb;
+  --game-roof: #bccbd0;
+  --game-side: #465966;
+  --game-ink: #182f38;
+  --game-muted: #82919a;
+  --game-safe: #39ed88;
+  --game-danger: #e94149;
+  --game-fire: #ffb94f;
+  --game-water: #449bc3;
+  --game-skin: #efbb92;
+  --game-hero: #167bd1;
+  --game-shadow: #20333c;
+  --game-paper: #f6faf5;
+  --game-grass: #8cad83;
+}
+.survival-stage { height: min(62dvh, 640px); min-height: 320px; }
+@media (max-width: 600px) {
+  .survival-stage { height: 46dvh; min-height: 300px; }
+}
 .genesis-chat { --background:#000000; --primary:#00E5FF; --primary-foreground:#000000; --ring:#00E5FF; }
 
 .story-page {
