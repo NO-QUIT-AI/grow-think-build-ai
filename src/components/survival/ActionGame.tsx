@@ -7,7 +7,7 @@ import { drawWorld, screenToWorld, type Palette, type Camera } from './draw-worl
 
 type Debug = { state: ReturnType<typeof createWorld>; action:(name:string)=>void; sim:(seconds:number,x?:number,y?:number)=>void };
 declare global { interface Window { __survival?: Debug } }
-const COLORS = ['ground','tile','road','line','wall','roof','side','ink','muted','safe','danger','fire','water','skin','hero','shadow','paper','grass'] as const;
+const COLORS = ['ground','tile','road','line','wall','roof','side','ink','muted','safe','danger','fire','water','skin','hero','shadow','paper','grass','uniform','uniformLight','uniformDark','glass','metal','metalLight','rubber','wood','roadLine','roofLight','buildingAlt','buildingTeal','leafLight'] as const;
 export function ActionGame({ mode, onExit }: { mode:GameMode; onExit:()=>void }) {
  const canvas=useRef<HTMLCanvasElement>(null),wrap=useRef<HTMLDivElement>(null),world=useRef(createWorld(mode));
  const keys=useRef(new Set<string>()),target=useRef<Point|null>(null),paused=useRef(false),camera=useRef<Camera>({x:300,y:160,scale:1,width:900,height:600});
@@ -19,10 +19,10 @@ export function ActionGame({ mode, onExit }: { mode:GameMode; onExit:()=>void })
  useEffect(()=>{
   const el=canvas.current,box=wrap.current;if(!el||!box)return;
   const ctx=el.getContext('2d');if(!ctx)return;
-  const styles=getComputedStyle(box),palette={} as Palette;for(const key of COLORS)palette[key]=styles.getPropertyValue(`--game-${key}`).trim();
+  const styles=getComputedStyle(box),palette={} as Palette;for(const key of COLORS){const token=key.replace(/[A-Z]/g,letter=>`-${letter.toLowerCase()}`);palette[key]=styles.getPropertyValue(`--game-${token}`).trim();}
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let frame=0,last=0,ui=0,visible=true,drew=false;
-  const resize=()=>{const r=box.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio,2);el.width=Math.round(r.width*dpr);el.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);camera.current.width=r.width;camera.current.height=r.height;camera.current.scale=r.width<600?.82:1.1;};
+  const resize=()=>{const r=box.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio,2);el.width=Math.round(r.width*dpr);el.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);camera.current.width=r.width;camera.current.height=r.height;camera.current.scale=r.width<600?.88:1.12;};
   const observer=new ResizeObserver(resize);observer.observe(box);resize();
   const clear=()=>{keys.current.clear();target.current=null;};
   const visibility=()=>{visible=!document.hidden;last=0;clear();};
@@ -68,7 +68,7 @@ export function ActionGame({ mode, onExit }: { mode:GameMode; onExit:()=>void })
     {hud.fight&&<Button className="h-14 px-3" variant="secondary" disabled={hud.status!=='play'||pause} onClick={()=>act('fight')}><Swords/>Fight</Button>}
    </div>
   </div>
-  <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground"><span>{hud.inventory.length?`Gear: ${hud.inventory.join(' · ')}`:'Gear: none'}</span><span className="ml-auto">Free · No paid APIs</span></div>
+  <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground"><span>{hud.inventory.length?`Gear: ${hud.inventory.join(' · ')}`:'Gear: none'}</span><span className="ml-auto">Offline Canvas artwork · No live API calls</span></div>
   <p className="px-4 pb-4 text-xs text-muted-foreground">Fictional game, not emergency training. In real danger, follow local emergency services. Never enter floodwater or fight people or snakes; evacuate rather than re-enter a burning building.</p>
  </div>;
 }

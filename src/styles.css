@@ -133,7 +133,20 @@
   --game-hero: #167bd1;
   --game-shadow: #20333c;
   --game-paper: #f6faf5;
-  --game-grass: #8cad83;
+  --game-grass: #8fc45e;
+  --game-uniform: #78864a;
+  --game-uniform-light: #a9b977;
+  --game-uniform-dark: #4b5b35;
+  --game-glass: #79c9df;
+  --game-metal: #71868a;
+  --game-metal-light: #c6d8d5;
+  --game-rubber: #26383a;
+  --game-wood: #a66c35;
+  --game-road-line: #f7cf57;
+  --game-roof-light: #e9e5ce;
+  --game-building-alt: #edc36a;
+  --game-building-teal: #72c6c3;
+  --game-leaf-light: #b9dc72;
 }
 .survival-stage { height: min(62dvh, 640px); min-height: 320px; }
 @media (max-width: 600px) {
