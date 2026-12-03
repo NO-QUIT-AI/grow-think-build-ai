@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Imran Jamil Ahmad — Professional Driver | UAE</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#040706;--card:#0c1411;--card2:#0f1a15;--neon:#00ff88;--soft:#5cffb1;--line:rgba(0,255,136,.18);--line2:rgba(255,255,255,.07);--text:#e9fff5;--muted:#8fa9a0;--wa:#25D366}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;line-height:1.65;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(700px 500px at 12% -5%,rgba(0,255,136,.13),transparent 65%),radial-gradient(600px 450px at 92% 12%,rgba(0,255,136,.07),transparent 70%)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+h1,h2,h3,.brand,.nav a,.btn{font-family:'Space Grotesk',sans-serif;letter-spacing:-.02em}
+a{text-decoration:none;color:inherit}
+img{max-width:100%;display:block}
+header{position:sticky;top:0;z-index:60;backdrop-filter:blur(16px);background:rgba(4,7,6,.82);border-bottom:1px solid var(--line2)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:14px;height:66px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.97rem}
+.brand .dot{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(145deg,#00ff88,#009f55);color:#03120b;font-weight:700;font-size:.8rem;box-shadow:0 0 18px rgba(0,255,136,.45)}
+.nav ul{display:flex;gap:4px;list-style:none;align-items:center}
+.nav a.lnk{font-size:.85rem;font-weight:500;padding:9px 12px;border-radius:999px;color:var(--muted);transition:.25s}
+.nav a.lnk:hover{color:var(--text);background:rgba(0,255,136,.08)}
+.nav a.lnk.active{color:var(--neon);background:rgba(0,255,136,.1);border:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;gap:8px;cursor:pointer;border:0;font-weight:600;font-size:.87rem;padding:11px 20px;border-radius:999px;transition:.25s}
+.btn-ghost{background:rgba(0,255,136,.06);color:var(--neon);border:1px solid var(--line)}
+.btn-ghost:hover{background:rgba(0,255,136,.14);box-shadow:0 0 22px rgba(0,255,136,.25)}
+.burger{display:none;background:none;border:1px solid var(--line);color:var(--neon);border-radius:10px;padding:7px 11px;font-size:1rem;cursor:pointer}
+section{padding:72px 0;position:relative;z-index:1}
+.hero{padding:54px 0 48px}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:44px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--neon);border:1px solid var(--line);background:rgba(0,255,136,.06);padding:7px 14px;border-radius:999px;font-family:'Space Grotesk',sans-serif}
+.pill .live{width:7px;height:7px;border-radius:50%;background:var(--neon);box-shadow:0 0 10px var(--neon);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}
+.hero h1{font-size:clamp(2.1rem,5vw,3.7rem);line-height:1.05;margin:18px 0 6px;font-weight:700}
+.hero h1 span{background:linear-gradient(100deg,#00ff88,#7dffc0 55%,#00ff88);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .role{font-family:'Space Grotesk',sans-serif;font-size:1rem;color:var(--soft);font-weight:500;margin-bottom:14px}
+.hero p.lead{color:var(--muted);max-width:520px;font-size:.97rem}
+.hero-stats{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 28px}
+.stat{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:15px;padding:12px 16px;min-width:110px}
+.stat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:1.4rem;color:var(--neon);line-height:1.15}
+.stat small{font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.hero-cta{display:flex;gap:10px;flex-wrap:wrap}
+.photo-card{position:relative;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#0d1a14,#060b09);box-shadow:0 30px 80px rgba(0,0,0,.65),0 0 60px rgba(0,255,136,.08)}
+.photo-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgba(3,10,7,.94) 3%,rgba(3,10,7,.12) 46%,transparent 70%)}
+.photo-card img{width:100%;height:400px;object-fit:cover}
+.photo-badge{position:absolute;top:14px;right:14px;z-index:3;font-size:.68rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border-radius:999px;background:rgba(0,255,136,.15);border:1px solid var(--line);color:var(--neon)}
+.photo-info{position:absolute;bottom:0;left:0;right:0;z-index:3;padding:18px}
+.photo-info h3{font-size:1.1rem}
+.photo-info p{font-size:.83rem;color:var(--muted)}
+.photo-info .row{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.tag{font-size:.7rem;padding:4px 10px;border-radius:999px;background:rgba(0,255,136,.1);border:1px solid var(--line);color:var(--soft)}
+.wa{display:inline-flex;align-items:center;gap:10px;background:var(--wa);color:#04120a;font-weight:700;font-family:'Space Grotesk',sans-serif;padding:14px 24px;border-radius:999px;transition:.25s;box-shadow:0 10px 30px rgba(37,211,102,.28)}
+.wa:hover{transform:translateY(-3px);box-shadow:0 0 32px rgba(37,211,102,.6)}
+.wa svg{width:19px;height:19px;fill:#04120a}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap nav">
+<a href="#" class="brand" onclick="return false"><span class="dot">IJ</span><span>Imran Jamil Ahmad</span></a>
+<button class="burger" onclick="alert('Menu coming in next step')">☰</button>
+<ul id="menu">
+<li><a href="#home" class="lnk active">Home</a></li>
+<li><a href="#about" class="lnk">About</a></li>
+<li><a href="#experience" class="lnk">Experience</a></li>
+<li><a href="#licenses" class="lnk">License</a></li>
+<li><a href="#skills" class="lnk">Skills</a></li>
+<li><a href="#contact" class="lnk">Contact</a></li>
+</ul>
+</div>
+</header>
+
+<section class="hero" id="home">
+<div class="wrap hero-grid">
+<div>
+<span class="pill"><span class="live"></span>Available for hire · UAE</span>
+<h1>Imran Jamil<br><span>Ahmad</span></h1>
+<div class="role">Professional Driver · 12+ Years UAE Experience</div>
+<p class="lead">Reliable, safety-first driving across Dubai, Abu Dhabi and Sharjah. Clean UAE car &amp; bike licence, deep route knowledge and a spotless record built over a decade on the road.</p>
+<div class="hero-stats">
+<div class="stat"><b>12+</b><small>Years in UAE</small></div>
+<div class="stat"><b>500K+</b><small>Safe Km</small></div>
+<div class="stat"><b>2</b><small>Licences</small></div>
+<div class="stat"><b>0</b><small>Accidents</small></div>
+</div>
+<div class="hero-cta">
+<a class="wa" href="https://wa.me/971500000000?text=Hello%20Imran%2C%20I%20saw%20your%20portfolio.%20Are%20you%20available%20for%20a%20driving%20position%3F" target="_blank" rel="noopener">
+<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.5 15.2L2 22l4.9-1.4A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.5-5.8c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1s-.7.8-.8 1c-.2.2-.3.2-.5.1s-1.1-.4-2.1-1.3c-.8-.7-1.3-1.6-1.4-1.8-.2-.3 0-.4.1-.5l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5s-.6-1.4-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.4-.3.3-1 .9-1 2.2s1 2.6 1.1 2.8c.1.2 1.9 2.9 4.6 4 .6.3 1.1.4 1.5.6.6.2 1.2.2 1.6.1.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.5-.3z"/></svg>
+WhatsApp Me
+</a>
+<a class="btn btn-ghost" href="#about">Explore Profile</a>
+</div>
+</div>
+<div class="photo-card">
+<span class="photo-badge">Verified Driver</span>
+<img alt="Portrait of Imran Jamil Ahmad, professional driver in Dubai" src="https://image.pollinations.ai/prompt/professional%20portrait%20of%20a%20confident%20South%20Asian%20male%20driver%20in%20his%20thirties%20in%20a%20clean%20dark%20shirt%20standing%20beside%20a%20white%20SUV%20in%20Dubai%20at%20golden%20hour%2C%20cinematic%20lighting%2C%20subtle%20green%20rim%20light%2C%20photorealistic?width=800&height=1000&nologo=true">
+<div class="photo-info">
+<h3>Imran Jamil Ahmad</h3>
+<p>Dubai, United Arab Emirates</p>
+<div class="row"><span class="tag">Car Licence</span><span class="tag">Bike Licence</span><span class="tag">Light Vehicle</span></div>
+</div>
+</div>
+</div>
+</section>
+
+<footer><div class="wrap">© 2026 <b>Imran Jamil Ahmad</b> — Professional Driver, UAE</div></footer>
+</body>
+</html>
