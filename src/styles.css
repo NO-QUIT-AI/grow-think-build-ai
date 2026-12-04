@@ -147,6 +147,10 @@
   --game-building-alt: #edc36a;
   --game-building-teal: #72c6c3;
   --game-leaf-light: #b9dc72;
+  --game-smoke: #66727a;
+  --game-sky: #233541;
+  --game-fog: #31434c;
+  --game-window: #9fdcff;
 }
 .survival-stage { height: min(62dvh, 640px); min-height: 320px; }
 @media (max-width: 600px) {

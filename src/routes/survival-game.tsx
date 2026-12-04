@@ -7,12 +7,13 @@ import { GAMES, type GameMode, sceneImage } from "@/lib/survival-game";
 import survivalCover from "@/assets/survival-rescue-cover.jpg.asset.json";
 
 export const Route = createFileRoute("/survival-game")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Emergency Survival Game — NO QUIT AI" },
-      { name: "description", content: "Play free full-map survival adventures: run, rescue people and reach safety through fire, flood, war and earthquakes." },
+      { name: "description", content: "Play free cinematic side-scrolling 3D survival adventures with local models, rescue missions, atmospheric effects and no gameplay API calls." },
       { property: "og:title", content: "Emergency Survival Game — NO QUIT AI" },
-      { property: "og:description", content: "Four free scrolling rescue maps with running, cartoon combat and a live mini-map." },
+      { property: "og:description", content: "Four free cinematic 3D rescue maps with animated local models, side-follow camera and atmospheric effects." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -46,7 +47,7 @@ function SurvivalGame() {
               <div className="mt-3 font-display text-2xl font-bold">{g.title}</div>
               <div className="mt-1 text-muted-foreground">{g.blurb}</div>
               <div className="mt-4 grid gap-2">
-                <Button size="lg" className="h-14 text-lg" onClick={() => setAction(g.id)}>🎮 Play action game</Button>
+                <Button size="lg" className="h-14 text-lg" onClick={() => setAction(g.id)}>🎮 Play 3D action game</Button>
                 <Button size="lg" variant="outline" className="h-12" onClick={() => reset(g.id)}>📝 Quiz</Button>
               </div>
             </div>
