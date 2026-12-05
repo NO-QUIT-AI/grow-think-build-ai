@@ -47,4 +47,3 @@
 - Private tool pages live under the shared client-only _authenticated gate; public content, callbacks and offline-only Jalsa remain public, with server authentication on all cloud actions.
 - Owner authorization is bound to owners.user_id, never email matching; profile reputation/build counters and referral rewards are server-managed.
 - User-scope message/voice caches; sign-out cancels queries and clears private caches.
-- AI streams are bounded only until first output (never a total timeout) and chat builds allow 8192 output tokens — long single-file builds must not be cut mid-generation.
