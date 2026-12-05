@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
 import { r2 } from "@/lib/r2.server";
 
 const MAX = 100 * 1024 * 1024;
@@ -16,19 +17,24 @@ export const Route = createFileRoute("/api/public/r2-video")({
           const key = /<Key>(.*?)<\/Key>/.exec(c)?.[1] ?? "";
           const size = Number(/<Size>(.*?)<\/Size>/.exec(c)?.[1] ?? 0);
           const uploaded = /<LastModified>(.*?)<\/LastModified>/.exec(c)?.[1] ?? "";
-          return { key, name: key.replace(/^videos\/\d+-/, ""), size, uploaded, url: `${publicUrl}/${key}` };
+          return { key, name: key.replace(/^videos\/(?:[^/]+\/)?\d+-(?:[a-f0-9]{8}-)?/, ""), size, uploaded, url: `${publicUrl}/${key}` };
         });
         files.sort((a, b) => b.uploaded.localeCompare(a.uploaded));
         return Response.json({ files });
       },
       POST: async ({ request }) => {
+        const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+        if (!token) return Response.json({ error: "Please sign in to upload" }, { status: 401 });
+        const sb = createClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, { auth: { persistSession: false, autoRefreshToken: false } });
+        const uid = (await sb.auth.getUser(token)).data.user?.id;
+        if (!uid) return Response.json({ error: "Please sign in to upload" }, { status: 401 });
         const len = Number(request.headers.get("content-length") ?? 0);
         if (!len || len > MAX) return Response.json({ error: "Video 100MB se chhoti honi chahiye" }, { status: 413 });
         const type = request.headers.get("content-type") ?? "";
-        if (!type.startsWith("video/")) return Response.json({ error: "Sirf video file" }, { status: 400 });
+        if (!/^video\/(mp4|webm|ogg|quicktime)$/.test(type)) return Response.json({ error: "Sirf video file" }, { status: 400 });
         const raw = request.headers.get("x-file-name") ?? "video.mp4";
         const safe = decodeURIComponent(raw).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "video.mp4";
-        const key = `videos/${Date.now()}-${safe}`;
+        const key = `videos/${uid}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safe}`;
         const { client, base, publicUrl } = r2();
         const body = await request.arrayBuffer();
         const res = await client.fetch(`${base}/${key}`, { method: "PUT", body, headers: { "content-type": type } });

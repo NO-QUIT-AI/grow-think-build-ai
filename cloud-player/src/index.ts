@@ -49,7 +49,8 @@ app.post("/api/upload", async (c) => {
 
   const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "file";
   const key = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safe}`;
-  const type = file.type || "application/octet-stream";
+  const type = file.type;
+  if (!/^video\/(mp4|webm|ogg|quicktime)$/.test(type)) return c.json({ error: "Only video files" }, 415);
 
   await c.env.NOQUIT_BUCKET.put(key, file.stream(), { httpMetadata: { contentType: type }, customMetadata: { name: file.name } });
   c.executionCtx.waitUntil(
@@ -95,6 +96,8 @@ app.get("/video/:key", async (c) => {
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set("Accept-Ranges", "bytes");
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (!/^video\//.test(headers.get("content-type") ?? "")) headers.set("Content-Disposition", "attachment");
   headers.set("Cache-Control", "public, max-age=86400");
   headers.set("Access-Control-Allow-Origin", "*");
 

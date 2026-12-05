@@ -239,6 +239,13 @@
       "when": 1795850151908,
       "tag": "0033_bind_owner_identity_and_lock_reward_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796430113654,
+      "tag": "0034_push_token_no_takeover",
+      "breakpoints": true
     }
   ]
 }

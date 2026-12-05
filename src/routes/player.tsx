@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -31,10 +32,13 @@ function Player() {
   };
   useEffect(() => { load(); }, []);
 
-  const upload = (file: File) => {
+  const upload = async (file: File) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return setStatus("Please sign in to upload");
     const x = new XMLHttpRequest();
     x.open("POST", "/api/public/r2-video");
     x.setRequestHeader("content-type", file.type || "video/mp4");
+    x.setRequestHeader("authorization", `Bearer ${session.access_token}`);
     x.setRequestHeader("x-file-name", encodeURIComponent(file.name));
     x.upload.onprogress = (e) => e.lengthComputable && setPct(Math.round((e.loaded / e.total) * 100));
     x.onload = () => {
