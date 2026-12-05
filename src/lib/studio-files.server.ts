@@ -22,7 +22,7 @@ export async function saveStudioFile(sb: Client, userId: string, id: string, con
   if (undo) history.pop(); else history.push(memory.code);
   const { data, error } = await sb.from("memories").update({
     code: next, version: memory.version + 1,
-    blueprint: { ...blueprint, html: next, studio_history: history.slice(-10) } as Json,
+    blueprint: { ...blueprint, html: next, studio_history: history.slice(-10) } as { [key: string]: Json },
   }).eq("id", id).eq("user_id", userId).eq("version", memory.version).select("id").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("File changed. Reload before applying.");
