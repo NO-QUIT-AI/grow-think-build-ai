@@ -25,6 +25,6 @@ test("Token04 decrypts to room-scoped join and publish permissions", async () =>
   const decoded = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-CBC", iv: bytes.subarray(10, 26) }, key, bytes.subarray(28))));
   expect(decoded.app_id).toBe(977179357);
   expect(decoded.user_id).toBe("caller");
-  expect(decoded.expire - decoded.ctime).toBe(3600);
+  expect(decoded.expire - decoded.ctime).toBe(120);
   expect(JSON.parse(decoded.payload)).toEqual({ room_id: invite.room_id, privilege: { 1: 1, 2: 1 }, stream_id_list: [] });
 });

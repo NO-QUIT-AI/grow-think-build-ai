@@ -28,7 +28,8 @@ export const startGitHubConnect = createServerFn({ method: "POST" }).middleware(
   if (error) throw error;
   const request = getRequest();
   const url = new URL(request.url);
-  const host = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
+  const fwd = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
+  const host = fwd && /^(?:(?:www\.)?noquitai\.com|[a-z0-9-]+\.lovable\.app|[a-z0-9-]+\.lovableproject\.com)$/i.test(fwd) ? fwd : null;
   const returnUrl = new URL("/api/public/github-return", host ? `https://${host}` : url.origin);
   returnUrl.searchParams.set("nonce", nonce);
   return authorizeAppUserOAuth({ gatewayBaseUrl: GATEWAY, connectorId: "github", clientAPIKey, appUserId: context.userId, returnUrl: returnUrl.toString(), credentialsConfiguration: { scopes: GITHUB_SCOPES } });
