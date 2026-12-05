@@ -1026,6 +1026,7 @@ function ChatThread({
                     })}
                   </div>
                 )}
+                {!isUser && tools.filter(part => part.type === "tool-build_website" && "state" in part && part.state === "input-streaming").map((part, index) => <LiveBuildFeed key={`live-${index}`} html={String(((part as { input?: { html?: unknown } }).input?.html) ?? "")} />)}
                 {!isUser && tools.map((part,index)=> <GenesisToolApproval key={`approval-${index}`} disabled={busy} output={(part as {output?:Record<string,unknown>}).output??{}} onPlanApproved={id=>{planRef.current=id;void submit("Approved plan — start now and follow the steps.");}} onCostApproved={(id,tool)=>{costRef.current=id;void submit(`Approved cost for ${tool}. Retry exactly the saved tool arguments; do not change them.`);}}/>)}
                 {!isUser && tools.filter(part => ["tool-github_connect", "tool-github_push_to_new_branch", "tool-prepare_self_update"].includes(part.type)).map((part, index) => <GitHubChatAction key={`github-${index}`} disabled={busy} output={(part as { output?: Record<string, unknown> }).output ?? {}} onConnected={() => { void submit("GitHub consent and own repository selection completed. Check github_connect and continue my previous GitHub request; prepare Before/After only, do not push."); }} />)}
                 {!isUser && message.parts.map((part, index) => {
@@ -1246,6 +1247,22 @@ function ChatThread({
         </div>
       </form>
 
+    </div>
+  );
+}
+
+/** Shows the project code as it streams in, so users can see the build is still running. */
+function LiveBuildFeed({ html }: { html: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [html]);
+  const lines = html ? html.split("\n").length : 0;
+  return (
+    <div className="mb-2 overflow-hidden rounded-xl border border-border bg-background/80" data-testid="live-build-feed">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground">
+        <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent" />
+        <span className="min-w-0 truncate">Building your project… {lines} lines · {(html.length / 1024).toFixed(1)} KB written</span>
+      </div>
+      <pre ref={ref} className="max-h-40 overflow-auto whitespace-pre-wrap break-all p-3 font-mono text-[10px] leading-snug text-muted-foreground">{html.slice(-4000) || "Starting…"}</pre>
     </div>
   );
 }

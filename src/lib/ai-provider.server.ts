@@ -6,6 +6,8 @@ type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends Reada
 type Candidate = { name: string; model: Model };
 export type AITask = "chat" | "coding" | "voice";
 const WAIT_MS = 30_000;
+// A whole non-streamed answer (e.g. large JSON) may take minutes; streams are only bounded until first output.
+const GENERATE_MS = 240_000;
 export function isCodingRequest(text: string) {
   return /\b(code|coding|github|repo|repository|studio|html|css|javascript|typescript|bug|function|component)\b|(?:app|website|page|button|project).*(?:build|create|make|edit|change|fix|bana|bna|badal|theek)|(?:build|create|make|edit|change|fix|bana|bna|badal|theek).*(?:app|website|page|button|project)/i.test(text);
 }
@@ -23,8 +25,8 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
   return configs.flatMap(c => {
     // DeepSeek chat does not accept images; do not silently discard attachments.
     if (!c.key || (vision && c.name === "DeepSeek")) return [];
-    const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key,
-      fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(WAIT_MS)]) : AbortSignal.timeout(WAIT_MS) }) });
+    // No fetch-level timeout: it would also cut off long streamed builds mid-way. fallbackModel bounds waiting instead.
+    const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key });
     return [{ name: c.name, model: provider.chatModel(c.model) }];
   });
 }
@@ -43,7 +45,13 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
       signal.addEventListener("abort", listener, { once: true });
     })]); } finally { if (listener) signal.removeEventListener("abort", listener); }
   };
-  const deadline = (parent?: AbortSignal) => parent ? AbortSignal.any([parent, AbortSignal.timeout(waitMs)]) : AbortSignal.timeout(waitMs);
+  const deadline = (parent?: AbortSignal, ms = waitMs) => parent ? AbortSignal.any([parent, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
+  // Aborts only while waiting for the first meaningful output; disarmed once streaming starts.
+  const firstOutputDeadline = (parent?: AbortSignal) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), waitMs);
+    return { signal: parent ? AbortSignal.any([parent, ctl.signal]) : ctl.signal, disarm: () => clearTimeout(timer) };
+  };
   return {
     specificationVersion: first.model.specificationVersion,
     provider: "noquit-fallback",
@@ -55,7 +63,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
         const candidate = candidates[i];
         if (!candidate) continue;
         try {
-          const signal = deadline(options.abortSignal);
+          const signal = deadline(options.abortSignal, Math.max(waitMs, GENERATE_MS));
           const result = await bounded(candidate.model.doGenerate({ ...options, abortSignal: signal }), signal);
           if (!result.content.some(p => p.type === "tool-call" || (p.type === "text" && p.text.trim()))) throw new Error("Empty AI response");
           active = i;
@@ -74,7 +82,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
         if (!candidate) continue;
         let reader: ReadableStreamDefaultReader<StreamPart> | undefined;
         try {
-          const signal = deadline(options.abortSignal);
+          const { signal, disarm } = firstOutputDeadline(options.abortSignal);
           const result = await bounded(candidate.model.doStream({ ...options, abortSignal: signal }), signal);
           reader = result.stream.getReader();
           const held: StreamPart[] = [];
@@ -87,6 +95,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
             meaningful = next.value.type === "tool-call" || next.value.type === "tool-input-delta" || (next.value.type === "text-delta" && !!next.value.delta);
             if (next.value.type === "finish" && !meaningful) throw new Error("Empty AI stream");
           }
+          disarm();
           active = i;
           const source = reader;
           return { ...result, stream: new ReadableStream({

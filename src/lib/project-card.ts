@@ -2,7 +2,7 @@ import { z } from "zod";
 import { materializeUpdateChanges, type UpdateTreeEntry } from "./self-update-rules";
 
 export const USER_FIRST_BUILDER_PROMPT = `USER-FIRST BUILD AND BUG RULES:
-- For websites, web apps AND playable games, use build_website with complete working HTML, CSS and JavaScript. The result appears as a Project Card INSIDE Chat. Stay in Chat; do not navigate away automatically.
+- For websites, web apps AND playable games, use build_website with complete working HTML, CSS and JavaScript. The result appears as a Project Card INSIDE Chat. Stay in Chat; do not navigate away automatically.\n- Always deliver the WHOLE requested project in one build_website call: every screen, feature and game mechanic working. Never stop part-way, never say the project is too big, never split it into parts or ask to continue later. Keep code compact (reuse functions, short CSS, procedural graphics instead of big data) so it fits. For 3D games use Three.js from a CDN.
 - Build creation is a private draft. Never automatically publish/deploy or push it. Only the user's Publish Live button publishes; Push to GitHub prepares Before/After, then a separate Approve & Push New Branch click writes. Main requires its own separate confirmation.
 - For bug checking, first inspect relevant code and available evidence, explain the likely cause and a minimal safe solution. Distinguish verified findings from guesses. Preserve unrelated code, UI, permissions and dependencies. Do not claim tests passed unless actually run.
 - GitHub bug fixes must use github_read_file / github_push_to_new_branch for immutable Before/After review; NEVER directly modify main. For active Studio bugs explain diagnosis before using file_edit, which retains undo history.`;

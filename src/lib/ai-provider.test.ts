@@ -85,4 +85,17 @@ test("all providers unavailable reports a safe final error", async () => {
   const calls = [];
   await expect(fallbackModel([mock("Groq", calls, [], true), mock("DeepSeek", calls, [], true), mock("Gemini", calls, [], true)]).doStream(options)).rejects.toThrow("AI providers");
   expect(calls).toEqual(["Groq", "DeepSeek", "Gemini"]);
+});test("a long build stream keeps running after the first-output wait has passed", async () => {
+  let streamSignal;
+  const slow = { name: "DeepSeek", model: { specificationVersion: "v4", provider: "d", modelId: "d", supportedUrls: {},
+    doStream: async (o) => { streamSignal = o.abortSignal; return { stream: new ReadableStream({ async start(c) {
+      c.enqueue({ type: "tool-input-delta", id: "1", delta: "<html>" });
+      await new Promise(r => setTimeout(r, 60));
+      c.enqueue({ type: "tool-input-delta", id: "1", delta: "</html>" }); c.close();
+    } }) }; } } };
+  const result = await fallbackModel([slow], 10).doStream(options);
+  const reader = result.stream.getReader(); const got = [];
+  for (;;) { const n = await reader.read(); if (n.done) break; got.push(n.value.delta); }
+  expect(got.join("")).toBe("<html></html>");
+  expect(streamSignal.aborted).toBe(false);
 });

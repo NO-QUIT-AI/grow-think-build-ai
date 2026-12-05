@@ -84,3 +84,6 @@ Phase 3:
 - [x] Convert all four survival action maps to free cinematic side-scrolling 3D with bundled CC0 models, atmospheric effects, side-follow camera and preserved rescue/combat rules; 11 tests pass, real War rendering/movement and zero gameplay API calls verified. Mobile/real-GPU performance and full natural playthroughs of every mode remain device checks.
 - [ ] PRIORITY: User safety/security review first (quick + deep scan, fix findings).
 - [ ] Then: diagnose why chat/Studio builds stall (~25%) on big apps/3D games; keep work running in the background with visible scrolling progress and deliver the full build instead of stopping with "project is big".
+- [x] Security: 9 deep-scan warnings handled (7 fixed, 2 chat-history ones accepted as own-conversation only). Mining ad-proof and cloud-player redeploy remain open.
+- [x] Builder stall root cause: every AI stream was killed after 30 seconds total, cutting long builds mid-way; now only the wait for first output is limited. Higher output limit, "build everything, never split" rule, and a live scrolling code feed while a project is being written.
+- [ ] Verify a real large build (e.g. 3D game) end-to-end in signed-in chat.
