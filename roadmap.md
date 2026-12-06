@@ -1,6 +1,6 @@
 # Pending completion
-- [ ] Deploy the existing Cloud Player security patch and verify rejected unsafe uploads (needs Cloudflare Worker access and deployment confirmation).
-- [ ] Replace survival action maps with an endless disaster-city runner: swipe jump/slide/lane changes, rescues, coins, short tips, no gameplay API calls; test rules and desktop/mobile flow.
+- [ ] Deploy Cloud Player security patch: Cloudflare access restored; all six accessible Workers inspected, none serves the repository's Cloud Player. Blocked on its live URL/account identification and exact-target deployment confirmation; unrelated backup/domain Workers untouched.
+- [x] Endless disaster-city runner: all four modes, swipe/keyboard/button jump/slide/lane controls, +50 rescues, coins, local best score, short tips and recycled CC0 3D scenery. Eighteen tests pass; desktop/mobile rendered, all four mobile runs collect coins/rescues, pause/results/restart verified with no page errors, overflow or gameplay API calls. Real phone feel/GPU performance unverified; app not published.
 - [x] Replace the long home-page project article with six clickable topic cards and /about-project; card/hash navigation, footer link and registered-route tests verified on mobile.
 - [x] Change chat microphone input to voice typing with 1.5-second pause or second-tap submission and text-only AI replies; two real signed-in 200 responses, zero speech calls, preserved typed text/final-only filtering, manual Listen controls and 11 related tests verified.
 - [x] Move the Help Assistant launcher and panel to the top-right; mobile/desktop screenshots and bounding boxes confirm no home-control/send-button overlap, no overflow and no page errors.

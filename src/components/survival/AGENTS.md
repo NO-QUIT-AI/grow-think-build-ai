@@ -1,3 +1,4 @@
-- Keep full-map survival simulation in browser-safe pure TypeScript and React Three Fiber rendering separate; one prioritized frame stepper advances state before models and the side-follow camera read it.
+- Keep endless-runner simulation in browser-safe pure TypeScript and React Three Fiber rendering separate; one prioritized frame stepper advances state before recycled scenery and character models read it.
 - Read 3D scene colors from page-scoped global CSS tokens; local CC0 GLB models and procedural effects must never invoke gameplay inference or paid APIs.
-- Development-only window.__survival exposes state, action(name), and sim(seconds, x, y); reuse these deterministic hooks for rules and slow sandbox verification, never ship them as user controls.
+- Development-only window.__runner exposes state, action(name), and sim(seconds); reuse these deterministic hooks for rules and slow sandbox verification, never ship them as user controls.
+- Development-only /survival-game?run=war|fire|flood|earthquake opens a runner directly; data-scene-ready is set only after the real models draw, so the bundled verification harness can test all modes.

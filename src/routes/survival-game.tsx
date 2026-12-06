@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionGame } from "@/components/survival/ActionGame";
@@ -11,9 +11,9 @@ export const Route = createFileRoute("/survival-game")({
   head: () => ({
     meta: [
       { title: "Emergency Survival Game — NO QUIT AI" },
-      { name: "description", content: "Play free cinematic side-scrolling 3D survival adventures with local models, rescue missions, atmospheric effects and no gameplay API calls." },
+      { name: "description", content: "Play free 3D endless rescue runners through four disaster cities. Jump, slide, collect coins and help people with no gameplay API calls." },
       { property: "og:title", content: "Emergency Survival Game — NO QUIT AI" },
-      { property: "og:description", content: "Four free cinematic 3D rescue maps with animated local models, side-follow camera and atmospheric effects." },
+      { property: "og:description", content: "Four free 3D endless disaster-city runners with swipe controls, rescues, coins and short survival tips." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -28,6 +28,12 @@ function SurvivalGame() {
   const [picked, setPicked] = useState<number | null>(null);
   const [action, setAction] = useState<GameMode | null>(null);
 
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const run = new URLSearchParams(window.location.search).get('run');
+    if (run === 'fire' || run === 'flood' || run === 'war' || run === 'earthquake') setAction(run);
+  }, []);
+
   const game = GAMES.find((g) => g.id === mode);
   const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); };
 
@@ -38,7 +44,7 @@ function SurvivalGame() {
       <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
         <Link to="/" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4" /> Home</Link>
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Emergency Survival Game</h1>
-        <p className="mt-2 text-lg text-muted-foreground">Run to safety. Help others. Become a rescue hero.</p>
+        <p className="mt-2 text-lg text-muted-foreground">Disaster City · Endless Rescue</p>
         <img src={survivalCover.url} alt="Illustrated survival rescue map with buildings, water and a helicopter" className="mt-6 aspect-video w-full rounded-lg object-cover" />
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {GAMES.map((g) => (
@@ -47,7 +53,7 @@ function SurvivalGame() {
               <div className="mt-3 font-display text-2xl font-bold">{g.title}</div>
               <div className="mt-1 text-muted-foreground">{g.blurb}</div>
               <div className="mt-4 grid gap-2">
-                <Button size="lg" className="h-14 text-lg" onClick={() => setAction(g.id)}>🎮 Play 3D action game</Button>
+                <Button size="lg" className="h-14 text-lg" onClick={() => setAction(g.id)}>🎮 Play endless runner</Button>
                 <Button size="lg" variant="outline" className="h-12" onClick={() => reset(g.id)}>📝 Quiz</Button>
               </div>
             </div>

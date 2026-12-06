@@ -38,7 +38,7 @@ export function StaticModel({ url, height, position, rotationY = 0, scale = 1 }:
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => normalizedClone(scene, height), [scene, height]);
-  return <primitive object={object} position={position} rotation={[0, rotationY, 0]} scale={scale} />;
+  return <group position={position} rotation={[0, rotationY, 0]} scale={scale}><primitive object={object} /></group>;
 }
 
 export function DynamicModel({ url, height, sample, animationUrl }: {
@@ -48,7 +48,16 @@ export function DynamicModel({ url, height, sample, animationUrl }: {
   const { scene, animations } = useGLTF(url);
   const animationSource = useGLTF(animationUrl ?? url);
   const object = useMemo(() => normalizedClone(scene, height), [scene, height]);
-  const { actions } = useAnimations(animationUrl ? animationSource.animations : animations, group);
+  const clips = useMemo(() => {
+    const names = new Set<string>();
+    object.traverse(node => names.add(node.name));
+    return (animationUrl ? animationSource.animations : animations).map(clip => {
+      const copy = clip.clone();
+      copy.tracks = copy.tracks.filter(track => names.has(track.name.slice(0, track.name.lastIndexOf('.'))));
+      return copy;
+    });
+  }, [object, animationUrl, animationSource.animations, animations]);
+  const { actions } = useAnimations(clips, group);
   const current = useRef<AnimationAction | null>(null);
   const name = useRef('');
   useFrame(() => {
