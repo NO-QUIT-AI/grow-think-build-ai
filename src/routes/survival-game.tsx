@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionGame } from "@/components/survival/ActionGame";
+import { PixelShooter } from "@/components/survival/PixelShooter";
 import { GAMES, type GameMode, sceneImage } from "@/lib/survival-game";
 import survivalCover from "@/assets/survival-rescue-cover.jpg.asset.json";
 
@@ -27,6 +28,7 @@ function SurvivalGame() {
   const [score, setScore] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [action, setAction] = useState<GameMode | null>(null);
+  const [shooter, setShooter] = useState(false);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -37,6 +39,7 @@ function SurvivalGame() {
   const game = GAMES.find((g) => g.id === mode);
   const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); };
 
+  if (shooter) return <main className="mx-auto min-h-screen w-full max-w-4xl"><PixelShooter onExit={() => setShooter(false)} /></main>;
   if (action) return <main className="mx-auto min-h-screen w-full max-w-6xl"><ActionGame key={action} mode={action} onExit={() => setAction(null)} /></main>;
 
   if (!game) {
@@ -46,7 +49,13 @@ function SurvivalGame() {
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Emergency Survival Game</h1>
         <p className="mt-2 text-lg text-muted-foreground">Disaster City · Endless Rescue</p>
         <img src={survivalCover.url} alt="Illustrated survival rescue map with buildings, water and a helicopter" className="mt-6 aspect-video w-full rounded-lg object-cover" />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 rounded-lg border-2 border-accent/60 bg-card p-6">
+          <div className="text-5xl">💥</div>
+          <div className="mt-3 font-display text-2xl font-bold">Pixel Commando</div>
+          <div className="mt-1 text-muted-foreground">Retro 16-bit side-scrolling shooter. Run, jump and blast robots to reach the exit.</div>
+          <Button size="lg" className="mt-4 h-14 w-full text-lg" onClick={() => setShooter(true)}>🕹️ Play Pixel Commando</Button>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {GAMES.map((g) => (
             <div key={g.id} className="rounded-lg border-2 border-primary/40 bg-card p-6">
               <div className="text-5xl">{g.emoji}</div>

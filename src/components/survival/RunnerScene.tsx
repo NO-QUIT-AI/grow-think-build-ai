@@ -5,9 +5,8 @@ import { CanvasTexture, Group, InstancedMesh, Object3D, RepeatWrapping, SRGBColo
 import { jumpHeight, stepRunner, type Runner } from '@/lib/survival-runner';
 import type { Palette } from './SurvivalScene';
 import { DynamicModel, StaticModel } from './Model';
-import character from '@/assets/models/survival-soldier-real.glb.asset.json';
+import character from '@/assets/models/survival-soldier.glb.asset.json';
 import animation from '@/assets/models/survival-rescue-runner.glb.asset.json';
-import civilian from '@/assets/models/survival-civilian.glb.asset.json';
 import buildingA from '@/assets/models/survival-building-a.glb.asset.json';
 import buildingB from '@/assets/models/survival-building-b.glb.asset.json';
 import crate from '@/assets/models/survival-crate.glb.asset.json';
@@ -19,6 +18,14 @@ const laneZ = (lane: number) => (lane - 1) * 2;
 
 function Stepper({ state, paused }: Pick<Props, 'state' | 'paused'>) {
   useFrame((_, delta) => { if (!paused.current && !document.hidden) stepRunner(state.current, delta); }, -2);
+  return null;
+}
+function CameraRig({ state }: Pick<Props, 'state'>) {
+  useFrame(({ camera }, delta) => {
+    const z = laneZ(state.current.visualLane), k = Math.min(1, delta * 6);
+    camera.position.x += (-5.2 - camera.position.x) * k; camera.position.y += (3.3 - camera.position.y) * k; camera.position.z += (z * .55 - camera.position.z) * k;
+    camera.lookAt(7, 1.1, z * .35);
+  }, -1);
   return null;
 }
 function Road({ state, palette }: Pick<Props, 'state' | 'palette'>) {
@@ -71,25 +78,25 @@ function Obstacles({ state, palette }: Pick<Props, 'state' | 'palette'>) {
   </group>)}</>;
 }
 function People({ state }: Pick<Props, 'state'>) {
-  return <>{[0, 1, 2].map(index => <DynamicModel key={index} url={civilian.url} animationUrl={animation.url} height={1.55} sample={() => { const person = state.current.items.filter(i => i.kind === 'person' && !i.done)[index]; return { position: person ? [person.at - state.current.distance, 0, laneZ(person.lane)] : [0, -20, 0], visible: Boolean(person), animation: 'CharacterArmature|Idle', rotationY: Math.PI / 2 }; }}/>)}</>;
+  return <>{[0, 1, 2].map(index => <DynamicModel key={index} url={animation.url} height={1.4} sample={() => { const person = state.current.items.filter(i => i.kind === 'person' && !i.done)[index]; return { position: person ? [person.at - state.current.distance, 0, laneZ(person.lane)] : [0, -20, 0], visible: Boolean(person), animation: 'CharacterArmature|Wave', rotationY: -Math.PI / 2 }; }}/>)}</>;
 }
 function Models({ state, palette, onReady }: Pick<Props, 'state' | 'palette' | 'onReady'>) {
   const ready = useRef(false);
   useFrame(() => { if (!ready.current) { ready.current = true; onReady(); } });
   return <>
     <City state={state} palette={palette}/><Obstacles state={state} palette={palette}/><People state={state}/>
-    <DynamicModel url={character.url} animationUrl={animation.url} height={1.85} sample={() => { const s = state.current; return { position: [0, jumpHeight(s), laneZ(s.visualLane)], rotationY: Math.PI / 2, animation: s.slide > 0 ? 'CharacterArmature|Duck' : s.status === 'running' ? 'CharacterArmature|Run_Gun' : 'CharacterArmature|Idle_Gun', scale: s.slide > 0 ? .7 : 1, visible: s.invincible <= 0 || Math.floor(s.time * 12) % 2 === 0 }; }}/>
+    <DynamicModel url={character.url} height={1.85} sample={() => { const s = state.current; return { position: [0, jumpHeight(s), laneZ(s.visualLane)], rotationY: Math.PI / 2, animation: s.slide > 0 ? 'CharacterArmature|Duck' : jumpHeight(s) > .05 ? 'CharacterArmature|Jump_Idle' : s.status === 'running' ? 'CharacterArmature|Run_Gun' : 'CharacterArmature|Idle_Gun',  visible: s.invincible <= 0 || Math.floor(s.time * 12) % 2 === 0 }; }}/>
     {state.current.mode === 'war' && <><DynamicModel url={helicopter.url} height={1.6} sample={() => ({ position: [14 + Math.sin(state.current.time * .5) * 8, 7, -5], rotationY: Math.PI / 2 })}/><StaticModel url={tank.url} height={1.5} position={[12, 0, -5]}/></>}
   </>;
 }
 export function RunnerScene(props: Props) {
   const { palette } = props;
-  return <Canvas shadows dpr={1} camera={{ position: [-6, 5.5, 11], fov: 48, near: .1, far: 120 }} onCreated={({ camera }) => camera.lookAt(7, 1, 0)} gl={{ antialias: true }}>
+  return <Canvas shadows dpr={1} camera={{ position: [-5.2, 3.3, 0], fov: 62, near: .1, far: 120 }} onCreated={({ camera }) => camera.lookAt(7, 1.1, 0)} gl={{ antialias: true }}>
     <color attach="background" args={[palette.sky]}/><fog attach="fog" args={[palette.fog, 28, 95]}/>
     <hemisphereLight args={[palette.paper, palette.ground, 1.4]}/><directionalLight color={palette.paper} intensity={2.5} position={[-4, 12, 5]} castShadow shadow-mapSize={[512, 512]} shadow-camera-left={-14} shadow-camera-right={18} shadow-camera-top={12} shadow-camera-bottom={-12}/>
     <Environment resolution={64}><Lightformer intensity={1.5} color={palette.window} position={[0, 8, 0]} scale={[16, 16, 1]} rotation-x={-Math.PI / 2}/></Environment>
     <Road state={props.state} palette={palette}/><Coins state={props.state} palette={palette}/>
     <Suspense fallback={null}><Models state={props.state} palette={palette} onReady={props.onReady}/></Suspense>
-    <Stepper state={props.state} paused={props.paused}/>
+    <Stepper state={props.state} paused={props.paused}/><CameraRig state={props.state}/>
   </Canvas>;
 }
