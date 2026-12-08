@@ -1,5 +1,6 @@
 # Pending completion
-- [ ] Deploy Cloud Player security patch: Cloudflare access restored; all six accessible Workers inspected, none serves the repository's Cloud Player. Blocked on its live URL/account identification and exact-target deployment confirmation; unrelated backup/domain Workers untouched.
+- [x] New Cloud Player Worker noquitai-cloud-player live at https://noquitai-cloud-player.noquitai1.workers.dev (play/pause, seek, ±10s, fullscreen, mobile, ?src= links); source in cloud-player/worker.js; old Workers untouched.
+- [x] Runner: behind-the-player camera, natively animated character (no floating), procedural sound + mute. Added Pixel Commando 16-bit side-scrolling shooter.
 - [x] Endless disaster-city runner: all four modes, swipe/keyboard/button jump/slide/lane controls, +50 rescues, coins, local best score, short tips and recycled CC0 3D scenery. Eighteen tests pass; desktop/mobile rendered, all four mobile runs collect coins/rescues, pause/results/restart verified with no page errors, overflow or gameplay API calls. Real phone feel/GPU performance unverified; app not published.
 - [x] Replace the long home-page project article with six clickable topic cards and /about-project; card/hash navigation, footer link and registered-route tests verified on mobile.
 - [x] Change chat microphone input to voice typing with 1.5-second pause or second-tap submission and text-only AI replies; two real signed-in 200 responses, zero speech calls, preserved typed text/final-only filtering, manual Listen controls and 11 related tests verified.
