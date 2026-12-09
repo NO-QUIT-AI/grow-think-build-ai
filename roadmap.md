@@ -90,3 +90,11 @@ Phase 3:
 - [x] Security: 9 deep-scan warnings handled (7 fixed, 2 chat-history ones accepted as own-conversation only). Mining ad-proof and cloud-player redeploy remain open.
 - [x] Builder stall root cause: every AI stream was killed after 30 seconds total, cutting long builds mid-way; now only the wait for first output is limited. Higher output limit, "build everything, never split" rule, and a live scrolling code feed while a project is being written.
 - [ ] Verify a real large build (e.g. 3D game) end-to-end in signed-in chat.
+
+# Owner GitHub repository tools
+- [ ] Add pinned complete read_tree/list_repo_files and exact new-file write_file/create_file proposals.
+- [ ] Add github_commit behavior after approval-policy clarification (blocked: awaiting answer about non-Main autosave).
+- [ ] Check selected GitHub repository for src/styles.css and restore only if missing, without bypassing Main approval.
+- [ ] Run focused regression tests and verify registered tools.
+
+- [ ] Clarification: owner authorizes reviewed verified non-Main branch autosave; Main retains separate click approval.
