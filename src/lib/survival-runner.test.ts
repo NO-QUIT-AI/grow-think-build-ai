@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRunner, runnerAction, stepRunner, swipeAction, RUNNER_RESCUE_POINTS, RUNNER_COIN_POINTS } from './survival-runner';
+import { createRunner, continueLevel, RUNNER_LEVEL_DISTANCE, runnerAction, stepRunner, swipeAction, RUNNER_RESCUE_POINTS, RUNNER_COIN_POINTS } from './survival-runner';
 
 const running = () => { const s = createRunner('war'); s.status = 'running'; s.items = []; s.nextRow = 999; return s; };
 describe('endless rescue runner', () => {
@@ -34,5 +34,11 @@ describe('endless rescue runner', () => {
       const s = createRunner(mode); const obstacles = s.items.filter(i => ['barrier', 'beam', 'rubble'].includes(i.kind));
       for (const at of new Set(obstacles.map(i => i.at))) assert.ok(new Set(obstacles.filter(i => i.at === at).map(i => i.lane)).size <= 2);
     }
+  });
+  it('finishing a level pauses, then the next level starts with full health', () => {
+    const s = running(); s.distance = RUNNER_LEVEL_DISTANCE - .01; s.health = 1; stepRunner(s, .05);
+    assert.equal(s.status, 'levelup'); assert.equal(s.level, 2);
+    stepRunner(s, .05); assert.equal(s.status, 'levelup');
+    continueLevel(s); assert.equal(s.status, 'running'); assert.equal(s.health, 3);
   });
 });

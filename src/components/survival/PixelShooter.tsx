@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Heart, Pause, Play, RotateCcw, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { createShooter, stepShooter, LEVEL_LENGTH, type Shooter, type ShooterInput } from '@/lib/pixel-shooter';
+import { createShooter, stepShooter, LEVEL_LENGTH, MAX_LEVEL, type Shooter, type ShooterInput } from '@/lib/pixel-shooter';
 import { GameAudio, type Sfx } from '@/lib/game-audio';
 
 const W = 320, H = 180, GROUND = 150;
@@ -44,7 +44,7 @@ function draw(ctx: CanvasRenderingContext2D, s: Shooter) {
     if (s.fireCd > .15) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(s.x - cam + (s.facing > 0 ? 12 : -16), GROUND - 13 - s.y, 4, 3); }
   }
   // HUD
-  ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, W, 10); ctx.fillStyle = '#f6c90e'; ctx.font = '8px monospace'; ctx.fillText(`SCORE ${String(s.score).padStart(6, '0')}`, 4, 8);
+  ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, W, 10); ctx.fillStyle = '#f6c90e'; ctx.font = '8px monospace'; ctx.fillText(`SCORE ${String(s.score).padStart(6, '0')}`, 4, 8); ctx.fillStyle = '#3fe07a'; ctx.fillText(`LV ${s.level}`, 206, 8);
   for (let i = 0; i < 5; i++) { ctx.fillStyle = i < s.hp ? '#c8242c' : '#3a3a3a'; ctx.fillRect(W - 60 + i * 11, 2, 9, 6); }
   ctx.fillStyle = '#38d6e6'; ctx.fillRect(110, 3, (s.x / LEVEL_LENGTH) * 90, 4); ctx.strokeStyle = '#38d6e6'; ctx.strokeRect(110.5, 2.5, 90, 5);
 }
@@ -52,9 +52,9 @@ function draw(ctx: CanvasRenderingContext2D, s: Shooter) {
 export function PixelShooter({ onExit }: { onExit: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), state = useRef(createShooter()), input = useRef<ShooterInput>({ left: false, right: false, jump: false, fire: false });
   const paused = useRef(false), audio = useRef<GameAudio | null>(null);
-  const [status, setStatus] = useState<Shooter['status']>('ready'), [pause, setPause] = useState(false), [muted, setMuted] = useState(false), [result, setResult] = useState({ score: 0, kills: 0 });
+  const [status, setStatus] = useState<Shooter['status']>('ready'), [pause, setPause] = useState(false), [muted, setMuted] = useState(false), [result, setResult] = useState({ score: 0, kills: 0, level: 1 });
   const sound = () => (audio.current ??= new GameAudio());
-  const begin = () => { state.current = createShooter(); state.current.status = 'running'; paused.current = false; setPause(false); setStatus('running'); sound().unlock(); sound().startAmbient('shooter'); };
+  const begin = (level = 1, score = 0) => { state.current = createShooter(level, score); state.current.status = 'running'; paused.current = false; setPause(false); setStatus('running'); sound().unlock(); sound().startAmbient('shooter'); };
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d'); if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
@@ -63,7 +63,7 @@ export function PixelShooter({ onExit }: { onExit: () => void }) {
       const dt = (now - last) / 1000; last = now; const s = state.current;
       if (!paused.current) { stepShooter(s, input.current, dt); input.current.jump = false; }
       for (const ev of s.events.splice(0)) audio.current?.play((ev === 'hurt' ? 'hit' : ev) as Sfx);
-      if (s.status === 'won' || s.status === 'over') { setStatus(s.status); setResult({ score: s.score, kills: s.kills }); audio.current?.stopAmbient(); }
+      if (s.status === 'won' || s.status === 'over') { setStatus(s.status); setResult({ score: s.score, kills: s.kills, level: s.level }); audio.current?.stopAmbient(); }
       draw(ctx, s); raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -88,9 +88,9 @@ export function PixelShooter({ onExit }: { onExit: () => void }) {
       <canvas ref={canvas} width={W} height={H} className="block aspect-video w-full" style={{ imageRendering: 'pixelated' }} aria-label="Pixel Commando game screen"/>
       {(!running) && <div className="absolute inset-0 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm"><div className="text-center">
         <Trophy className="mx-auto mb-2 size-9 text-accent"/>
-        <h2 className="font-display text-2xl font-bold">{pause ? 'Paused' : status === 'won' ? 'Mission complete!' : status === 'over' ? 'Game over' : 'Pixel Commando'}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{status === 'ready' ? 'Run right, blast the robots, reach the green flag.' : pause ? 'Take a breath, soldier.' : `Score ${result.score} · ${result.kills} robots`}</p>
-        <Button className="mt-4 h-12" onClick={pause ? () => { paused.current = false; setPause(false); } : begin}>{status === 'ready' || pause ? <Play/> : <RotateCcw/>}{pause ? 'Resume' : status === 'ready' ? 'Start mission' : 'Play again'}</Button>
+        <h2 className="font-display text-2xl font-bold">{pause ? 'Paused' : status === 'won' ? (result.level < MAX_LEVEL ? `Level ${result.level} complete!` : 'All levels complete!') : status === 'over' ? 'Game over' : 'Pixel Commando'}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{status === 'ready' ? `${MAX_LEVEL} levels. Run right, blast the robots, reach the green flag.` : pause ? 'Take a breath, soldier.' : `Level ${result.level} · Score ${result.score} · ${result.kills} robots`}</p>
+        <Button className="mt-4 h-12" onClick={pause ? () => { paused.current = false; setPause(false); } : status === 'won' && result.level < MAX_LEVEL ? () => begin(result.level + 1, result.score) : () => begin()}>{status === 'ready' || pause || (status === 'won' && result.level < MAX_LEVEL) ? <Play/> : <RotateCcw/>}{pause ? 'Resume' : status === 'ready' ? 'Start mission' : status === 'won' && result.level < MAX_LEVEL ? `Start level ${result.level + 1}` : 'Play again'}</Button>
       </div></div>}
     </div>
     <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-4 touch-none">

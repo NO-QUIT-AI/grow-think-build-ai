@@ -2,10 +2,14 @@ import type { GameMode } from './survival-game';
 
 export type RunnerAction = 'left' | 'right' | 'jump' | 'slide';
 export type RunnerItem = { id: number; at: number; lane: number; kind: 'barrier' | 'beam' | 'rubble' | 'coin' | 'person'; done: boolean };
-export type Runner = { mode: GameMode; distance: number; time: number; lane: number; visualLane: number; jump: number; slide: number; health: number; coins: number; rescued: number; score: number; speed: number; invincible: number; status: 'ready' | 'running' | 'over'; items: RunnerItem[]; nextRow: number; best: number };
+export type Runner = { mode: GameMode; distance: number; time: number; lane: number; visualLane: number; jump: number; slide: number; health: number; coins: number; rescued: number; score: number; speed: number; invincible: number; status: 'ready' | 'running' | 'levelup' | 'over'; level: number; items: RunnerItem[]; nextRow: number; best: number };
 export const RUNNER_RESCUE_POINTS = 50;
 export const RUNNER_COIN_POINTS = 10;
 export const RUNNER_SPEED = 8;
+/** Each level is this many metres; finishing one pauses for a level-complete screen. */
+export const RUNNER_LEVEL_DISTANCE = 300;
+export const RUNNER_LEVEL_BONUS = 100;
+export function continueLevel(s: Runner) { if (s.status === 'levelup') { s.status = 'running'; s.health = 3; s.invincible = 1.5; } }
 export const RUNNER_TIPS: Record<GameMode, readonly string[]> = {
   fire: ['Use stairs, never lifts.', 'Stay low beneath smoke. Get out and stay out.', 'Call emergency services once safely outside.'],
   flood: ['Move to higher ground.', 'Never walk or drive through floodwater.', 'Stay away from fallen power lines.'],
@@ -13,7 +17,7 @@ export const RUNNER_TIPS: Record<GameMode, readonly string[]> = {
   war: ['Stay away from windows.', 'Follow official alerts, not rumours.', 'Keep water, medicines and documents in an emergency bag.'],
 };
 export function createRunner(mode: GameMode, best = 0): Runner {
-  const state: Runner = { mode, distance: 0, time: 0, lane: 1, visualLane: 1, jump: 0, slide: 0, health: 3, coins: 0, rescued: 0, score: 0, speed: RUNNER_SPEED, invincible: 0, status: 'ready', items: [], nextRow: 0, best };
+  const state: Runner = { mode, distance: 0, time: 0, lane: 1, visualLane: 1, jump: 0, slide: 0, health: 3, coins: 0, rescued: 0, score: 0, speed: RUNNER_SPEED, invincible: 0, status: 'ready', level: 1, items: [], nextRow: 0, best };
   fillTrack(state);
   return state;
 }
@@ -46,7 +50,7 @@ export function stepRunner(s: Runner, delta: number) {
   if (s.status !== 'running') return;
   const dt = Math.min(Math.max(delta, 0), .05), previous = s.distance;
   s.time += dt;
-  s.speed = Math.min(15, RUNNER_SPEED + s.distance / 500);
+  s.speed = Math.min(15, RUNNER_SPEED + s.distance / 500 + (s.level - 1) * .8);
   s.distance += s.speed * dt;
   s.visualLane += (s.lane - s.visualLane) * (1 - Math.exp(-18 * dt));
   s.jump = Math.max(0, s.jump - dt);
@@ -63,8 +67,9 @@ export function stepRunner(s: Runner, delta: number) {
       if (!avoided && s.invincible === 0) { s.health--; s.invincible = 1.5; }
     }
   }
-  s.score = Math.floor(s.distance) + s.coins * RUNNER_COIN_POINTS + s.rescued * RUNNER_RESCUE_POINTS;
+  s.score = Math.floor(s.distance) + s.coins * RUNNER_COIN_POINTS + s.rescued * RUNNER_RESCUE_POINTS + (s.level - 1) * RUNNER_LEVEL_BONUS;
   s.best = Math.max(s.best, s.score);
   if (s.health <= 0) s.status = 'over';
+  else if (s.distance >= s.level * RUNNER_LEVEL_DISTANCE) { s.level++; s.status = 'levelup'; s.score += RUNNER_LEVEL_BONUS; s.best = Math.max(s.best, s.score); }
   fillTrack(s);
 }

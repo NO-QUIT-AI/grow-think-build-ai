@@ -18,4 +18,9 @@ describe('pixel shooter', () => {
     const s = createShooter(); s.status = 'running'; s.x = LEVEL_LENGTH - 1; s.enemies = []; s.nextSpawn = 1e9;
     stepShooter(s, { ...idle, right: true }, 1 / 30); assert.equal(s.status, 'won');
   });
+  it('next level keeps the score and has tougher robots', () => {
+    const s = createShooter(3, 700); s.status = 'running'; s.x = 300;
+    stepShooter(s, idle, 1 / 60);
+    assert.equal(s.level, 3); assert.equal(s.score, 700); assert.ok(s.enemies.every(e => e.hp === 3));
+  });
 });

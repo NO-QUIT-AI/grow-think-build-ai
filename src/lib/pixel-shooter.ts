@@ -5,18 +5,20 @@ export type Bullet = { x: number; y: number; vx: number; enemy: boolean };
 export type Pickup = { x: number; kind: 'med' | 'ammo'; taken: boolean };
 export type Shooter = {
   x: number; y: number; vy: number; facing: 1 | -1; hp: number; score: number; kills: number; fireCd: number; hurt: number; time: number;
-  enemies: Enemy[]; bullets: Bullet[]; pickups: Pickup[]; nextSpawn: number; nextId: number; status: 'ready' | 'running' | 'won' | 'over'; events: string[];
+  enemies: Enemy[]; bullets: Bullet[]; pickups: Pickup[]; nextSpawn: number; nextId: number; level: number; status: 'ready' | 'running' | 'won' | 'over'; events: string[];
 };
 export const LEVEL_LENGTH = 2400;
 export const FLOOR = 0;
 export const GRAVITY = 900;
 export const KILL_POINTS = 100;
 const SPEED = 90;
+export const MAX_LEVEL = 5;
 
-export function createShooter(): Shooter {
+/** Level 1..MAX_LEVEL: later levels have tougher, faster, more frequent robots. Score carries over. */
+export function createShooter(level = 1, score = 0): Shooter {
   const pickups: Pickup[] = [];
   for (let x = 400; x < LEVEL_LENGTH; x += 420) pickups.push({ x, kind: pickups.length % 2 ? 'ammo' : 'med', taken: false });
-  return { x: 20, y: 0, vy: 0, facing: 1, hp: 5, score: 0, kills: 0, fireCd: 0, hurt: 0, time: 0, enemies: [], bullets: [], pickups, nextSpawn: 220, nextId: 1, status: 'ready', events: [] };
+  return { x: 20, y: 0, vy: 0, facing: 1, hp: 5, score, kills: 0, fireCd: 0, hurt: 0, time: 0, enemies: [], bullets: [], pickups, nextSpawn: 220, nextId: 1, level, status: 'ready', events: [] };
 }
 
 export function stepShooter(s: Shooter, input: ShooterInput, dt: number) {
@@ -29,15 +31,15 @@ export function stepShooter(s: Shooter, input: ShooterInput, dt: number) {
   s.vy -= GRAVITY * dt; s.y = Math.max(FLOOR, s.y + s.vy * dt); if (s.y <= FLOOR) s.vy = 0;
   if (input.fire && s.fireCd <= 0) { s.fireCd = .22; s.bullets.push({ x: s.x + s.facing * 12, y: s.y + 14, vx: s.facing * 320, enemy: false }); s.events.push('shoot'); }
   while (s.x + 200 > s.nextSpawn && s.nextSpawn < LEVEL_LENGTH - 60) {
-    s.enemies.push({ id: s.nextId++, x: s.nextSpawn, y: 0, hp: 2, cooldown: 1.2 + (s.nextId % 3) * .4, dir: -1, dead: 0 });
-    s.nextSpawn += 150 + (s.nextId * 37) % 90;
+    s.enemies.push({ id: s.nextId++, x: s.nextSpawn, y: 0, hp: 2 + Math.floor((s.level - 1) / 2), cooldown: (1.2 + (s.nextId % 3) * .4) / (1 + (s.level - 1) * .15), dir: -1, dead: 0 });
+    s.nextSpawn += Math.max(80, 150 - (s.level - 1) * 15) + (s.nextId * 37) % 90;
   }
   for (const e of s.enemies) {
     if (e.dead > 0) { e.dead += dt; continue; }
     const dx = s.x - e.x; e.dir = dx < 0 ? -1 : 1;
-    if (Math.abs(dx) > 70) e.x += e.dir * 35 * dt;
+    if (Math.abs(dx) > 70) e.x += e.dir * (35 + (s.level - 1) * 8) * dt;
     e.cooldown -= dt;
-    if (e.cooldown <= 0 && Math.abs(dx) < 190) { e.cooldown = 1.6; s.bullets.push({ x: e.x + e.dir * 10, y: 14, vx: e.dir * 170, enemy: true }); }
+    if (e.cooldown <= 0 && Math.abs(dx) < 190) { e.cooldown = 1.6 / (1 + (s.level - 1) * .15); s.bullets.push({ x: e.x + e.dir * 10, y: 14, vx: e.dir * 170, enemy: true }); }
     if (Math.abs(dx) < 10 && s.y < 20) hurt(s);
   }
   for (const b of s.bullets) {
