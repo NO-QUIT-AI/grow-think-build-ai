@@ -1,0 +1,2 @@
+REVOKE EXECUTE ON FUNCTION public.nqai_mine_ad(boolean) FROM PUBLIC, anon, authenticated;
+COMMENT ON FUNCTION public.nqai_mine_ad(boolean) IS 'DEPRECATED: disabled until ad views can be verified server-side by the ad network';

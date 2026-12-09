@@ -253,6 +253,13 @@
       "when": 1796430193783,
       "tag": "0035_security_warnings_batch",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796779879672,
+      "tag": "0036_disable_unverified_ad_mining",
+      "breakpoints": true
     }
   ]
 }
