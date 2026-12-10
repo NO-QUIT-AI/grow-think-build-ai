@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { assertEditBase } from "./studio-edit";
+import { BUILD_CHUNK_CHARS, createChunkAssembler } from "./build-chunks";
 
 type Client = SupabaseClient<Database>;
 export async function studioMemory(sb: Client, userId: string, id: string) {
@@ -41,15 +42,20 @@ export async function saveStudioFile(sb: Client, userId: string, id: string, con
   return { saved: true, memoryId: id, code: next, canUndo: history.length > 0 };
 }
 
-export function studioFileTools(sb: Client, userId: string, activeId?: string, expectedBase?: string) {
+export function studioFileTools(sb: Client, userId: string, activeId?: string, expectedBase?: string, chunks = createChunkAssembler(300_000)) {
   let base = expectedBase;
   return {
     file_edit: tool({
-      description: "Edit the active Studio index.html. Returns memoryId for opening Studio. Preserves persistent file_undo history.",
-      inputSchema: z.object({ memoryId: z.string().uuid().nullable(), content: z.string().min(30).max(300_000) }),
-      execute: async ({ memoryId, content }) => {
+      description: `Edit the active Studio index.html with the complete edited file. Files over ${BUILD_CHUNK_CHARS} characters: send in order as part 1, 2, 3… (done:false) and the final part with done:true; parts join exactly, so continue from the last character. Returns memoryId for opening Studio. Preserves persistent file_undo history.`,
+      inputSchema: z.object({ memoryId: z.string().uuid().nullable(), content: z.string().min(1).max(300_000), part: z.number().int().min(1).max(40).optional(), done: z.boolean().optional() }),
+      execute: async ({ memoryId, content: chunk, part, done }) => {
         const id = memoryId ?? activeId;
         if (!id) return { error: "No active file. Create it with build_website first." };
+        const joined = chunks.add(`edit:${id}`, chunk, part ?? 1, done ?? true);
+        if ("error" in joined) return { error: joined.error };
+        if (!joined.complete) return { received: joined.received, totalChars: joined.totalChars, next: `Call file_edit now with part ${joined.nextPart}, continuing exactly from the last character. Do not reply to the user yet.` };
+        const content = joined.content;
+        if (content.trim().length < 30) return { error: "Edited file was empty; send the complete file." };
         try {
           const memory = await studioMemory(sb, userId, id);
           const saved = await saveStudioFile(sb, userId, id, content, id === activeId && base !== undefined ? base : memory.code);

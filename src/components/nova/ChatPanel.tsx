@@ -52,7 +52,7 @@ import { paintingFromSpace } from "@/lib/free-painting";
 import { ButtonWithGuide } from "@/components/nova/ButtonWithGuide";
 import { GUIDE_EVT, GUIDE_ID_PREFIX, isGuideMessageId, saveGuideFeedback } from "@/lib/guide-agent";
 import { GenesisUsage, GenesisToolApproval } from "@/components/nova/GenesisUpgrade";
-import { isBuildRequest, readBuildStream, type BuildActivity } from "@/lib/build-activity";
+import { isBuildRequest, liveBuildCode, readBuildStream, type BuildActivity } from "@/lib/build-activity";
 
 const VOICE_CACHE_KEY = "nqai_voice_cache";
 function voiceKey(q: string, lang: string) {
@@ -1026,7 +1026,7 @@ function ChatThread({
                     })}
                   </div>
                 )}
-                {!isUser && tools.filter(part => part.type === "tool-build_website" && "state" in part && part.state === "input-streaming").map((part, index) => <LiveBuildFeed key={`live-${index}`} html={String(((part as { input?: { html?: unknown } }).input?.html) ?? "")} />)}
+                {!isUser && (() => { const live = liveBuildCode(message.parts); return live === null ? null : <LiveBuildFeed html={live} />; })()}
                 {!isUser && tools.map((part,index)=> <GenesisToolApproval key={`approval-${index}`} disabled={busy} output={(part as {output?:Record<string,unknown>}).output??{}} onPlanApproved={id=>{planRef.current=id;void submit("Approved plan — start now and follow the steps.");}} onCostApproved={(id,tool)=>{costRef.current=id;void submit(`Approved cost for ${tool}. Retry exactly the saved tool arguments; do not change them.`);}}/>)}
                 {!isUser && tools.filter(part => ["tool-github_connect", "tool-github_push_to_new_branch", "tool-prepare_self_update", "tool-create_file", "tool-write_file", "tool-github_commit"].includes(part.type)).map((part, index) => <GitHubChatAction key={`github-${index}`} disabled={busy} output={(part as { output?: Record<string, unknown> }).output ?? {}} onConnected={() => { void submit("GitHub consent and own repository selection completed. Check github_connect and continue my previous GitHub request; prepare Before/After only, do not push."); }} />)}
                 {!isUser && message.parts.map((part, index) => {

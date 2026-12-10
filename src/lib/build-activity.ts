@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { appendStreamedCode } from "./build-chunks";
 
 export type BuildStep = { id: string; tool: string; state: string; file?: string; table?: string; output: Record<string, unknown> };
 export type BuildActivity = {
@@ -32,7 +33,7 @@ export function readBuildStream(messages: UIMessage[]): Pick<BuildActivity, "tex
       const input = record(toolPart.input), output = record(toolPart.output);
       const files = Array.isArray(input["files"]) ? input["files"].map(record) : [];
       const nextCode = string(input["code"]) || string(input["html"]) || string(input["content"]) || string(input["newContent"]) || files.map(f => string(f["content"])).filter(Boolean).join("\n\n");
-      if (nextCode) code = nextCode;
+      if (nextCode) code = appendStreamedCode(code, input, nextCode);
       steps.push({
         id: toolPart.toolCallId || `${message.id}-${steps.length}`,
         tool: part.type.slice(5),
@@ -46,4 +47,17 @@ export function readBuildStream(messages: UIMessage[]): Pick<BuildActivity, "tex
   }
   if (!code) code = /```(?:html|jsx|tsx|javascript|typescript|sql|css)?\s*\n([\s\S]*?)(?:```|$)/i.exec(text)?.[1] || "";
   return { text: text.trim(), code, steps };
+}
+/** Code of a build_website call still streaming in this message, including its earlier parts. */
+export function liveBuildCode(parts: UIMessage["parts"]): string | null {
+  let code = "", streaming = false;
+  for (const part of parts) {
+    if (part.type !== "tool-build_website") continue;
+    const p = part as unknown as { state?: string; input?: unknown; output?: unknown };
+    const input = record(p.input);
+    code = appendStreamedCode(code, input, string(input["html"]));
+    // Between parts the earlier part is done but the build is still being written.
+    streaming = p.state === "input-streaming" || p.state === "input-available" || typeof record(p.output)["received"] === "number";
+  }
+  return streaming ? code : null;
 }

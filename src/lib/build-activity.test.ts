@@ -1,7 +1,7 @@
 // @ts-nocheck -- Bun test runner, matching adjacent tests.
 import { describe, expect, it } from "bun:test";
 import type { UIMessage } from "ai";
-import { isBuildRequest, readBuildStream } from "./build-activity";
+import { isBuildRequest, liveBuildCode, readBuildStream } from "./build-activity";
 
 describe("build navigation", () => {
   it("opens build for English and Roman Urdu creation requests", () => {
@@ -26,5 +26,18 @@ describe("real build activity", () => {
     expect(activity.steps[1]?.table).toBe("posts");
     expect(activity.steps[1]?.state).toBe("output-error");
     expect(activity.steps[1]?.output.token).toBeUndefined();
+  });
+});
+describe("big builds written in parts", () => {
+  const parts = [
+    { type: "tool-build_website", toolCallId: "1", state: "output-available", input: { html: "<html>", part: 1, done: false }, output: { received: 1 } },
+    { type: "tool-build_website", toolCallId: "2", state: "input-streaming", input: { html: "<body>", part: 2 } },
+  ];
+  it("keeps the live code box showing all parts so far", () => {
+    expect(liveBuildCode(parts)).toBe("<html><body>");
+    expect(readBuildStream([{ id: "a", role: "assistant", parts }]).code).toBe("<html><body>");
+  });
+  it("hides the live box once the build is saved", () => {
+    expect(liveBuildCode([{ ...parts[0], input: { html: "<html></html>" }, output: { saved: true } }])).toBeNull();
   });
 });
