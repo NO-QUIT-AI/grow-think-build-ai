@@ -10,6 +10,12 @@ export function assertUpdateApproval(confirmed: boolean, status: string, baseSha
   if (status !== "pending") throw new Error("Approval already used or unavailable.");
   if (baseSha !== currentSha) throw new Error("Repo badal gaya; fresh preview banayein.");
 }
+export function assertBranchAutosave(owner: boolean, reviewed: boolean, base: string, target: string) {
+  if (!owner) throw new Error("Only the owner can autosave repository proposals.");
+  if (!reviewed) throw new Error("Independent proposal review must pass before autosave.");
+  if (["main", "master"].includes(target.toLowerCase())) throw new Error("Main requires a separate explicit approval.");
+  assertUpdateBranch(base, target);
+}
 export function validateUpdatePaths(changes: z.infer<typeof updateChanges>, allowed: string[]) {
   if (new Set(changes.map(c => c.path)).size !== changes.length || changes.some(c => !allowed.includes(c.path))) throw new Error("Unexpected or duplicate file changes.");
 }

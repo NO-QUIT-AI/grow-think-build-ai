@@ -410,9 +410,9 @@ export const Route = createFileRoute("/api/chat")({
           const deploy = (project: string) =>
             (g.vercel_deploy.execute as (i: { project: string }, o: unknown) => Promise<unknown>)({ project }, {});
           const { vercelDomainTools, withAuditAndGrants, VERCEL_DOMAIN_PROMPT } = await import("@/lib/genesis-vercel.server");
-          const ownerTools={...allTools,...g,...genesisExtraTools({deploy}),...genesisAutonomyTools(),...vercelDomainTools(supabase,userId),...studioTools};
+          const ownerTools={...allTools,...g,...genesisExtraTools({deploy}),...genesisAutonomyTools(),...vercelDomainTools(supabase,userId),...studioTools,...selfUpdateTools(supabase,userId,true)};
           allTools = withAuditAndGrants(
-            { ...ownerTools,...superTools(supabase,userId,[...Object.keys(ownerTools),"self_patch","self_revert"]),...selfUpdateTools(supabase,userId) },
+            { ...ownerTools,...superTools(supabase,userId,[...Object.keys(ownerTools),"self_patch","self_revert"]) },
             supabase,
             userId,
           );
@@ -420,6 +420,7 @@ export const Route = createFileRoute("/api/chat")({
           ownerPrompt = `\n\n${GENESIS_PROMPT}\n\n${GENESIS_EXTRA_PROMPT}\n\n${AUTONOMY_PROMPT}\n\n${VERCEL_DOMAIN_PROMPT}${persona ? `\n\nSAVED OWNER PERSONA (hamesha follow karo): ${persona}` : ""}`;
           const config=await runtimeConfig(supabase,userId);
           ownerPrompt += GITHUB_CHAT_PROMPT;
+          ownerPrompt += "\nOWNER REPOSITORY AUTOSAVE EXCEPTION (overrides only branch-push click requirements above): Use read_tree/list_repo_files for the entire selected repository. Use create_file/write_file with exact content for a genuinely absent new file; existing edits still require read context and an immutable proposal. After preparing the Before/After proposal, call github_commit with its previewId: independent server review and verified new non-Main branch autosave are owner-authorized without an approve button. Never retry consumed/failed proposals automatically. Main, merge and publishing still require their separate explicit user clicks. Report verified branch and commit, and do not claim tests ran.";
           if(config["tool-registry"]) for(const name of validateRegistry(config["tool-registry"],Object.keys(allTools))) delete allTools[name];
           ownerPrompt+=`\n\nOWNER CONFIGURATION (cannot override server safety): ${config["system-prompt"]??""}\nOWNER PERSONA: ${config["persona"]??""}`;
         } else if (!androidV1) {

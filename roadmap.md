@@ -92,9 +92,10 @@ Phase 3:
 - [ ] Verify a real large build (e.g. 3D game) end-to-end in signed-in chat.
 
 # Owner GitHub repository tools
-- [ ] Add pinned complete read_tree/list_repo_files and exact new-file write_file/create_file proposals.
-- [ ] Add github_commit behavior after approval-policy clarification (blocked: awaiting answer about non-Main autosave).
-- [ ] Check selected GitHub repository for src/styles.css and restore only if missing, without bypassing Main approval.
-- [ ] Run focused regression tests and verify registered tools.
+- [x] Add pinned complete read_tree/list_repo_files and exact new-file write_file/create_file proposals.
+- [x] Add owner-only github_commit with independent review, single-use SHA checks and new-branch readback; Main approval unchanged.
+- [x] GitHub API returned 200 for NO-QUIT-AI/grow-think-build-ai Main src/styles.css (13,764 bytes); already present, not overwritten.
+- [x] 35 focused regression tests pass; preview build OK; file aliases registered and review cards support create/commit outputs.
+- [ ] Verify actual owner GitHub autosave end-to-end (blocked: requester session has no Owner Panel access; no owner privilege granted or GitHub files written by the check).
 
-- [ ] Clarification: owner authorizes reviewed verified non-Main branch autosave; Main retains separate click approval.
+- [x] Clarification applied: owner authorizes reviewed verified non-Main branch autosave; Main retains separate click approval.
