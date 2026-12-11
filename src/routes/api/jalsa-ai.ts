@@ -43,7 +43,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   return (
-    (v['role'] === 'user' || v['role'] === 'assistant' || v['role'] === 'system') &&
+    (v['role'] === 'user' || v['role'] === 'assistant') &&
     typeof v['content'] === 'string'
   );
 }

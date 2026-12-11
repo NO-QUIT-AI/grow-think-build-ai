@@ -267,6 +267,20 @@
       "when": 1796947985959,
       "tag": "0037_lock_build_subdomains",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796948082418,
+      "tag": "0038_friendship_and_dm_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796948103050,
+      "tag": "0039_dm_conversation_start_friends_only",
+      "breakpoints": true
     }
   ]
 }

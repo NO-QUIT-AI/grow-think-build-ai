@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 // Token04 framing follows ZEGOCLOUD's server assistant; no credentials or tokens are logged.
 export async function createZegoToken(appId: number, userId: string, roomId: string, secret: string) {
   const now = Math.floor(Date.now() / 1000);
-  const expiry = now + 120; // short join window so ended calls cannot be re-joined
+  const expiry = now + 30; // join-only window: ended calls cannot be re-joined once it lapses
   const random = crypto.getRandomValues(new Uint32Array(1));
   const payload = JSON.stringify({ room_id: roomId, privilege: { 1: 1, 2: 1 }, stream_id_list: [] });
   const plain = JSON.stringify({ app_id: appId, user_id: userId, nonce: random[0], ctime: now, expire: expiry, payload });

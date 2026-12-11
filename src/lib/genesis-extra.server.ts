@@ -47,7 +47,10 @@ export function genesisExtraTools(opts: { deploy: (project: string) => Promise<u
       }),
       execute: async ({ table, columns, filters, limit }) => {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        let q = (supabaseAdmin as unknown as SupabaseClient).from(table).select(columns || "*");
+        const cols = (columns ?? "").split(",").map(c => c.trim()).filter(Boolean);
+        // Plain column names only: no related tables, casts or nested projections.
+        if (cols.some(c => !/^[a-z_][a-z0-9_]{0,62}$/i.test(c))) return { error: "columns must be plain column names separated by commas" };
+        let q = (supabaseAdmin as unknown as SupabaseClient).from(table).select(cols.length ? cols.join(",") : "*");
         for (const f of filters ?? []) q = q.eq(f.column.replace(/[^a-z0-9_]/gi, ""), f.value);
         const { data, error } = await q.limit(Math.min(Math.max(limit ?? 20, 1), 100));
         return error ? { error: error.message } : { rows: data, count: data?.length ?? 0 };
