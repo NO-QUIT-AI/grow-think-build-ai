@@ -24,3 +24,16 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## NO QUIT AI self-update (review only)
+
+NO QUIT AI apne source repo me feature changes propose kar sakta hai, magar sirf safe review flow ke through:
+
+1. GitHub Connect me apna repo designate karein (owner-only).
+2. Chat / GitHub Connect me feature request likhein → **Analyze & Prepare Changes**.
+3. App sirf immutable **Before/After** preview save karta hai (max 12 files). Kuch bhi GitHub par nahi jata.
+4. Review ke baad owner **Approve & Push New Branch** click karta hai. Sirf `noquit-ai/update-<uuid>` jaisi nayi branch banti hai — `main` unchanged rehta hai.
+5. `main` merge ke liye alag explicit approval zaroori hai; model ka "yes" kabhi push/merge authorize nahi karta.
+6. Preview 1 ghante me expire hota hai; base SHA badla ho to fresh preview lena hoga.
+
+Detailed workflow: [`docs/self-update.md`](docs/self-update.md).
