@@ -584,12 +584,12 @@ function ChatThread({
       toast.error(t("imageOnly"));
       return;
     }
-    if (file.size > 30 * 1024 * 1024) {
-      toast.error(t("imageTooLarge"));
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 1_400_000) {
+      toast.error("Use a JPEG, PNG or WebP image under 1.4 MB to preserve the original logo.");
       return;
     }
     try {
-      setAttached(await compressImage(file));
+      setAttached(await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("Image read failed")); reader.readAsDataURL(file); }));
     } catch {
       toast.error(t("imageLoadFailed"));
     }
@@ -802,7 +802,7 @@ function ChatThread({
       await supabase.from("messages").insert(__rows);
     const photo=attached;
     setAttached(null);
-    void sendMessage({ text: value || "Analyze this screenshot and identify visible bugs.",...(photo?{files:[{type:"file" as const,mediaType:"image/jpeg",url:photo}]}:{}) });
+    void sendMessage({ text: value || "Analyze this screenshot and identify visible bugs.",...(photo?{files:[{type:"file" as const,mediaType:photo.slice(5, photo.indexOf(";")),url:photo}]}:{}) });
   }
 
   // Voice agent: cache (device par save) me ho to AI call nahi, warna AI se poocho.

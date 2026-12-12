@@ -1,0 +1,3 @@
+- Private chat builds continue implementation/learning tools without a per-plan-call cutoff; paid and privileged actions retain approvals because chunks are not new scope.
+- Chat repairs interrupted tool history and scopes Continue to the latest substantive request; reconstruct acknowledged chunks before resuming to avoid orphan calls and stale topics.
+- Uploaded project logos retain original bytes in saved HTML and R2 assets; use deterministic logo replacement, never generated substitutes.

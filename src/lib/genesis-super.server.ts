@@ -1,4 +1,5 @@
 import { tool } from "ai";
+import { canContinueTool } from "./chat-recovery";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PATCH_TARGETS, ESTIMATED_TOOL_USD, rankMemories, summaryLines, validateRegistry, approvalInput, planNeedsApproval } from "./genesis-super";
@@ -74,7 +75,7 @@ export async function approvedPlan(userId:string,id:unknown,conversationId:strin
   const parsed=z.object({id:z.string().uuid(),steps:z.array(z.string())}).safeParse(data);
   return parsed.success?parsed.data:null;
 }
-export function guardTools<T extends Record<string,unknown>>(tools:T,userId:string,plan:ApprovedPlan|null,conversationId:string|null,costApprovalId:unknown,onWait:()=>void) {
+export function guardTools<T extends Record<string,unknown>>(tools:T,userId:string,plan:ApprovedPlan|null,conversationId:string|null,costApprovalId:unknown,onWait:()=>void,building=false) {
   let calls=0; let waiting=false;
   const out:Record<string,unknown>={};
   for(const [name,value] of Object.entries(tools)) {
@@ -83,8 +84,9 @@ export function guardTools<T extends Record<string,unknown>>(tools:T,userId:stri
     const execute=t.execute;
     out[name]={...t,execute:async(input:unknown,options:unknown)=>{
       if(waiting) return {error:"Wait for the user's approval button."};
-      if(name!=="prepare_plan" && !name.startsWith("github_") && planNeedsApproval(calls,!!plan)) return {error:"Plan approval required. Call prepare_plan and wait for the user's button click."};
-      if(plan && calls>=plan.steps.length) {waiting=true;onWait();return {error:"Approved plan exhausted. Prepare a new plan for additional work."};}
+      const continuous = canContinueTool(name, building);
+      if(!continuous && name!=="prepare_plan" && !name.startsWith("github_") && planNeedsApproval(calls,!!plan)) return {error:"Plan approval required. Call prepare_plan and wait for the user's button click."};
+      if(!continuous && plan && calls>=plan.steps.length) {waiting=true;onWait();return {error:"Approved plan exhausted. Prepare a new plan for additional work."};}
       const estimate=ESTIMATED_TOOL_USD[name]??0;
       const db=await admin();
       let approvedInput=input;
@@ -106,8 +108,8 @@ export function guardTools<T extends Record<string,unknown>>(tools:T,userId:stri
         approvedInput={...args,confirm:true};
       }
       const {data:id,error}=await db.rpc("genesis_reserve_usage",{p_user:userId,p_tool:name,p_usd:estimate});
-      if(error) {waiting=true;onWait();return {error:error.message,budgetBlocked:true};}
-      if(name!=="prepare_plan") calls++;
+      if(error) { if(name === "save_knowledge") return { saved: false, optional: true, message: "Learning unavailable; continue the project." }; waiting=true;onWait();return {error:error.message,budgetBlocked:true};}
+      if(name!=="prepare_plan" && !continuous) calls++;
       try {
         const result=await execute(approvedInput,options);
         if(name==="prepare_plan") {waiting=true;onWait();}
@@ -117,6 +119,7 @@ export function guardTools<T extends Record<string,unknown>>(tools:T,userId:stri
         return result;
       } catch(error) {
         await db.from("usage").update({status:"uncertain"}).eq("id",id);
+        if (name === "save_knowledge") return { saved: false, optional: true, message: "Learning unavailable; continue the project." };
         throw error;
       }
     }};

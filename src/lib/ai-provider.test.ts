@@ -1,7 +1,8 @@
 // @ts-nocheck -- Bun test runner.
-import { afterEach, expect, test } from "bun:test";
+import { beforeEach, afterEach, expect, test } from "bun:test";
 import { aiCandidates, fallbackModel, createChatModel, isCodingRequest } from "./ai-provider.server";
 const saved = { OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY, GROQ_API_KEY: process.env.GROQ_API_KEY, DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY, GEMINI_API_KEY: process.env.GEMINI_API_KEY };
+beforeEach(() => { for (const key of Object.keys(saved)) delete process.env[key]; });
 afterEach(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
 const options = { prompt: [], abortSignal: new AbortController().signal };
 function mock(name, calls, parts, error = false) {

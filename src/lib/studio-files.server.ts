@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { tool } from "ai";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { applyProjectLogo } from "./project-logo";
 import { assertEditBase } from "./studio-edit";
 import { BUILD_CHUNK_CHARS, createChunkAssembler } from "./build-chunks";
 
@@ -42,7 +43,7 @@ export async function saveStudioFile(sb: Client, userId: string, id: string, con
   return { saved: true, memoryId: id, code: next, canUndo: history.length > 0 };
 }
 
-export function studioFileTools(sb: Client, userId: string, activeId?: string, expectedBase?: string, chunks = createChunkAssembler(300_000)) {
+export function studioFileTools(sb: Client, userId: string, activeId?: string, expectedBase?: string, chunks = createChunkAssembler(300_000), projectLogo?: string) {
   let base = expectedBase;
   return {
     file_edit: tool({
@@ -54,7 +55,7 @@ export function studioFileTools(sb: Client, userId: string, activeId?: string, e
         const joined = chunks.add(`edit:${id}`, chunk, part ?? 1, done ?? true);
         if ("error" in joined) return { error: joined.error };
         if (!joined.complete) return { received: joined.received, totalChars: joined.totalChars, next: `Call file_edit now with part ${joined.nextPart}, continuing exactly from the last character. Do not reply to the user yet.` };
-        const content = joined.content;
+        const content = applyProjectLogo(joined.content, projectLogo);
         if (content.trim().length < 30) return { error: "Edited file was empty; send the complete file." };
         try {
           const memory = await studioMemory(sb, userId, id);

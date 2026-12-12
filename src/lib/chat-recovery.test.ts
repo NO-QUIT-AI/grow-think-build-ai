@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { convertToModelMessages, type UIMessage } from 'ai';
+import { currentTask, repairHistory, canContinueTool, restoreChunks } from './chat-recovery';
+import { createChunkAssembler } from './build-chunks';
+import { applyProjectLogo } from './project-logo';
+const user = (text: string): UIMessage => ({ id: text, role: 'user', parts: [{ type: 'text', text }] });
+test('Continue targets portfolio, not earlier security audit', () => {
+  assert.equal(currentTask([user('Security audit'), user('Build complete portfolio website'), user('???'), user('Continue')])[0]?.id, 'Build complete portfolio website');
+});
+test('interrupted tool call gets a result accepted by provider conversion', async () => {
+  const messages: UIMessage[] = [user('Build portfolio'), { id: 'a', role: 'assistant', parts: [{ type: 'tool-build_website', toolCallId: 'call_00', state: 'input-available', input: { name: 'Portfolio', html: '<html>' } }] }];
+  const model = await convertToModelMessages(repairHistory(messages));
+  assert.equal(model.some(m => m.role === 'tool'), true);
+  assert.ok(JSON.stringify(model).includes('interrupted'));
+});
+test('streaming input with no valid arguments is dropped', async () => {
+  const messages: UIMessage[] = [{ id:'a', role:'assistant', parts:[{ type:'tool-build_website', toolCallId:'orphan', state:'input-streaming', input: undefined }] }];
+  assert.equal(repairHistory(messages)[0]?.parts.length, 0);
+});
+test('private build chunks and learning do not exhaust approved plan, privileged tools still require approval', () => {
+  assert.equal(canContinueTool('build_website', true), true);
+  assert.equal(canContinueTool('save_knowledge', true), true);
+  assert.equal(canContinueTool('github_commit', true), false);
+  assert.equal(canContinueTool('self_patch', true), false);
+  assert.equal(canContinueTool('build_website', false), false);
+});
+test('Continue reconstructs acknowledged partial code without replaying side effects', () => {
+  const a = createChunkAssembler(1000);
+  restoreChunks([{ id:'a', role:'assistant', parts:[{ type:'tool-build_website', toolCallId:'c', state:'output-available', input:{html:'<html>',part:1,done:false}, output:{received:1} }] }], a);
+  assert.deepEqual(a.add('build','</html>',2,true), {complete:true,content:'<html></html>'});
+});
+test('logo uses exact uploaded bytes in header and favicon', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const result = applyProjectLogo('<html><head></head><body><header><img src="PROJECT_LOGO_URL"></header></body></html>',logo);
+  assert.equal(result.split(logo).length, 3);
+  assert.ok(!result.includes('PROJECT_LOGO_URL'));
+});
+test('unsafe external image references are not accepted as a project logo', () => {
+  assert.throws(() => applyProjectLogo('<html/>','https://example.com/other.png'));
+});

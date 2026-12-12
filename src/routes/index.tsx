@@ -23,6 +23,7 @@ import { LiveBuildProgress } from "@/components/nova/LiveBuildProgress";
 
 export const Route = createFileRoute("/")({
   head: () => ({
+    scripts: [{ type: "text/plain", async: true, src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2482034823952749", crossOrigin: "anonymous" }],
     meta: [
       { title: "NO QUIT AI — Build Websites, Apps & Domains from Chat" },
       {
@@ -45,7 +46,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const t = useT();
-  const { user, loading, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const { enabled: jalsa } = useJalsaMode();
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState("chat");
@@ -56,6 +57,17 @@ function Home() {
   const openLiveBuild = useCallback(() => setActiveTab("studio"), []);
   const buildBusy = buildActivity?.status === "submitted" || buildActivity?.status === "streaming";
 
+  // Keep the crawlable head loader inert until hydration finishes: Auto Ads mutates body.
+  useEffect(() => {
+    const pending = document.querySelector<HTMLScriptElement>('script[type="text/plain"][src*="adsbygoogle.js"]');
+    if (!pending) return;
+    const active = document.createElement("script");
+    active.async = true;
+    active.crossOrigin = "anonymous";
+    active.src = pending.src;
+    pending.replaceWith(active);
+  }, []);
+
   useEffect(() => {
     if (user) void redeemReferral();
   }, [user]);
@@ -65,14 +77,6 @@ function Home() {
     window.addEventListener("nqai-open-tab", h);
     return () => window.removeEventListener("nqai-open-tab", h);
   }, []);
-
-  if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <Brain className="h-8 w-8 text-primary node-pulse" />
-      </main>
-    );
-  }
 
   // Logged-out visitors see public project navigation instead of a sign-in redirect.
   if (!user) {
@@ -224,7 +228,9 @@ function Home() {
 
 const PROJECT_CARDS = [
   { id: "website-builder", title: "Build a website", text: "Turn your idea into a live website and improve it through chat." },
-  { id: "cv-maker", title: "Create your CV", text: "Make a professional resume, preview it and download it in minutes." },
+  { id: "cv-maker", title: "CV Maker", text: "Make a professional resume, preview it and download it in minutes." },
+  { id: "photo-editor", title: "Photo Editor", text: "Upload your own photo in Chat, request an edit and compare the original with your edited image." },
+  { id: "expense-tracker", title: "Expense Tracker", text: "Ask the website builder for your personal expense tracker with income, spending categories, totals and a monthly overview." },
   { id: "domain-search", title: "Find a domain", text: "Search for a memorable name and learn how to connect it." },
   { id: "phone-tools", title: "Voice & phone tools", text: "Dictate messages, chat locally and use practical phone shortcuts." },
   { id: "ai-tools", title: "Explore AI tools", text: "Create images, videos, research and written content with AI." },
@@ -239,7 +245,7 @@ function SeoContent() {
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">Explore NO QUIT AI</p>
           <h2 className="mt-1 text-lg font-semibold">What would you like to do?</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Choose a topic to open its full guide.</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">NO QUIT AI brings website building, professional CVs and everyday creative tools together. Create a portfolio, edit your own photos, or build a personal expense tracker from Chat. Your saved projects stay available for review and improvement.</p>
         </div>
         <Button asChild variant="outline" size="sm">
           <Link to="/about-project">About Project <ArrowRight className="h-3.5 w-3.5" /></Link>
@@ -249,8 +255,8 @@ function SeoContent() {
         {PROJECT_CARDS.map((card) => (
           <Link
             key={card.id}
-            to="/about-project"
-            hash={card.id}
+            to={card.id === "cv-maker" ? "/cv" : card.id === "photo-editor" || card.id === "expense-tracker" ? "/auth" : "/about-project"}
+            {...(card.id === "photo-editor" || card.id === "expense-tracker" || card.id === "cv-maker" ? {} : { hash: card.id })}
             className="group rounded-2xl border border-border bg-card/60 p-4 transition-colors hover:border-primary/60 hover:bg-card"
           >
             <div className="flex items-center justify-between gap-3">

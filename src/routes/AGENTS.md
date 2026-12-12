@@ -1,0 +1,2 @@
+- The homepage renders public tool content before browser auth resolves and includes its AdSense loader in leaf head metadata; crawlers must receive meaningful initial HTML without a login.
+- Keep the crawlable homepage AdSense script inert until hydration completes, then activate it once; Auto Ads otherwise inserts nodes before React owns the body.

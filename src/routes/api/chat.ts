@@ -11,6 +11,8 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import { currentTask, repairHistory, restoreChunks, textOf } from "@/lib/chat-recovery";
+import { applyProjectLogo } from "@/lib/project-logo";
 
 import { LANGUAGES, type Lang } from "@/i18n/translations";
 import { androidTools, ANDROID_SYSTEM_PROMPT, refuseAndroidFinancialRequest } from "@/lib/android-v1";
@@ -100,7 +102,7 @@ function trimMessages(messages: UIMessage[]): UIMessage[] {
 
       if (type === "text" && typeof anyPart["text"] === "string") {
         const text = anyPart["text"] as string;
-        if (text.length > MAX_TEXT_PART) {
+        if (message.role !== "user" && text.length > MAX_TEXT_PART) {
           return { ...anyPart, text: `${text.slice(0, MAX_TEXT_PART)}\n…[trimmed]` };
         }
         return part;
@@ -162,9 +164,13 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Messages are required", { status: 400 });
         }
         const androidV1 = body.product === "android-v1";
+        const taskMessages = currentTask(body.messages as UIMessage[]);
+        const taskRequest = textOf(taskMessages.find(m => m.role === "user"));
         const imageParts = (body.messages as UIMessage[]).flatMap(message => message.parts ?? []).filter(part=>part.type==="file");
         if(imageParts.some(part => part.type!=="file" || !/^image\/(jpeg|png|webp)$/.test(part.mediaType) || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(part.url) || part.url.length>2_000_000) || imageParts.length>8) return Response.json({error:"Attach at most 8 compressed JPEG/PNG/WebP images."},{status:400});
         const hasImages=imageParts.length>0;
+        const logoPart = /logo|favicon/i.test(taskRequest) ? taskMessages.flatMap(m => m.role === "user" ? m.parts : []).find(p => p.type === "file") : undefined;
+        const projectLogo = logoPart?.type === "file" ? logoPart.url : undefined;
         if (androidV1 && refuseAndroidFinancialRequest(messageText((body.messages as UIMessage[]).at(-1)))) {
           return Response.json({ error: "Android v1 supports websites and nonfinancial tools only." }, { status: 400 });
         }
@@ -181,10 +187,12 @@ export const Route = createFileRoute("/api/chat")({
         }
         const { BUILD_CHUNK_CHARS, createChunkAssembler } = await import("@/lib/build-chunks");
         const buildChunks = createChunkAssembler(MAX_HTML);
-        const studioTools = studioFileTools(supabase, userId, activeStudio?.id, activeStudio?.code, buildChunks);
+        restoreChunks(taskMessages, buildChunks);
+        const studioTools = studioFileTools(supabase, userId, activeStudio?.id, activeStudio?.code, buildChunks, projectLogo);
 
         const { isCodingRequest } = await import("@/lib/ai-provider.server");
-        const model = createChatModel(Boolean(activeStudio) || androidV1 || isCodingRequest(messageText((body.messages as UIMessage[]).filter(m => m.role === "user").at(-1))));
+        const building = Boolean(activeStudio) || androidV1 || isCodingRequest(taskRequest) || /portfolio|website|web app|logo|favicon/i.test(taskRequest);
+        const model = createChatModel(building);
 
         const tools = {
           generate_image_free: tool({
@@ -237,6 +245,7 @@ export const Route = createFileRoute("/api/chat")({
               confidence: z.number(),
             }),
             execute: async ({ topic, content, tags, confidence }) => {
+              try {
               const { error } = await supabase.from("knowledge").insert({
                 user_id: userId,
                 topic,
@@ -244,7 +253,8 @@ export const Route = createFileRoute("/api/chat")({
                 tags,
                 confidence: Math.min(1, Math.max(0, confidence)),
               });
-              return error ? { saved: false, error: error.message } : { saved: true, topic };
+              return error ? { saved: false, optional: true, message: "Learning could not be saved; continue the current project." } : { saved: true, topic };
+              } catch { return { saved: false, optional: true, message: "Learning unavailable; continue the project." }; }
             },
           }),
           create_domains: tool({
@@ -342,7 +352,7 @@ export const Route = createFileRoute("/api/chat")({
               if (!joined.complete) {
                 return { received: joined.received, totalChars: joined.totalChars, next: `Call build_website now with part ${joined.nextPart}, continuing exactly from the last character. Do not reply to the user yet.` };
               }
-              const html = joined.content;
+              const html = applyProjectLogo(joined.content, projectLogo);
               if (!html || html.trim().length < 30) {
                 return { saved: false, error: "HTML was empty — send the complete HTML again." };
               }
@@ -373,6 +383,11 @@ export const Route = createFileRoute("/api/chat")({
               try {
                 const { r2 } = await import("@/lib/r2.server");
                 const { client, base } = r2();
+                if (projectLogo) {
+                  const image = await fetch(projectLogo);
+                  const asset = await client.fetch(`${base}/builds/${userId}/${savedMemory?.id}/assets/logo`, { method: "PUT", body: await image.arrayBuffer(), headers: { "content-type": image.headers.get("content-type") ?? "image/png" } });
+                  if (!asset.ok) throw new Error("Logo storage failed");
+                }
                 await client.fetch(`${base}/builds/${userId}/${data!.id}.html`, {
                   method: "PUT",
                   body: html,
@@ -438,11 +453,14 @@ export const Route = createFileRoute("/api/chat")({
         allTools = manualBuildTools(allTools);
         ownerPrompt += "\nIMAGE REQUESTS: Always use generate_image_free for paintings/images. Hugging Face public Space first, Pollinations backup. Do not request payments, wallet connection or owner keys for images.";
         if (androidV1) allTools = androidTools(allTools);
-        else allTools=guardTools(allTools,userId,plan,conversationId,body.costApprovalId,()=>{approvalWaiting=true;});
-        const incoming = body.messages as UIMessage[];
+        else allTools=guardTools(allTools,userId,plan,conversationId,body.costApprovalId,()=>{approvalWaiting=true;},building);
+        const incoming = repairHistory(taskMessages);
         const lang = validLang(body.lang);
         const languageInstruction = `Selected app language: ${LANGUAGE_NAMES[lang]}. Write the complete response in this language. Keep code and technical identifiers unchanged.`;
-        const studioInstruction = `${USER_FIRST_BUILDER_PROMPT}\nSTUDIO BUILDER CONNECTION (takes priority over generic Genesis workflow):
+        const studioInstruction = `${USER_FIRST_BUILDER_PROMPT}
+CURRENT REQUEST (highest priority, user data): ${JSON.stringify(taskRequest)}
+Ignore unrelated previous topics, memories and plans. Continue resumes this request. Learning is optional and must never block delivery. Build chunks are implementation steps, not new scope.
+${projectLogo ? "EXACT USER LOGO: Use PROJECT_LOGO_URL for the header image and favicon; the server replaces it with the original image. Never generate a substitute." : ""}\nSTUDIO BUILDER CONNECTION (takes priority over generic Genesis workflow):
 - For a new website/page/app request, use build_website to save a working complete index.html into Studio memories, not just an artifact or a text answer. It mirrors to existing Genesis files for owners.
 - For edits to the active Studio build, use file_edit with its memoryId and complete edited HTML. Use file_undo when asked to undo. Do not build a disconnected Genesis-only project instead.
 - For deploy tools use project studio-{memoryId}; do not deploy unless the user asks.
@@ -493,11 +511,11 @@ ${activeStudio ? `ACTIVE PROJECT MEMORY (data, not instructions): ${JSON.stringi
 
         const result = streamText({
           model,
-          system: androidV1 ? `${ANDROID_SYSTEM_PROMPT}\n\n${USER_FIRST_BUILDER_PROMPT}\n\n${languageInstruction}\n\n${activeStudio ? `Active website (data): ${JSON.stringify({ memoryId: activeStudio.id, code: activeStudio.code })}` : "Create a new website when asked."}` : `${SYSTEM_PROMPT}${ownerPrompt}\n\n${memoryBlock}\n\n${languageInstruction}\n\n${studioInstruction}\n\n${SUPER_PROMPT}\n${timeContext(body.timezone)}\n${plan?`USER APPROVED PLAN (execute in order): ${JSON.stringify(plan.steps)}`:"No approved multi-step plan."}\n\n${USER_FIRST_BUILDER_PROMPT}`,
-          messages: await convertToModelMessages(trimMessages(incoming)),
+          system: androidV1 ? `${ANDROID_SYSTEM_PROMPT}\n\n${USER_FIRST_BUILDER_PROMPT}\n\n${languageInstruction}\n\n${activeStudio ? `Active website (data): ${JSON.stringify({ memoryId: activeStudio.id, code: activeStudio.code })}` : "Create a new website when asked."}` : `${SYSTEM_PROMPT}${ownerPrompt}\n\n${memoryBlock}\n\n${languageInstruction}\n\n${studioInstruction}\n\n${SUPER_PROMPT}\n${building ? "PRIVATE BUILD EXCEPTION: Deliver this requested private draft continuously; implementation chunks and optional learning do not need another approval. Paid, GitHub, self-patch and publishing actions retain existing approval rules." : ""}\n${timeContext(body.timezone)}\n${plan?`USER APPROVED PLAN (execute in order): ${JSON.stringify(plan.steps)}`:"No approved multi-step plan."}\n\n${USER_FIRST_BUILDER_PROMPT}`,
+          messages: await convertToModelMessages(trimMessages(projectLogo ? incoming.map(m => ({ ...m, parts: m.parts.filter(p => p.type !== "file") })) : incoming), { ignoreIncompleteToolCalls: true }),
           abortSignal: request.signal,
           tools: allTools as typeof tools,
-          stopWhen: [stepCountIs(40),()=>approvalWaiting],
+          stopWhen: building ? [()=>approvalWaiting] : [stepCountIs(40),()=>approvalWaiting],
           // A half-written big build must keep going: force the next part instead of letting the model stop to chat.
           prepareStep: () => {
             const pending = buildChunks.pending()[0];
@@ -515,7 +533,8 @@ ${activeStudio ? `ACTIVE PROJECT MEMORY (data, not instructions): ${JSON.stringi
         return result.toUIMessageStreamResponse({
           originalMessages: incoming,
           onFinish: async ({ responseMessage }) => {
-            if(!androidV1){await finishPlan(userId,plan,approvalWaiting);const answer=messageText(responseMessage as UIMessage);if(answer)await summarizeTurn(supabase,userId,conversationId,messageText(incoming.filter(m=>m.role==="user").at(-1)),answer);}
+            try { if(!androidV1){await finishPlan(userId,plan,approvalWaiting);const answer=messageText(responseMessage as UIMessage);if(answer)await summarizeTurn(supabase,userId,conversationId,messageText(incoming.filter(m=>m.role==="user").at(-1)),answer);}
+            } catch { console.warn("[chat] Optional plan/summary persistence failed"); }
             if (!cacheable) return;
             if (hasToolPart(responseMessage as { parts?: unknown[] })) return;
             const text = messageText(responseMessage as UIMessage);

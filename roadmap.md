@@ -99,3 +99,8 @@ Phase 3:
 - [ ] Verify actual owner GitHub autosave end-to-end (blocked: requester session has no Owner Panel access; no owner privilege granted or GitHub files written by the check).
 
 - [x] Clarification applied: owner authorizes reviewed verified non-Main branch autosave; Main retains separate click approval.
+
+# Current pending request (do not publish)
+- [x] Repair builder budget, latest-task focus, orphan tool history and nonfatal learning; real 60,697-character portfolio saved across 8 calls, real interrupted Continue returned saved draft with no orphan error or old security topic.
+- [x] Preserve exact uploaded project logo in saved HTML and R2; real upload retained original bytes, header and favicon loaded in saved preview.
+- [x] Server-render homepage tool content and AdSense head script; raw HTML has 1,308 visible characters and all three tool names, script activates after hydration to avoid Auto Ads corruption; desktop/mobile no errors or overflow, robots/ads.txt unchanged. 55 tests pass; not published. Google AdSense live review remains external and cannot be verified before publishing.
