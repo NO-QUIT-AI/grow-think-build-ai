@@ -1,0 +1,88 @@
+{
+  "source_snapshot_at": "2026-12-13T00:41:37.998595+00:00",
+  "backup_created_at": "2026-12-13T00:41:52.914525+00:00",
+  "backup_r2_key": "phase-a/backups/2026-12-13T00-41-52.914525+00-00/6f034fa9-0dd1-4e8e-92ae-d4cf7dee77db.enc",
+  "backup_encryption": "HKDF-SHA256 + AES-256-GCM",
+  "backup_envelope_sha256": "127275edb6a6b7dd33d102b99ca2ea65f62251bbdf411b422ea3c4907aaea70d",
+  "backup_restore_test": "passed: all five temporary-table restores byte-identical",
+  "copy_transaction": "committed",
+  "tables": {
+    "conversations": {
+      "rows": 142,
+      "unique_ids": 142,
+      "owners": 26,
+      "byte_identical_to_backup": true,
+      "sha256": "cf12d20318023282a61a0c7ab2088aa8d1fc9e679a10cb04c98c60e1e8239a7e"
+    },
+    "messages": {
+      "rows": 1127,
+      "unique_ids": 1127,
+      "owners": 25,
+      "byte_identical_to_backup": true,
+      "sha256": "54ea35bfaae2d90490f490f0c773a44e5aebb8b88f0308ed073ee593e6f9b824"
+    },
+    "memories": {
+      "rows": 128,
+      "unique_ids": 128,
+      "owners": 20,
+      "byte_identical_to_backup": true,
+      "sha256": "b69f7600d2245a3ecb7f12f5a644bec555922779756ae7ea30dca9fa2632eb15"
+    },
+    "artifacts": {
+      "rows": 152,
+      "unique_ids": 152,
+      "owners": 21,
+      "byte_identical_to_backup": true,
+      "sha256": "2d3e5975b0050e6a8cf1d07f501df034d69ede99c387d70992fbfe5b7e17265d"
+    },
+    "knowledge": {
+      "rows": 309,
+      "unique_ids": 309,
+      "owners": 21,
+      "byte_identical_to_backup": true,
+      "sha256": "b9e84c2222b7f59e23013544c0d22ecfe61bbf23d5f4db59be4105e3e36642f1"
+    }
+  },
+  "relation_checks": {
+    "messages_without_conversation": 0,
+    "messages_with_different_owner": 0,
+    "memories_without_parent": 0,
+    "memories_with_different_parent_owner": 0
+  },
+  "app_reads_writes_switched": false,
+  "lovable_source_changed": false,
+  "copied_data_access_checks": {
+    "missing_user_context_rows": {
+      "conversations": 0,
+      "messages": 0,
+      "memories": 0,
+      "artifacts": 0,
+      "knowledge": 0
+    },
+    "owner_scoped_conversations": 3,
+    "other_owner_rows_visible": 0,
+    "data_api_noquitai_endpoints": 0
+  },
+  "source_readback_after_copy": {
+    "conversations": {
+      "unchanged_since_backup": true,
+      "current_sha256": "cf12d20318023282a61a0c7ab2088aa8d1fc9e679a10cb04c98c60e1e8239a7e"
+    },
+    "messages": {
+      "unchanged_since_backup": true,
+      "current_sha256": "54ea35bfaae2d90490f490f0c773a44e5aebb8b88f0308ed073ee593e6f9b824"
+    },
+    "memories": {
+      "unchanged_since_backup": true,
+      "current_sha256": "b69f7600d2245a3ecb7f12f5a644bec555922779756ae7ea30dca9fa2632eb15"
+    },
+    "artifacts": {
+      "unchanged_since_backup": true,
+      "current_sha256": "2d3e5975b0050e6a8cf1d07f501df034d69ede99c387d70992fbfe5b7e17265d"
+    },
+    "knowledge": {
+      "unchanged_since_backup": true,
+      "current_sha256": "b9e84c2222b7f59e23013544c0d22ecfe61bbf23d5f4db59be4105e3e36642f1"
+    }
+  }
+}
