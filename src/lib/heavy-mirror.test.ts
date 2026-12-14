@@ -1,0 +1,90 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mirrorHeavyChange, type HeavyMirrorDeps, type HeavyMirrorRow } from "./heavy-mirror.server";
+import type { HeavyMirrorInput } from "./heavy-mirror";
+
+function fixture(rows: Partial<Record<HeavyMirrorInput["table"], HeavyMirrorRow[]>>, failing = false) {
+  const writes: { action: string; table: string; row?: HeavyMirrorRow; id?: string }[] = [];
+  const queued: string[] = [];
+  const resolved: string[] = [];
+  const deps: HeavyMirrorDeps = {
+    enabled: true,
+    read: async (table, id) => rows[table]?.find(row => row["id"] === id) ?? null,
+    upsert: async (table, row) => {
+      if (failing) throw new Error("external unavailable");
+      writes.push({ action: "upsert", table, row });
+    },
+    remove: async (table, id) => {
+      if (failing) throw new Error("external unavailable");
+      writes.push({ action: "delete", table, id });
+    },
+    queue: async (_input, id) => { queued.push(id); },
+    resolve: async (_table, id) => { resolved.push(id); },
+  };
+  return { deps, writes, queued, resolved };
+}
+
+const userId = "00000000-0000-4000-8000-000000000001";
+const conversationId = "00000000-0000-4000-8000-000000000002";
+const messageId = "00000000-0000-4000-8000-000000000003";
+const memoryId = "00000000-0000-4000-8000-000000000004";
+const parentId = "00000000-0000-4000-8000-000000000005";
+
+test("keeps all work disabled when the instant-off flag is off", async () => {
+  const state = fixture({});
+  const result = await mirrorHeavyChange(userId, { table: "memories", operation: "upsert", ids: [memoryId] }, { ...state.deps, enabled: false });
+  assert.deepEqual(result, { status: "disabled", mirrored: 0, queued: 0 });
+  assert.equal(state.writes.length, 0);
+});
+
+test("writes the authoritative conversation parent before the identical message", async () => {
+  const conversation = { id: conversationId, user_id: userId, title: "Portfolio", created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z" };
+  const message = { id: messageId, conversation_id: conversationId, user_id: userId, role: "user", content: "Build my portfolio", reasoning: null, created_at: "2026-12-14T00:00:01Z" };
+  const state = fixture({ conversations: [conversation], messages: [message] });
+  const result = await mirrorHeavyChange(userId, { table: "messages", operation: "upsert", ids: [messageId] }, state.deps);
+  assert.equal(result.status, "mirrored");
+  assert.deepEqual(state.writes, [
+    { action: "upsert", table: "conversations", row: conversation },
+    { action: "upsert", table: "messages", row: message },
+  ]);
+});
+
+test("writes memory ancestors root-first without changing IDs or ownership", async () => {
+  const parent = { id: parentId, user_id: userId, parent_id: null, prompt: "Parent" };
+  const memory = { id: memoryId, user_id: userId, parent_id: parentId, prompt: "Child" };
+  const state = fixture({ memories: [memory, parent] });
+  await mirrorHeavyChange(userId, { table: "memories", operation: "upsert", ids: [memoryId] }, state.deps);
+  assert.deepEqual(state.writes.map(write => write.row?.["id"]), [parentId, memoryId]);
+  assert.equal(state.writes.every(write => write.row?.["user_id"] === userId), true);
+});
+
+test("queues an outage without rejecting or changing the primary row", async () => {
+  const memory = { id: memoryId, user_id: userId, parent_id: null, prompt: "Still saved in Lovable Cloud" };
+  const state = fixture({ memories: [memory] }, true);
+  const result = await mirrorHeavyChange(userId, { table: "memories", operation: "upsert", ids: [memoryId] }, state.deps);
+  assert.deepEqual(result, { status: "queued", mirrored: 0, queued: 1 });
+  assert.deepEqual(state.queued, [memoryId]);
+  assert.equal(memory.prompt, "Still saved in Lovable Cloud");
+});
+
+test("a retry reads the latest source state instead of replaying stale content", async () => {
+  const memory = { id: memoryId, user_id: userId, parent_id: null, prompt: "newest edit", version: 2 };
+  const state = fixture({ memories: [memory] });
+  await mirrorHeavyChange(userId, { table: "memories", operation: "upsert", ids: [memoryId] }, state.deps, "outbox-1");
+  assert.equal(state.writes[0]?.row?.["prompt"], "newest edit");
+  assert.equal(state.writes[0]?.row?.["version"], 2);
+});
+
+test("mirrors deletes and resolves the matching queued record", async () => {
+  const state = fixture({});
+  const result = await mirrorHeavyChange(userId, { table: "memories", operation: "delete", ids: [memoryId] }, state.deps, "outbox-1");
+  assert.equal(result.status, "mirrored");
+  assert.deepEqual(state.writes, [{ action: "delete", table: "memories", id: memoryId }]);
+  assert.deepEqual(state.resolved, [memoryId]);
+});
+
+test("turns an upsert retry into a delete when the source row no longer exists", async () => {
+  const state = fixture({});
+  await mirrorHeavyChange(userId, { table: "messages", operation: "upsert", ids: [messageId] }, state.deps);
+  assert.deepEqual(state.writes, [{ action: "delete", table: "messages", id: messageId }]);
+});

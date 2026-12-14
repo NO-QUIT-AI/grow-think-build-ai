@@ -26,6 +26,7 @@ import { ImageDown } from "lucide-react";
 import { ViralVideoButton } from "@/components/nova/ViralVideoButton";
 import { ProVideoButtons } from "@/components/nova/ProVideoButtons";
 import { liveUrls } from "@/components/nova/BuildDomain";
+import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 type Memory = {
   id: string;
@@ -52,6 +53,7 @@ export function StudioPanel({
   onMemorySaved: () => void;
   onContextChanged: (context: StudioContext) => void;
 }) {
+  const mirrorHeavy = useHeavyMirror();
   const [memories, setMemories] = useState<Memory[]>([]);
   const [activeId, setActiveId] = useState<string | null>(activeMemoryId);
   const [code, setCode] = useState("");
@@ -100,6 +102,7 @@ export function StudioPanel({
     const { data, error } = await supabase.rpc("publish_build", { _build_id: active.id });
     setPublishing(false);
     if (error || !data) return null;
+    mirrorHeavy({ table: "memories", operation: "upsert", ids: [active.id] });
     const sub = data as string;
     setMemories((prev) => prev.map((m) => (m.id === active.id ? { ...m, subdomain: sub } : m)));
     return sub;

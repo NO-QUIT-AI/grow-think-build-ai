@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 const PROJECT_TYPES = ["all", "website", "blueprint", "domains"] as const;
 type ProjectType = (typeof PROJECT_TYPES)[number];
@@ -33,6 +34,7 @@ type Memory = {
 
 export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: number }) {
   const { lang, t } = useLanguage();
+  const mirrorHeavy = useHeavyMirror();
   const [memories, setMemories] = useState<Memory[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -171,6 +173,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
       toast.error("Couldn't update like");
       return;
     }
+    mirrorHeavy({ table: "memories", operation: "upsert", ids: [id] });
     setMemories((prev) => {
       const next = prev.map((m) => (m.id === id ? { ...m, liked: !liked } : m));
       writeCache(`nqai_cached_memories_${userId}`, next);
@@ -184,6 +187,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
       toast.error("Couldn't delete");
       return;
     }
+    mirrorHeavy({ table: "memories", operation: "delete", ids: [id] });
     setMemories((prev) => {
       const next = prev.filter((m) => m.id !== id);
       writeCache(`nqai_cached_memories_${userId}`, next);

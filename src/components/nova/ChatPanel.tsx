@@ -53,6 +53,7 @@ import { ButtonWithGuide } from "@/components/nova/ButtonWithGuide";
 import { GUIDE_EVT, GUIDE_ID_PREFIX, isGuideMessageId, saveGuideFeedback } from "@/lib/guide-agent";
 import { GenesisUsage, GenesisToolApproval } from "@/components/nova/GenesisUpgrade";
 import { isBuildRequest, liveBuildCode, readBuildStream, type BuildActivity } from "@/lib/build-activity";
+import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 const VOICE_CACHE_KEY = "nqai_voice_cache";
 function voiceKey(q: string, lang: string) {
@@ -271,6 +272,7 @@ export function ChatPanel({
   onBuildActivity?: ((activity: BuildActivity) => void) | undefined;
 }) {
   const { t } = useLanguage();
+  const mirrorHeavy = useHeavyMirror();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   // null = draft (naya chat jo abhi save nahi hua)
@@ -357,6 +359,7 @@ export function ChatPanel({
         toast.error(t("chatSaveFailed"));
         return null;
       }
+      mirrorHeavy({ table: "conversations", operation: "upsert", ids: [created.id] });
       setThreads((prev) => [created as Thread, ...prev]);
       setConversationId(created.id);
       return created.id;
@@ -371,6 +374,7 @@ export function ChatPanel({
       toast.error(t("chatDeleteFailed"));
       return;
     }
+    mirrorHeavy({ table: "conversations", operation: "delete", ids: [id] });
     removeCache(messageCacheKey(userId, id));
     setThreads((prev) => {
       const next = prev.filter((t) => t.id !== id);
@@ -487,6 +491,7 @@ function ChatThread({
   onBuildActivity?: ((activity: BuildActivity) => void) | undefined;
 }) {
   const { lang, t } = useLanguage();
+  const mirrorHeavy = useHeavyMirror();
   const [input, setInput] = useState("");
   const [buildRequest, setBuildRequest] = useState<{ id: string; prompt: string; start: number } | null>(null);
   const [attached, setAttached] = useState<string | null>(null);
@@ -684,11 +689,13 @@ function ChatThread({
         content: encodeProjectTurn(text, projects, reviews),
       };
       backupToWorker("message", __rows);
-      await supabase.from("messages").insert(__rows);
-      await supabase
+      const { data: inserted } = await supabase.from("messages").insert(__rows).select("id");
+      if (inserted?.[0]) mirrorHeavy({ table: "messages", operation: "upsert", ids: [inserted[0].id] });
+      const { error: touchError } = await supabase
         .from("conversations")
         .update({ updated_at: new Date().toISOString() })
         .eq("id", id);
+      if (!touchError) mirrorHeavy({ table: "conversations", operation: "upsert", ids: [id] });
       onTouched(id);
     },
     onError: (err) => toast.error(err.message || t("aiNoReply")),
@@ -799,7 +806,8 @@ function ChatThread({
       content: value,
     };
       backupToWorker("message", __rows);
-      await supabase.from("messages").insert(__rows);
+      const { data: inserted } = await supabase.from("messages").insert(__rows).select("id");
+      if (inserted?.[0]) mirrorHeavy({ table: "messages", operation: "upsert", ids: [inserted[0].id] });
     const photo=attached;
     setAttached(null);
     void sendMessage({ text: value || "Analyze this screenshot and identify visible bugs.",...(photo?{files:[{type:"file" as const,mediaType:photo.slice(5, photo.indexOf(";")),url:photo}]}:{}) });
@@ -827,7 +835,8 @@ function ChatThread({
           { conversation_id: id, user_id: userId, role: "assistant", content: cached },
         ];
         backupToWorker("message", rows);
-        await supabase.from("messages").insert(rows);
+        const { data: inserted } = await supabase.from("messages").insert(rows).select("id");
+        if (inserted?.length) mirrorHeavy({ table: "messages", operation: "upsert", ids: inserted.map(row => row.id) });
         onTouched(id);
       }
       return cached;
@@ -864,7 +873,8 @@ function ChatThread({
         { conversation_id: cid, user_id: userId, role: "assistant", content: answer },
       ];
         backupToWorker("message", rows);
-        await supabase.from("messages").insert(rows);
+        const { data: inserted } = await supabase.from("messages").insert(rows).select("id");
+        if (inserted?.length) mirrorHeavy({ table: "messages", operation: "upsert", ids: inserted.map(row => row.id) });
       onTouched(cid);
     }
     return answer;

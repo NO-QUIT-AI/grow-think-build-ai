@@ -28,6 +28,9 @@ export async function saveStudioFile(sb: Client, userId: string, id: string, con
   }).eq("id", id).eq("user_id", userId).eq("version", memory.version).select("id").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("File changed. Reload before applying.");
+  const { getRequest } = await import("@tanstack/react-start/server");
+  const { scheduleHeavyMirror } = await import("./heavy-mirror.server");
+  scheduleHeavyMirror(getRequest(), sb, userId, { table: "memories", operation: "upsert", ids: [id] });
   // Mirror the same file through the existing Genesis writer for owners, without exposing owner tools to other users.
   try {
     const { data: owner } = await sb.rpc("is_owner", { _uid: userId });

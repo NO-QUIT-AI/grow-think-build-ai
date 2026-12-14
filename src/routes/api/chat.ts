@@ -177,6 +177,8 @@ export const Route = createFileRoute("/api/chat")({
 
         const contextParsed = z.object({ memoryId: z.string().uuid(), code: z.string().max(MAX_HTML) }).safeParse(body.studioContext);
         const { studioMemory, studioFileTools } = await import("@/lib/studio-files.server");
+        const { scheduleHeavyMirror } = await import("@/lib/heavy-mirror.server");
+        const mirrorMemory = (id: string) => scheduleHeavyMirror(request, supabase, userId, { table: "memories", operation: "upsert", ids: [id] });
         let activeStudio: Awaited<ReturnType<typeof studioMemory>> | null = null;
         if (contextParsed.success) {
           try {
@@ -272,7 +274,7 @@ export const Route = createFileRoute("/api/chat")({
             execute: async ({ brief, names }) => {
               const title = brief.slice(0, 80);
               const content = { brief, names };
-              const [{ data, error }, { error: memoryError }] = await Promise.all([
+              const [{ data, error }, { data: savedMemory, error: memoryError }] = await Promise.all([
                 supabase
                   .from("artifacts")
                   .insert({
@@ -290,8 +292,9 @@ export const Route = createFileRoute("/api/chat")({
                   code: JSON.stringify(names),
                   summary: title,
                   blueprint: content,
-                }),
+                }).select("id").single(),
               ]);
+              if (savedMemory) mirrorMemory(savedMemory.id);
               if (error || memoryError) {
                 return { saved: false, error: error?.message || memoryError?.message };
               }
@@ -310,7 +313,7 @@ export const Route = createFileRoute("/api/chat")({
               roadmap: z.array(z.string()),
             }),
             execute: async (blueprint) => {
-              const [{ data, error }, { error: memoryError }] = await Promise.all([
+              const [{ data, error }, { data: savedMemory, error: memoryError }] = await Promise.all([
                 supabase
                   .from("artifacts")
                   .insert({
@@ -328,8 +331,9 @@ export const Route = createFileRoute("/api/chat")({
                   code: "",
                   summary: blueprint.summary,
                   blueprint,
-                }),
+                }).select("id").single(),
               ]);
+              if (savedMemory) mirrorMemory(savedMemory.id);
               if (error || memoryError) {
                 return { saved: false, error: error?.message || memoryError?.message };
               }
@@ -397,6 +401,7 @@ export const Route = createFileRoute("/api/chat")({
                 console.error("[chat] R2 build save failed", e);
               }
               if (!savedMemory) return { saved: false, error: "Studio memory save failed" };
+              mirrorMemory(savedMemory.id);
               try {
                 const { data: owner } = await supabase.rpc("is_owner", { _uid: userId });
                 if (owner) {

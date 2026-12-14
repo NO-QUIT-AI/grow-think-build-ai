@@ -18,6 +18,7 @@ import { ShortcutAppDialog, type ShortcutTarget } from "@/components/nova/Shortc
 import { BuildDomain } from "@/components/nova/BuildDomain";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/i18n/LanguageContext";
+import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 type Memory = {
   id: string;
@@ -43,6 +44,7 @@ export function BuildsPanel({
   onOpenStudio: (memoryId: string) => void;
 }) {
   const t = useT();
+  const mirrorHeavy = useHeavyMirror();
   const [items, setItems] = useState<Memory[]>([]);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export function BuildsPanel({
        toast.error(t("requestFailed"));
       return;
     }
+    mirrorHeavy({ table: "memories", operation: "upsert", ids: [id] });
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, liked: !liked } : item)));
   }
 
@@ -78,6 +81,7 @@ export function BuildsPanel({
        toast.error(t("requestFailed"));
       return;
     }
+    mirrorHeavy({ table: "memories", operation: "delete", ids: [id] });
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 

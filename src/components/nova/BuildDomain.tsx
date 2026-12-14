@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 /**
  * Flip to true once *.noquitai.com wildcard DNS + hosting actually serves
@@ -33,6 +34,7 @@ export function BuildDomain({
   edits: number;
   onChange: (sub: string, edits: number) => void;
 }) {
+  const mirrorHeavy = useHeavyMirror();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
@@ -52,6 +54,7 @@ export function BuildDomain({
     const { data, error } = await supabase.rpc("publish_build", { _build_id: buildId });
     setBusy(false);
     if (error || !data) { toast.error("Couldn't publish"); return; }
+    mirrorHeavy({ table: "memories", operation: "upsert", ids: [buildId] });
     onChange(data, edits);
     const link = liveUrls(data).share;
     toast.success("App is live 🎉", {
@@ -65,6 +68,7 @@ export function BuildDomain({
     const { data, error } = await supabase.rpc("rename_build_subdomain", { _build_id: buildId, _subdomain: value.trim().toLowerCase() });
     setBusy(false);
     if (error || !data) { toast.error(error?.message ?? "Rename fail"); return; }
+    mirrorHeavy({ table: "memories", operation: "upsert", ids: [buildId] });
     onChange(data, edits + 1);
     setEditing(false);
     toast.success("Subdomain updated");
