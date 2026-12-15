@@ -20,6 +20,7 @@ const TOOLS: Tool[] = [
   { id: "builds", name: "My Builds", icon: Hammer, section: "MY CREATIONS" },
   { id: "cvs", name: "My CVs", icon: FileText, section: "MY CREATIONS" },
   { id: "templates", name: "Template Studio", icon: LayoutTemplate, section: "MY CREATIONS" },
+  { id: "website-maker", name: "Website Maker", icon: Globe, section: "MY CREATIONS" },
   { id: "websites", name: "My Websites", icon: Globe, section: "MY CREATIONS" },
   { id: "domains", name: "My Domains", icon: Link2, section: "MY CREATIONS" },
   { id: "whatsapp", name: "WhatsApp Sender", icon: MessageCircle, section: "PHONE TOOLS" },
@@ -83,6 +84,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "builds": case "websites": case "domains": tab("builds"); return;
       case "cvs": onClose(); void navigate({ to: "/cv" }); return;
       case "templates": onClose(); void navigate({ to: "/template-studio" }); return;
+      case "website-maker": onClose(); void navigate({ to: "/website-maker" }); return;
       case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
       case "space": onClose(); void navigate({ to: "/space" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;

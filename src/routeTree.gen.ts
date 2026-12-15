@@ -43,6 +43,7 @@ import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
+import { Route as AuthenticatedWebsiteMakerRouteImport } from './routes/_authenticated/website-maker'
 import { Route as ApiAgentsNightlyRouteImport } from './routes/api/agents-nightly'
 import { Route as ApiAgentsStatusRouteImport } from './routes/api/agents-status'
 import { Route as ApiAiVisionRouteImport } from './routes/api/ai-vision'
@@ -253,6 +254,12 @@ const AuthenticatedTemplateStudioRoute =
   AuthenticatedTemplateStudioRouteImport.update({
     id: '/template-studio',
     path: '/template-studio',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWebsiteMakerRoute =
+  AuthenticatedWebsiteMakerRouteImport.update({
+    id: '/website-maker',
+    path: '/website-maker',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ApiAgentsNightlyRoute = ApiAgentsNightlyRouteImport.update({
@@ -489,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -563,6 +571,7 @@ export interface FileRoutesByTo {
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -639,6 +648,7 @@ export interface FileRoutesById {
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/_authenticated/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -715,6 +725,7 @@ export interface FileRouteTypes {
     | '/security-center'
     | '/studio'
     | '/template-studio'
+    | '/website-maker'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -789,6 +800,7 @@ export interface FileRouteTypes {
     | '/security-center'
     | '/studio'
     | '/template-studio'
+    | '/website-maker'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -864,6 +876,7 @@ export interface FileRouteTypes {
     | '/_authenticated/security-center'
     | '/_authenticated/studio'
     | '/_authenticated/template-studio'
+    | '/_authenticated/website-maker'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -1205,6 +1218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTemplateStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/website-maker': {
+      id: '/_authenticated/website-maker'
+      path: '/website-maker'
+      fullPath: '/website-maker'
+      preLoaderRoute: typeof AuthenticatedWebsiteMakerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/agents-nightly': {
       id: '/api/agents-nightly'
       path: '/api/agents-nightly'
@@ -1493,6 +1513,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
+  AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
   AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
@@ -1511,6 +1532,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
+  AuthenticatedWebsiteMakerRoute: AuthenticatedWebsiteMakerRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
   AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,

@@ -5,10 +5,10 @@ async function admin() { return (await import("@/integrations/supabase/client.se
 const asSlots = (value: unknown): Slot[] => (Array.isArray(value) ? value as Slot[] : []);
 
 /** Stores the structure of a finished website. Never throws: a library problem must not break the user's build. */
-export async function saveToLibrary(input: { memoryId: string; userId: string; name: string; summary: string; request: string; html: string; fromLibraryId: string | null }) {
+export async function saveToLibrary(input: { memoryId: string; userId: string; name: string; summary: string; request: string; html: string; fromLibraryId: string | null; siteType?: SiteType; origin?: "ai" | "maker" | "user_design"; design?: unknown }) {
   try {
     const label = `${input.name} ${input.summary} ${input.request}`;
-    const site_type = classifySiteType(label, input.html);
+    const site_type = input.siteType ?? classifySiteType(label, input.html);
     const made = toSkeleton(input.html, input.name);
     const derived = input.fromLibraryId !== null;
     const reusable = made.reusable && !derived && site_type !== "other";
@@ -17,6 +17,7 @@ export async function saveToLibrary(input: { memoryId: string; userId: string; n
       source_memory_id: input.memoryId, created_by: input.userId, site_type, sections: detectSections(input.html),
       skeleton: made.skeleton, slots: made.slots, reusable, from_library_id: input.fromLibraryId,
       skip_reason: reusable ? null : derived ? "made from library" : made.reason ?? "unknown website type",
+      origin: input.origin ?? "ai", design: (input.design ?? null) as never,
     }, { onConflict: "source_memory_id" });
     if (error) console.warn("[library] save failed", error.message);
   } catch { console.warn("[library] save failed"); }
@@ -55,7 +56,7 @@ export async function libraryOverview() {
   const head = () => db.from("website_library").select("id", { count: "exact", head: true });
   const [total, reused, reusable, items, ...types] = await Promise.all([
     head(), head().not("from_library_id", "is", null), head().eq("reusable", true),
-    db.from("website_library").select("id, site_type, sections, reusable, skip_reason, times_used, from_library_id, created_at").order("created_at", { ascending: false }).limit(100),
+    db.from("website_library").select("id, site_type, sections, reusable, skip_reason, times_used, from_library_id, origin, created_at").order("created_at", { ascending: false }).limit(100),
     ...SITE_TYPES.map(type => head().eq("site_type", type)),
   ]);
   if (items.error) throw new Error("Library could not be loaded");

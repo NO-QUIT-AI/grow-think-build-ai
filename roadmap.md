@@ -122,3 +122,5 @@ Phase 3:
 - [ ] Publish needed for: owner switch on the live app and the larger retry run (up to 100 per hour); waits on the user's instruction.
 - [x] Owner pages: Roman Urdu screen text on the owner panel and ad earnings page replaced with English.
 - [x] Template Studio (preview and select only): 6 website and 6 CV designs with live name, work type and colour, large preview on Select, choice saved per account; in the All Tools drawer. Not published. Next step waits on the user.
+- [x] Website Maker (All Tools → My Creations): "We design it" or "I have my own design" (design picture read into layout and colours), own items with name, price and photo, Skip on every photo with a ready-made photo instead, structure saved to the owner-only library and reused for the next request of that kind. Verified in the browser for both choices; test sites removed. Picture-reading AI models updated because the old ones no longer exist. Not published.
+- [ ] Chat builder still cannot follow an uploaded design picture (only the Website Maker can); OpenRouter and Groq keys are not answering, so Gemini and DeepSeek do the work (owner's keys to check).

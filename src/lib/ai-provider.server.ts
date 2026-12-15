@@ -16,15 +16,15 @@ export function isCodingRequest(text: string) {
 export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[] {
   // General order: OpenRouter → Gemini → Groq → DeepSeek. Coding always leads with DeepSeek.
   const configs = [
-    { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1", model: vision ? "google/gemini-2.5-flash" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
-    { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
-    { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1", model: vision ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile" },
+    { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1", model: vision ? "google/gemini-3.5-flash-lite" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
+    { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: vision ? "gemini-flash-lite-latest" : "gemini-3.8-flash" },
+    { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
     { name: "DeepSeek", key: process.env["DEEPSEEK_API_KEY"], baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat" },
   ];
   if (task === "coding") configs.sort((a, b) => Number(b.name === "DeepSeek") - Number(a.name === "DeepSeek"));
   return configs.flatMap(c => {
-    // DeepSeek chat does not accept images; do not silently discard attachments.
-    if (!c.key || (vision && c.name === "DeepSeek")) return [];
+    // DeepSeek chat and Groq's current models do not accept images; do not silently discard attachments.
+    if (!c.key || (vision && (c.name === "DeepSeek" || c.name === "Groq"))) return [];
     // No fetch-level timeout: it would also cut off long streamed builds mid-way. fallbackModel bounds waiting instead.
     const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key });
     return [{ name: c.name, model: provider.chatModel(c.model) }];

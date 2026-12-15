@@ -86,7 +86,7 @@ function LibraryPage() {
                     <div className="truncate font-medium">
                       {titleCase(item.site_type)} · {new Date(item.created_at).toLocaleDateString()}
                       <span className="ml-2 text-xs font-normal text-muted-foreground">
-                        {item.fromLibrary ? "Made from library" : item.reusable ? `Reusable · used ${item.times_used}×` : `Not reused: ${item.skip_reason ?? "—"}`}
+                        {item.origin === "user_design" ? "From a user's design picture · " : item.origin === "maker" ? "Website Maker · " : ""}{item.fromLibrary ? "Made from library" : item.reusable ? `Reusable · used ${item.times_used}×` : `Not reused: ${item.skip_reason ?? "—"}`}
                       </span>
                     </div>
                     <div className="truncate text-xs text-muted-foreground">{item.sections.length ? item.sections.join(" · ") : "No tagged sections"}</div>

@@ -1591,8 +1591,10 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          design: Json | null
           from_library_id: string | null
           id: string
+          origin: string
           reusable: boolean
           sections: string[]
           site_type: string
@@ -1606,8 +1608,10 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          design?: Json | null
           from_library_id?: string | null
           id?: string
+          origin?: string
           reusable?: boolean
           sections?: string[]
           site_type?: string
@@ -1620,8 +1624,10 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          design?: Json | null
           from_library_id?: string | null
           id?: string
+          origin?: string
           reusable?: boolean
           sections?: string[]
           site_type?: string
