@@ -6,6 +6,6 @@ export const mirrorHeavyChangeFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(input => heavyMirrorInputSchema.parse(input))
   .handler(async ({ context, data }) => {
-    const { createHeavyMirrorDeps, mirrorHeavyChange } = await import("./heavy-mirror.server");
-    return mirrorHeavyChange(context.userId, data, createHeavyMirrorDeps(context.supabase));
+    const { runPersistedHeavyMirror } = await import("./heavy-mirror.server");
+    return runPersistedHeavyMirror(context.supabase, context.userId, data);
   });

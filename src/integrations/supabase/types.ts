@@ -402,10 +402,27 @@ export type Database = {
           },
         ]
       }
+      external_mirror_control: {
+        Row: {
+          enabled: boolean
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Relationships: []
+      }
       external_mirror_outbox: {
         Row: {
           attempts: number
           created_at: string
+          event_sequence: number
           id: string
           last_error: string | null
           operation: string
@@ -419,6 +436,7 @@ export type Database = {
         Insert: {
           attempts?: number
           created_at?: string
+          event_sequence?: never
           id?: string
           last_error?: string | null
           operation: string
@@ -431,6 +449,7 @@ export type Database = {
         Update: {
           attempts?: number
           created_at?: string
+          event_sequence?: never
           id?: string
           last_error?: string | null
           operation?: string

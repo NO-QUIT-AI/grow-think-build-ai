@@ -1,0 +1,36 @@
+{
+  "primary": "Lovable Cloud",
+  "read_switch": false,
+  "published": false,
+  "mirrored_tables": ["conversations", "messages", "memories"],
+  "server_only_external_writes": true,
+  "atomic_primary_outbox_capture": true,
+  "private_instant_off_control_verified": true,
+  "exact_create_parent_message_memory_verified": true,
+  "exact_memory_update_verified": true,
+  "message_and_memory_test_delete_verified": true,
+  "external_outage_preserves_primary_and_queues": true,
+  "browser_chat_with_failed_mirror_request": {
+    "controlled_ai_response": true,
+    "complete_reply_visible": true,
+    "page_errors": 0,
+    "elapsed_ms": 652,
+    "failed_mirror_requests": 4,
+    "saved_parent_and_messages_recovered_identically": true
+  },
+  "pending_outbox_after_recovery": 0,
+  "relationship_or_owner_mismatches": {"messages": 0, "memories": 0},
+  "sql_stale_update_and_deleted_row_resurrection_test": "passed, rolled back",
+  "anonymous_and_authenticated_rpc_access": "denied",
+  "targeted_regression_tests": {"passed": 29, "failed": 0},
+  "broader_library_tests": {
+    "passed": 267,
+    "failed": 2,
+    "unrelated_failures": ["Android versionCode expectation 4 vs current 5", "findings newest-first ordering"]
+  },
+  "retry": "manual bounded server maintenance batches",
+  "recurring_retry_schedule": false,
+  "historical_backfill": false,
+  "protected_auth_wallet_profile_plan_owner_dm_tables_changed": false,
+  "cleanup": "Only exact IDs returned when creating verification records were deleted"
+}

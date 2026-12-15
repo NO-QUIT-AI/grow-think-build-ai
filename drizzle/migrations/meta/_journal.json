@@ -288,6 +288,13 @@
       "when": 1797227395104,
       "tag": "0040_create_external_mirror_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797316555343,
+      "tag": "0041_capture_heavy_mirror_events",
+      "breakpoints": true
     }
   ]
 }

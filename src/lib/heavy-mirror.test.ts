@@ -88,3 +88,24 @@ test("turns an upsert retry into a delete when the source row no longer exists",
   await mirrorHeavyChange(userId, { table: "messages", operation: "upsert", ids: [messageId] }, state.deps);
   assert.deepEqual(state.writes, [{ action: "delete", table: "messages", id: messageId }]);
 });
+
+test("a delayed delete reconciles a currently existing source row instead of deleting it", async () => {
+  const memory = { id: memoryId, user_id: userId, parent_id: null, prompt: "current source" };
+  const state = fixture({ memories: [memory] });
+  await mirrorHeavyChange(userId, { table: "memories", operation: "delete", ids: [memoryId] }, state.deps);
+  assert.deepEqual(state.writes, [{ action: "upsert", table: "memories", row: memory }]);
+});
+
+test("cross-user source rows are never mirrored", async () => {
+  const state = fixture({ memories: [{ id: memoryId, user_id: "another-user", parent_id: null }] });
+  const result = await mirrorHeavyChange(userId, { table: "memories", operation: "upsert", ids: [memoryId] }, state.deps);
+  assert.equal(result.queued, 1);
+  assert.equal(state.writes.length, 0);
+});
+
+test("a missing conversation parent queues the child instead of creating an orphan", async () => {
+  const state = fixture({ messages: [{ id: messageId, user_id: userId, conversation_id: conversationId }] });
+  const result = await mirrorHeavyChange(userId, { table: "messages", operation: "upsert", ids: [messageId] }, state.deps);
+  assert.equal(result.queued, 1);
+  assert.equal(state.writes.length, 0);
+});

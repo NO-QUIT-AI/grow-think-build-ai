@@ -105,7 +105,7 @@ async function resolveFailure(table: HeavyMirrorTable, id: string, userId: strin
   }
 }
 
-export function createHeavyMirrorDeps(source: SupabaseClient): HeavyMirrorDeps {
+export function createHeavyMirrorDeps(source: SupabaseClient, sequence = 0): HeavyMirrorDeps {
   let external: ReturnType<typeof externalClient> | undefined;
   const target = () => external ??= externalClient();
   return {
@@ -116,11 +116,11 @@ export function createHeavyMirrorDeps(source: SupabaseClient): HeavyMirrorDeps {
       return data as HeavyMirrorRow | null;
     },
     upsert: async (table, row) => {
-      const { error } = await target().rpc("noquitai_mirror_upsert", { p_table: table, p_row: row });
+      const { error } = await target().rpc("noquitai_mirror_upsert", { p_table: table, p_row: row, p_sequence: sequence });
       if (error) throw error;
     },
     remove: async (table, id, userId) => {
-      const { error } = await target().rpc("noquitai_mirror_delete", { p_table: table, p_id: id, p_user: userId });
+      const { error } = await target().rpc("noquitai_mirror_delete", { p_table: table, p_id: id, p_user: userId, p_sequence: sequence });
       if (error) throw error;
     },
     queue: queueFailure,
@@ -173,8 +173,8 @@ export async function mirrorHeavyChange(
   let queued = 0;
   for (const id of input.ids) {
     try {
-      if (input.operation === "delete") await deps.remove(input.table, id, userId);
-      else await upsertOne(input.table, id, userId, deps);
+      // Even a delete retry reconciles current primary state, never old payloads.
+      await upsertOne(input.table, id, userId, deps);
       await deps.resolve(input.table, id, userId, outboxId);
       mirrored += 1;
     } catch (error) {
@@ -189,7 +189,7 @@ export async function mirrorHeavyChange(
 type WaitUntilRequest = Request & { waitUntil?: (promise: Promise<unknown>) => void };
 
 export function scheduleHeavyMirror(request: Request, source: SupabaseClient, userId: string, input: HeavyMirrorInput) {
-  const pending = mirrorHeavyChange(userId, input, createHeavyMirrorDeps(source)).catch((error) => {
+  const pending = runPersistedHeavyMirror(source, userId, input).catch((error) => {
     console.warn("[external-mirror] Background mirror failed", errorText(error));
   });
   const waitUntil = (request as WaitUntilRequest).waitUntil;
@@ -197,11 +197,32 @@ export function scheduleHeavyMirror(request: Request, source: SupabaseClient, us
   else void pending;
 }
 
+export async function runPersistedHeavyMirror(source: SupabaseClient, userId: string, input: HeavyMirrorInput) {
+  if (process.env["EXT_SUPABASE_DUAL_WRITE"] !== "true") return { status: "disabled" as const, mirrored: 0, queued: 0 };
+  const { data: control, error: controlError } = await supabaseAdmin.from("external_mirror_control").select("enabled").eq("id", true).single();
+  if (controlError || !control?.enabled) return { status: "disabled" as const, mirrored: 0, queued: 0 };
+  let mirrored = 0, queued = 0;
+  for (const id of input.ids) {
+    // The primary transaction already recorded the event, even if the tab closed.
+    const { data: event, error } = await supabaseAdmin.from("external_mirror_outbox")
+      .select("id,event_sequence").eq("user_id", userId).eq("table_name", input.table)
+      .eq("record_id", id).order("event_sequence", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    if (!event) continue;
+    const result = await mirrorHeavyChange(userId, { ...input, ids: [id] }, createHeavyMirrorDeps(source, event.event_sequence), event.id);
+    mirrored += result.mirrored; queued += result.queued;
+  }
+  return { status: queued ? "queued" as const : "mirrored" as const, mirrored, queued };
+}
+
 export async function retryHeavyMirrorOutbox(limit = 25) {
+  if (process.env["EXT_SUPABASE_DUAL_WRITE"] !== "true") return { scanned: 0, mirrored: 0, queued: 0 };
+  const { data: control } = await supabaseAdmin.from("external_mirror_control").select("enabled").eq("id", true).single();
+  if (!control?.enabled) return { scanned: 0, mirrored: 0, queued: 0 };
   const boundedLimit = Math.max(1, Math.min(100, Math.floor(limit)));
   const { data, error } = await supabaseAdmin
     .from("external_mirror_outbox")
-    .select("id,user_id,table_name,record_id,operation")
+    .select("id,user_id,table_name,record_id,operation,event_sequence")
     .eq("status", "pending")
     .order("created_at", { ascending: true })
     .limit(boundedLimit);
@@ -215,7 +236,7 @@ export async function retryHeavyMirrorOutbox(limit = 25) {
       table: parsedTable,
       operation: parsedOperation,
       ids: [item.record_id],
-    }, createHeavyMirrorDeps(supabaseAdmin), item.id);
+    }, createHeavyMirrorDeps(supabaseAdmin, item.event_sequence), item.id);
     mirrored += result.mirrored;
     queued += result.queued;
   }
