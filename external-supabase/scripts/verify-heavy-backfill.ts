@@ -22,7 +22,7 @@ async function readAll(table: Table): Promise<Row[]> {
 async function insertSnapshot(sql: postgres.Sql, table: Table, rows: Row[]) {
   for (let offset = 0; offset < rows.length; offset += 250) {
     const batch = JSON.stringify(rows.slice(offset, offset + 250));
-    await sql.unsafe(`INSERT INTO pg_temp.phase_restore_${table} SELECT * FROM jsonb_populate_recordset(NULL::noquitai.${table}, ?::jsonb)`, [batch]);
+    await sql.unsafe(`INSERT INTO pg_temp.phase_restore_${table} SELECT * FROM jsonb_populate_recordset(NULL::noquitai.${table}, $1::text::jsonb)`, [batch]);
   }
 }
 

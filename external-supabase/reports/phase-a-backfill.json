@@ -1,0 +1,139 @@
+{
+  "verified_at": "2026-12-15T07:28:34.147Z",
+  "primary": "Lovable Cloud",
+  "reads_switched": false,
+  "deletes_performed": 0,
+  "comparisons": {
+    "conversations": {
+      "source_count": 144,
+      "external_count": 147,
+      "missing": 0,
+      "external_only": 3,
+      "owner_mismatches": 0,
+      "content_mismatches": 0
+    },
+    "messages": {
+      "source_count": 1133,
+      "external_count": 1139,
+      "missing": 0,
+      "external_only": 6,
+      "owner_mismatches": 0,
+      "content_mismatches": 0
+    },
+    "memories": {
+      "source_count": 128,
+      "external_count": 131,
+      "missing": 0,
+      "external_only": 3,
+      "owner_mismatches": 0,
+      "content_mismatches": 0
+    },
+    "artifacts": {
+      "source_count": 152,
+      "external_count": 152,
+      "missing": 0,
+      "external_only": 0,
+      "owner_mismatches": 0,
+      "content_mismatches": 0
+    },
+    "knowledge": {
+      "source_count": 312,
+      "external_count": 312,
+      "missing": 0,
+      "external_only": 0,
+      "owner_mismatches": 0,
+      "content_mismatches": 0
+    }
+  },
+  "relations": {
+    "source_message_orphans": 0,
+    "external_message_orphans": 0,
+    "source_memory_orphans": 0,
+    "external_memory_orphans": 0
+  },
+  "production": {
+    "checked": true,
+    "conversation_id": "2cafa744-2e25-42a8-9768-9ca7059c5150",
+    "conversation_byte_identical": true,
+    "source_messages": 2,
+    "external_messages": 2,
+    "content_mismatches": 0,
+    "mirror_events_after_publish": 4,
+    "mirror_events_done": 4,
+    "mirror_events_other_status": 0
+  },
+  "pending_outbox": 0,
+  "backup_and_backfill": {
+    "backup": {
+      "created_at": "2026-12-15T07:17:32.060Z",
+      "r2_key": "phase-a/backups/2026-12-15T07-17-32.060Z/38af807c-4cd9-47da-b4c8-63c68bf3a014.enc",
+      "encryption": "HKDF-SHA256 + AES-256-GCM",
+      "envelope_sha256": "2b56f7ac15b37ad49eb1dc4ccaed1beda387d070fa470864bd270f33533a93f8",
+      "byte_identical_decrypt": true,
+      "restore_test": "passed: all five typed temporary tables restored with exact IDs and counts",
+      "rows": {
+        "conversations": 143,
+        "messages": 1131,
+        "memories": 128,
+        "artifacts": 152,
+        "knowledge": 311
+      }
+    },
+    "copy": {
+      "status": "complete",
+      "completed_at": "2026-12-15T07:26:53.914Z",
+      "idempotent": true,
+      "source_rows_evaluated": {
+        "conversations": 143,
+        "messages": 1131,
+        "memories": 128,
+        "artifacts": 152,
+        "knowledge": 311
+      },
+      "deletes": 0,
+      "stale_overwrite_protection": "sequence-zero mirror writes skip newer mirrored rows"
+    }
+  },
+  "knowledge_catchup": {
+    "backup": {
+      "created_at": "2026-12-15T07:28:06.714Z",
+      "r2_key": "phase-a/backups/2026-12-15T07-28-06.714Z/72fab4b5-147d-4a23-84d6-12f7d441563e.enc",
+      "encryption": "HKDF-SHA256 + AES-256-GCM",
+      "envelope_sha256": "acd9141c604c2ad1b90db77e32b0d74cd9d33e9db3d325f1859562ce02f0c1f9",
+      "byte_identical_decrypt": true,
+      "restore_test": "passed: all five typed temporary tables restored with exact IDs and counts",
+      "rows": {
+        "conversations": 0,
+        "messages": 0,
+        "memories": 0,
+        "artifacts": 0,
+        "knowledge": 312
+      }
+    },
+    "copy": {
+      "status": "complete",
+      "completed_at": "2026-12-15T07:28:16.022Z",
+      "idempotent": true,
+      "source_rows_evaluated": {
+        "conversations": 0,
+        "messages": 0,
+        "memories": 0,
+        "artifacts": 0,
+        "knowledge": 312
+      },
+      "deletes": 0,
+      "stale_overwrite_protection": "sequence-zero mirror writes skip newer mirrored rows"
+    }
+  },
+  "published_retry": {
+    "run_id": "run_01m9w9efb8e8wa1x1zkkfh93j6",
+    "status": "completed",
+    "scanned": 0,
+    "mirrored": 0,
+    "queued": 0,
+    "live_schedules": 1,
+    "paused_schedules": 0,
+    "scheduled_trigger_observed": false
+  },
+  "external_only_note": "12 external-only rows retained under delete-nothing constraint; source-matched records have zero ownership/content mismatches."
+}
