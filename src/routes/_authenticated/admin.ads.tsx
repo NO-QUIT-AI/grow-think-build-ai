@@ -82,9 +82,9 @@ function AdsDashboard({ userId }: { userId: string }) {
   }
 
   const cards = [
-    { label: "Aaj ke ad views", value: stats?.today ?? 0 },
-    { label: "Pichle 7 din", value: stats?.last7 ?? 0 },
-    { label: "Pichle 30 din", value: stats?.last30 ?? 0 },
+    { label: "Ad views today", value: stats?.today ?? 0 },
+    { label: "Last 7 days", value: stats?.last7 ?? 0 },
+    { label: "Last 30 days", value: stats?.last30 ?? 0 },
     { label: "Total views", value: stats?.total ?? 0 },
   ];
 
@@ -111,7 +111,7 @@ function AdsDashboard({ userId }: { userId: string }) {
 
       <section className="mt-4 rounded-2xl border border-border bg-card p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <BadgeDollarSign className="h-4 w-4 text-primary" /> Andazan kamai (30 din)
+          <BadgeDollarSign className="h-4 w-4 text-primary" /> Estimated earnings (30 days)
         </h2>
         <p className="mt-2 text-3xl font-semibold text-primary">
           ${estimateEarnings(stats?.last30 ?? 0, rpm).toFixed(2)}
