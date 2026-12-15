@@ -1,6 +1,6 @@
 # Phase A dual-write operations
 
-Lovable Cloud remains the primary and all app reads still use it. Only conversations,
+Lovable Cloud remains the primary. App reads use it for everyone, except the owner while the private owner read switch (Owner Panel, default off) is on. Only conversations,
 messages and memories are mirrored. External RPCs are executable by the server's
 service role only; the `noquitai` schema remains outside the exposed Data API.
 
@@ -57,3 +57,16 @@ psql "$EXT_SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f external-supabase/tests/mirror
 
 The SQL test creates only temporary test records inside a rolled-back transaction.
 Do not print credentials, row contents or private session data while operating these checks.
+## Deletes and account removal
+
+Database-level capture records every delete, including rows removed by an account
+removal cascade, so nothing depends on the app sending the delete. App deletes are
+dispatched at once; cascade deletes are delivered by the hourly retry (v2: up to 100
+changes per run, stopping at the first failure). External relations cascade like the
+primary. `scripts/verify-delete-mirroring.ts` repeats the real check with a temporary account.
+
+## Owner read switch
+
+`public.external_read_switch` holds one private row per owner, default off. Every read
+re-checks ownership, the switch, both mirror switches and unsent saves for that owner;
+any failure, timeout or doubt returns Lovable Cloud data. Writes always go to Lovable Cloud.

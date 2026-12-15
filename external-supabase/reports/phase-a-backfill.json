@@ -1,30 +1,39 @@
 {
-  "verified_at": "2026-12-15T07:28:34.147Z",
+  "verified_at": "2026-12-15T08:46:28.112Z",
   "primary": "Lovable Cloud",
   "reads_switched": false,
-  "deletes_performed": 0,
+  "deletes_performed": {
+    "external_only_test_rows_removed": {
+      "conversations": 3,
+      "messages": 6,
+      "memories": 3
+    },
+    "owner": "removed dual-write test account 2b79f2b5-c07c-4949-93ab-b417364c0f05",
+    "lovable_cloud_rows_deleted": 0,
+    "approved_by_user": true
+  },
   "comparisons": {
     "conversations": {
-      "source_count": 144,
-      "external_count": 147,
+      "source_count": 145,
+      "external_count": 145,
       "missing": 0,
-      "external_only": 3,
+      "external_only": 0,
       "owner_mismatches": 0,
       "content_mismatches": 0
     },
     "messages": {
-      "source_count": 1133,
-      "external_count": 1139,
+      "source_count": 1135,
+      "external_count": 1135,
       "missing": 0,
-      "external_only": 6,
+      "external_only": 0,
       "owner_mismatches": 0,
       "content_mismatches": 0
     },
     "memories": {
-      "source_count": 128,
-      "external_count": 131,
+      "source_count": 130,
+      "external_count": 130,
       "missing": 0,
-      "external_only": 3,
+      "external_only": 0,
       "owner_mismatches": 0,
       "content_mismatches": 0
     },
@@ -135,5 +144,31 @@
     "paused_schedules": 0,
     "scheduled_trigger_observed": false
   },
-  "external_only_note": "12 external-only rows retained under delete-nothing constraint; source-matched records have zero ownership/content mismatches."
+  "external_only_note": "The 12 external-only test rows were removed on user instruction; current counts include 5 rows of a temporary delete-check account on both sides until that account is removed.",
+  "delete_mirroring": {
+    "root_cause": "The test account was removed on 14 Dec before database-level delete capture existed (added 15 Dec 06:41 UTC); only deletes sent by the app itself reached the external copy.",
+    "app_delete_check": {
+      "created_both_sides": {
+        "conversations": 1,
+        "messages": 2,
+        "memories": 2
+      },
+      "after_delete_both_sides": 0,
+      "pending_after_retry": 0
+    },
+    "memory_children": "external parent relation now cascades like Lovable Cloud (006)",
+    "account_removal_check": "seeded; see phase-a-account-delete-check.json"
+  },
+  "owner_read_switch": {
+    "default": "off",
+    "owner_only": true,
+    "non_owner": "refused, reads Lovable Cloud",
+    "owner_on": {
+      "threads": "14/14 identical",
+      "messages": "identical",
+      "memories": "35/35 identical"
+    },
+    "off": "next read uses Lovable Cloud",
+    "left_enabled": false
+  }
 }
