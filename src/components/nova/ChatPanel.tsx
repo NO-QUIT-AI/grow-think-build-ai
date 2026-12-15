@@ -53,6 +53,7 @@ import { paintingFromSpace } from "@/lib/free-painting";
 import { ButtonWithGuide } from "@/components/nova/ButtonWithGuide";
 import { GUIDE_EVT, GUIDE_ID_PREFIX, isGuideMessageId, saveGuideFeedback } from "@/lib/guide-agent";
 import { GenesisUsage, GenesisToolApproval } from "@/components/nova/GenesisUpgrade";
+import { canAutoResume, isAutoResume, MAX_AUTO_RESUMES, RESUME_TEXT, resumeDelayMs, taskParts } from "@/lib/chat-resume";
 import { isBuildRequest, liveBuildCode, readBuildStream, type BuildActivity } from "@/lib/build-activity";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
@@ -673,11 +674,16 @@ function ChatThread({
     [lang, studioContext],
   );
 
+  const resumeRef = useRef(0);
+  const [resuming, setResuming] = useState(0);
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({
     experimental_throttle: 100,
     messages: initialMessages,
     transport,
-    onFinish: async ({ message }) => {
+    onFinish: async ({ message, isError, isDisconnect }) => {
+      // A dropped connection is not the end of the reply: Chat reconnects and continues below.
+      if ((isError || isDisconnect) && canAutoResume(undefined, resumeRef.current)) return;
+      if (!isError && !isDisconnect) { resumeRef.current = 0; setResuming(0); }
       setUsageRevision(value=>value+1);
       const text = messageText(message);
       const cacheQ = voiceQuestionRef.current;
@@ -711,8 +717,28 @@ function ChatThread({
       if (!touchError) mirrorHeavy({ table: "conversations", operation: "upsert", ids: [id] });
       onTouched(id);
     },
-    onError: (err) => toast.error(err.message || t("aiNoReply")),
+    onError: (err) => { if (!canAutoResume(err.message, resumeRef.current)) toast.error(err.message || t("aiNoReply")); },
   });
+
+  // Dropped connection or stopped AI stream: reconnect by itself and carry on from the last finished part.
+  const sendRef = useRef(sendMessage);
+  sendRef.current = sendMessage;
+  useEffect(() => {
+    if (status !== "error" || !error) return;
+    if (!canAutoResume(error.message, resumeRef.current)) { setResuming(0); return; }
+    const attempt = resumeRef.current + 1;
+    setResuming(attempt);
+    let timer = 0;
+    const go = () => {
+      if (!navigator.onLine || document.visibilityState !== "visible") return;
+      cleanup();
+      resumeRef.current = attempt;
+      void sendRef.current({ text: RESUME_TEXT, metadata: { auto: true } });
+    };
+    const cleanup = () => { window.clearTimeout(timer); window.removeEventListener("online", go); document.removeEventListener("visibilitychange", go); };
+    timer = window.setTimeout(() => { go(); window.addEventListener("online", go); document.addEventListener("visibilitychange", go); }, resumeDelayMs(attempt - 1));
+    return cleanup;
+  }, [status, error]);
 
   const busy = status === "submitted" || status === "streaming";
   const submitRef = useRef(submit);
@@ -780,6 +806,7 @@ function ChatThread({
       return;
     }
     if ((!value && !attached) || busy) return;
+    resumeRef.current = 0; setResuming(0);
     if (!attached && isVercelApiRequest(value)) {
       setInput(""); setVercelOpen(true);
       setMessages(previous => [...previous, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: value }] }]);
@@ -1020,8 +1047,10 @@ function ChatThread({
           </div>
         )}
 
-        {messages.map((message) => {
+        {messages.map((message, messageIndex) => {
+          if (isAutoResume(message)) return null;
           const isUser = message.role === "user";
+          const isLast = messageIndex === messages.length - 1;
           const tools = message.parts.filter((part) => part.type.startsWith("tool-"));
           const text = messageText(message);
           return (
@@ -1043,13 +1072,13 @@ function ChatThread({
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground"
                       >
                         <Wrench className="h-3 w-3 text-accent" />
-                          Step {index+1}/{tools.length} · {label ? t(label) : part.type.replace("tool-", "")} · {("state" in part && part.state==="output-available")?"done":("state" in part && part.state==="output-error")?"error":"running"}
+                          Step {index+1}/{tools.length} · {label ? t(label) : part.type.replace("tool-", "")} · {("state" in part && part.state==="output-available")?"done":(index<tools.length-1||!isLast)?"continued":("state" in part && part.state==="output-error")?"retrying":"running"}
                       </span>
                       );
                     })}
                   </div>
                 )}
-                {!isUser && (() => { const live = liveBuildCode(message.parts); return live === null ? null : <LiveBuildFeed html={live} />; })()}
+                {!isUser && isLast && (() => { const live = liveBuildCode(taskParts(messages)); return live === null ? null : <LiveBuildFeed html={live} />; })()}
                 {!isUser && tools.map((part,index)=> <GenesisToolApproval key={`approval-${index}`} disabled={busy} output={(part as {output?:Record<string,unknown>}).output??{}} onPlanApproved={id=>{planRef.current=id;void submit("Approved plan — start now and follow the steps.");}} onCostApproved={(id,tool)=>{costRef.current=id;void submit(`Approved cost for ${tool}. Retry exactly the saved tool arguments; do not change them.`);}}/>)}
                 {!isUser && tools.filter(part => ["tool-github_connect", "tool-github_push_to_new_branch", "tool-prepare_self_update", "tool-create_file", "tool-write_file", "tool-github_commit"].includes(part.type)).map((part, index) => <GitHubChatAction key={`github-${index}`} disabled={busy} output={(part as { output?: Record<string, unknown> }).output ?? {}} onConnected={() => { void submit("GitHub consent and own repository selection completed. Check github_connect and continue my previous GitHub request; prepare Before/After only, do not push."); }} />)}
                 {!isUser && message.parts.map((part, index) => {
@@ -1174,7 +1203,12 @@ function ChatThread({
              {editing ? t("imageEditing") : t("aiThinking")}
           </div>
         )}
-        {error && (
+        {resuming > 0 && !busy && (
+          <p role="status" className="px-1 text-xs text-muted-foreground">
+            {t("aiReconnecting")} ({resuming}/{MAX_AUTO_RESUMES})
+          </p>
+        )}
+        {error && resuming === 0 && (
           <p className="px-1 text-xs text-destructive">
             {/credits|402|Payment Required|Not enough credits/i.test(error.message)
                ? t("aiCreditsEnded")

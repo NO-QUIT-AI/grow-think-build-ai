@@ -9,7 +9,7 @@ const WAIT_MS = 30_000;
 // A whole non-streamed answer (e.g. large JSON) may take minutes; streams are only bounded until first output.
 const GENERATE_MS = 240_000;
 export function isCodingRequest(text: string) {
-  return /\b(code|coding|github|repo|repository|studio|html|css|javascript|typescript|bug|function|component)\b|(?:app|website|page|button|project).*(?:build|create|make|edit|change|fix|bana|bna|badal|theek)|(?:build|create|make|edit|change|fix|bana|bna|badal|theek).*(?:app|website|page|button|project)/i.test(text);
+  return /\b(code|coding|github|repo|repository|studio|html|css|javascript|typescript|bug|function|component)\b|(?:app|web ?site|page|button|project).*(?:build|create|make|edit|change|fix|bana|bna|badal|theek)|(?:build|create|make|edit|change|fix|bana|bna|badal|theek).*(?:app|web ?site|page|button|project)/i.test(text);
 }
 
 // Called only from authenticated server handlers; no keys are read at import time.
