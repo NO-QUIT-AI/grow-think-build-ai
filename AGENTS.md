@@ -49,3 +49,5 @@
 - User-scope message/voice caches; sign-out cancels queries and clears private caches.
 
 - Repository tools share completeRepositoryTree at a pinned selected-branch SHA; truncated recursive results walk subtrees, and exact new-file proposals reuse safe path/import validation and immutable storage — prevents partial listings and blind overwrites.
+- Website Library (website_library, server role only) stores structure-only skeletons made by src/lib/website-library.ts; chat checks it through website_start/website_finish before build_website, reuses only pages whose code passes the unsafe-code and no-text checks, and inserts new text escaped — why: one user's details or scripts must never reach another user's site.
+- A build's own domain is saved only through set_build_custom_domain and verified by a server check that the domain forwards to that build's public link — the hosting cannot serve customers' domains directly.

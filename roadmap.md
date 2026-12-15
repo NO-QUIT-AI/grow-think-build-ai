@@ -1,6 +1,7 @@
 # Website Library + own domain (15 Dec)
-- [ ] Website Library: structure-only save with tags, owner-only panel with stats/preview, library-first drafts with personal details removed; test shop → second name → old phone gone.
-- [ ] Own domain on a build: step-by-step guide for a domain bought elsewhere plus a Check button that reports whether the setting is done; domains bought in-app connect automatically (needs a domain-selling/hosting setup — confirm what is possible).
+- [x] Website Library: structure-only save with tags, owner-only /admin/library with stats and previews, library-first drafts. Real test: shop "Imran Traders" built new and saved; "Ali Hardware Store" came from the library with no old name/phone/email/address; non-owner refused; 9 tests pass. Not published.
+- [x] Own domain on a published build: save domain, forwarding guide and Check button (real check returned "not forwarding" for an unconnected domain). A successful connection was not tested with a real forwarded domain.
+- [ ] Domains bought inside the app connecting automatically (blocked: the app does not sell domains; needs a domain-reseller account and hosting that accepts customers' domains).
 
 # Pending completion
 - [x] New Cloud Player Worker noquitai-cloud-player live at https://noquitai-cloud-player.noquitai1.workers.dev (play/pause, seek, ±10s, fullscreen, mobile, ?src= links); source in cloud-player/worker.js; old Workers untouched.
