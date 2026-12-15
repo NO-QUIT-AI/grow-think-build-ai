@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "0.0.0-dev.76",
+  "workflowId": "external-mirror-retry",
+  "description": "Retries failed external copies of conversations, messages and memories without changing primary app data or reads.",
+  "workflowVersion": "v1",
+  "triggers": [
+    {
+      "id": "hourly-external-mirror-retry",
+      "schedule": {
+        "cadence": {
+          "hourly": {}
+        },
+        "timeZone": "UTC",
+        "enabled": true,
+        "overlapPolicy": "skip",
+        "input": {}
+      }
+    }
+  ],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Retry failed mirror writes",
+        "step": {
+          "stepId": "retry-pending-mirrors",
+          "description": "Checks for external conversation, message and memory copies that previously failed.\n- Retries at most 25 eligible changes in one run.\n- Waits longer after repeated failures, up to one day.\n- Prevents overlapping maintenance runs from claiming the same change.\n- Keeps Lovable Cloud as the source of truth and leaves app reads unchanged.\n- Does nothing when either mirror switch is off.",
+          "executionPolicy": {
+            "maxAttempts": 2,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 1000,
+            "hasCustomShouldRetry": false,
+            "timeoutMs": 600000
+          }
+        }
+      }
+    ],
+    "edges": [],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}
