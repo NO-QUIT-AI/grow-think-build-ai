@@ -118,9 +118,23 @@ async function resolveFailure(table: HeavyMirrorTable, id: string, userId: strin
   }
 }
 
-export function createHeavyMirrorDeps(source: SupabaseClient, sequence = 0): HeavyMirrorDeps {
+/** Supabase answers in 0.3–2.2 s; live saves run in the background, and the hourly retry has nobody waiting. */
+export const LIVE_MIRROR_TIMEOUT_MS = 4_000;
+export const RETRY_MIRROR_TIMEOUT_MS = 10_000;
+
+/** A delete whose answer was lost still counts once the record is confirmed gone; any doubt keeps the failure. */
+export async function removeOrConfirmGone(remove: () => Promise<void>, exists: () => Promise<boolean>) {
+  try { await remove(); }
+  catch (error) {
+    let stillThere = true;
+    try { stillThere = await exists(); } catch { /* cannot confirm: keep the original failure */ }
+    if (stillThere) throw error;
+  }
+}
+
+export function createHeavyMirrorDeps(source: SupabaseClient, sequence = 0, timeoutMs = LIVE_MIRROR_TIMEOUT_MS): HeavyMirrorDeps {
   let external: ReturnType<typeof externalMirrorClient> | undefined;
-  const target = () => external ??= externalMirrorClient();
+  const target = () => external ??= externalMirrorClient(timeoutMs);
   return {
     enabled: process.env["EXT_SUPABASE_DUAL_WRITE"] === "true",
     read: async (table, id, userId) => {
@@ -132,10 +146,17 @@ export function createHeavyMirrorDeps(source: SupabaseClient, sequence = 0): Hea
       const { error } = await target().rpc("noquitai_mirror_upsert", { p_table: table, p_row: row, p_sequence: sequence });
       if (error) throw error;
     },
-    remove: async (table, id, userId) => {
-      const { error } = await target().rpc("noquitai_mirror_delete", { p_table: table, p_id: id, p_user: userId, p_sequence: sequence });
-      if (error) throw error;
-    },
+    remove: (table, id, userId) => removeOrConfirmGone(
+      async () => {
+        const { error } = await target().rpc("noquitai_mirror_delete", { p_table: table, p_id: id, p_user: userId, p_sequence: sequence });
+        if (error) throw error;
+      },
+      async () => {
+        const { data, error } = await target().rpc("noquitai_mirror_exists", { p_table: table, p_id: id, p_user: userId });
+        if (error) throw error;
+        return data !== false;
+      },
+    ),
     queue: queueFailure,
     resolve: resolveFailure,
   };
@@ -278,7 +299,7 @@ export async function retryHeavyMirrorOutbox(limit = 25) {
       table: item.table_name,
       operation: item.operation,
       ids: [item.record_id],
-    }, createHeavyMirrorDeps(supabaseAdmin, item.event_sequence), item.id),
+    }, createHeavyMirrorDeps(supabaseAdmin, item.event_sequence, RETRY_MIRROR_TIMEOUT_MS), item.id),
   });
 }
 

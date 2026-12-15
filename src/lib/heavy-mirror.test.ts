@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   heavyMirrorRetryDelaySeconds,
   mirrorHeavyChange,
+  removeOrConfirmGone,
   runHeavyMirrorRetryBatch,
   type HeavyMirrorDeps,
   type HeavyMirrorRetryEvent,
@@ -173,4 +174,11 @@ test("registers one non-overlapping hourly automatic retry schedule", () => {
   assert.deepEqual(trigger?.cadence, hourly());
   assert.equal(trigger?.overlapPolicy, "skip");
   assert.equal(trigger?.enabled, true);
+});
+
+test("a delete whose answer was lost counts as done only when the record is confirmed gone", async () => {
+  const timedOut = async () => { throw new Error("AbortError"); };
+  await removeOrConfirmGone(timedOut, async () => false);
+  await assert.rejects(removeOrConfirmGone(timedOut, async () => true), /AbortError/);
+  await assert.rejects(removeOrConfirmGone(timedOut, async () => { throw new Error("offline"); }), /AbortError/);
 });

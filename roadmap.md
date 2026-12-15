@@ -1,6 +1,7 @@
 # Website Library + own domain (15 Dec)
 - [x] Website Library: structure-only save with tags, owner-only /admin/library with stats and previews, library-first drafts. Real test: shop "Imran Traders" built new and saved; "Ali Hardware Store" came from the library with no old name/phone/email/address; non-owner refused; 9 tests pass. Not published.
 - [x] Own domain on a published build: save domain, forwarding guide and Check button (real check returned "not forwarding" for an unconnected domain). A successful connection was not tested with a real forwarded domain.
+- [x] Removed the two test websites (builds, saved files, library) and fixed lost-answer delete retries: longer waits (live 4 s, hourly 10 s) and confirm-gone check; stuck message delete processed, counts equal 144/1,133/128/152/312, outbox pending 0. Fix is live only after publish.
 - [ ] Domains bought inside the app connecting automatically (blocked: the app does not sell domains; needs a domain-reseller account and hosting that accepts customers' domains).
 
 # Pending completion
