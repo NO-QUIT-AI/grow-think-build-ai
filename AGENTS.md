@@ -49,3 +49,4 @@
 - User-scope message/voice caches; sign-out cancels queries and clears private caches.
 
 - Repository tools share completeRepositoryTree at a pinned selected-branch SHA; truncated recursive results walk subtrees, and exact new-file proposals reuse safe path/import validation and immutable storage — prevents partial listings and blind overwrites.
+- Template Studio designs are in-app React components drawn at a fixed design width inside ScaledPreview and coloured only through the scoped `.tpl` tokens; template lists/defaults live in src/lib/template-studio.ts and one saved choice per user and kind in template_selections — why: every design must restyle live from one name/work/colour form with no external templates.

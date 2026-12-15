@@ -42,6 +42,7 @@ import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/scout'
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
+import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
 import { Route as ApiAgentsNightlyRouteImport } from './routes/api/agents-nightly'
 import { Route as ApiAgentsStatusRouteImport } from './routes/api/agents-status'
 import { Route as ApiAiVisionRouteImport } from './routes/api/ai-vision'
@@ -247,6 +248,12 @@ const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
   path: '/studio',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTemplateStudioRoute =
+  AuthenticatedTemplateStudioRouteImport.update({
+    id: '/template-studio',
+    path: '/template-studio',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiAgentsNightlyRoute = ApiAgentsNightlyRouteImport.update({
   id: '/api/agents-nightly',
   path: '/api/agents-nightly',
@@ -474,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
+  '/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -546,6 +554,7 @@ export interface FileRoutesByTo {
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
+  '/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -620,6 +629,7 @@ export interface FileRoutesById {
   '/_authenticated/scout': typeof AuthenticatedScoutRoute
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
+  '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -694,6 +704,7 @@ export interface FileRouteTypes {
     | '/scout'
     | '/security-center'
     | '/studio'
+    | '/template-studio'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -766,6 +777,7 @@ export interface FileRouteTypes {
     | '/scout'
     | '/security-center'
     | '/studio'
+    | '/template-studio'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -839,6 +851,7 @@ export interface FileRouteTypes {
     | '/_authenticated/scout'
     | '/_authenticated/security-center'
     | '/_authenticated/studio'
+    | '/_authenticated/template-studio'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -1172,6 +1185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/template-studio': {
+      id: '/_authenticated/template-studio'
+      path: '/template-studio'
+      fullPath: '/template-studio'
+      preLoaderRoute: typeof AuthenticatedTemplateStudioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/agents-nightly': {
       id: '/api/agents-nightly'
       path: '/api/agents-nightly'
@@ -1452,6 +1472,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedScoutRoute: typeof AuthenticatedScoutRoute
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
+  AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
   AuthenticatedCallRoomIdRoute: typeof AuthenticatedCallRoomIdRoute
@@ -1468,6 +1489,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedScoutRoute: AuthenticatedScoutRoute,
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
+  AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,
   AuthenticatedCallRoomIdRoute: AuthenticatedCallRoomIdRoute,

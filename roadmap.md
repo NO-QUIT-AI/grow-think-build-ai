@@ -115,3 +115,4 @@ Phase 3:
 - [ ] Confirm the temporary test account's removal reached Supabase through the hourly run, and report the next automatic runs (waits on the hourly schedule).
 - [ ] Publish needed for: owner switch on the live app and the larger retry run (up to 100 per hour); waits on the user's instruction.
 - [x] Owner pages: Roman Urdu screen text on the owner panel and ad earnings page replaced with English.
+- [x] Template Studio (preview and select only): 6 website and 6 CV designs with live name, work type and colour, large preview on Select, choice saved per account; in the All Tools drawer. Not published. Next step waits on the user.

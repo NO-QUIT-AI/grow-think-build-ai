@@ -40,6 +40,15 @@
   --color-ring-offset-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-foreground: var(--surface-foreground);
+  --color-tpl-accent: var(--tpl-accent);
+  --color-tpl-on-accent: var(--tpl-on-accent);
+  --color-tpl-paper: var(--tpl-paper);
+  --color-tpl-ink: var(--tpl-ink);
+  --color-tpl-muted: var(--tpl-muted);
+  --color-tpl-line: var(--tpl-line);
+  --color-tpl-soft: var(--tpl-soft);
+  --color-tpl-dark: var(--tpl-dark);
+  --color-tpl-on-dark: var(--tpl-on-dark);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -426,3 +435,14 @@
 }
 
 @keyframes shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-3px,2px); } 75% { transform: translate(3px,-2px); } }
+
+/* Template Studio: designs are drawn on their own paper, tinted by the person's chosen colour. */
+.tpl {
+  --tpl-paper: oklch(1 0 0);
+  --tpl-ink: oklch(0.21 0.02 260);
+  --tpl-muted: oklch(0.5 0.02 260);
+  --tpl-line: oklch(0.9 0.008 260);
+  --tpl-soft: color-mix(in oklab, var(--tpl-accent) 11%, oklch(1 0 0));
+  --tpl-dark: color-mix(in oklab, var(--tpl-accent) 30%, oklch(0.17 0.02 260));
+  --tpl-on-dark: oklch(0.97 0.005 260);
+}

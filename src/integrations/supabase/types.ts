@@ -1407,6 +1407,43 @@ export type Database = {
         }
         Relationships: []
       }
+      template_selections: {
+        Row: {
+          color: string
+          created_at: string
+          display_name: string
+          id: string
+          kind: string
+          template_id: string
+          updated_at: string
+          user_id: string
+          work_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          kind: string
+          template_id: string
+          updated_at?: string
+          user_id?: string
+          work_type?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          kind?: string
+          template_id?: string
+          updated_at?: string
+          user_id?: string
+          work_type?: string
+        }
+        Relationships: []
+      }
       tool_audit_log: {
         Row: {
           args: Json | null
