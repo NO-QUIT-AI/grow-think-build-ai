@@ -18,6 +18,7 @@ import { ShortcutAppDialog, type ShortcutTarget } from "@/components/nova/Shortc
 import { BuildDomain } from "@/components/nova/BuildDomain";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/i18n/LanguageContext";
+import { useExternalRead } from "@/lib/use-heavy-read";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 type Memory = {
@@ -50,18 +51,26 @@ export function BuildsPanel({
   const [deleting, setDeleting] = useState<string | null>(null);
   const [shortcut, setShortcut] = useState<ShortcutTarget | null>(null);
 
+  const readExternal = useExternalRead(userId);
   useEffect(() => {
+    let active = true;
     setLoading(true);
-    supabase
-      .from("memories")
-      .select("id, prompt, project_type, code, summary, blueprint, liked, version, created_at, subdomain, subdomain_edits")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        setItems((data as unknown as Memory[]) ?? []);
-        setLoading(false);
-      });
-  }, [userId, refreshKey]);
+    void (async () => {
+      let rows = await readExternal<Memory>("memories");
+      if (!rows) {
+        const { data } = await supabase
+          .from("memories")
+          .select("id, prompt, project_type, code, summary, blueprint, liked, version, created_at, subdomain, subdomain_edits")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+        rows = (data as unknown as Memory[]) ?? [];
+      }
+      if (!active) return;
+      setItems(rows);
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, [userId, refreshKey, readExternal]);
 
   async function toggleLike(id: string, liked: boolean) {
     const { error } = await supabase.from("memories").update({ liked: !liked }).eq("id", id);

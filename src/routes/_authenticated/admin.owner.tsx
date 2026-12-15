@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { ExternalReadSwitch } from "@/components/nova/ExternalReadSwitch";
 
 export const Route = createFileRoute("/_authenticated/admin/owner")({
   head: () => ({
@@ -80,6 +81,7 @@ function OwnerPage() {
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
       ) : (
         <div className="space-y-6">
+          <ExternalReadSwitch userId={user.id} />
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Crown className="h-4 w-4 text-primary" /> Pro users</h2>
             <Input placeholder="User dhoondo..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />

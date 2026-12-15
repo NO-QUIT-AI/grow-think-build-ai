@@ -26,6 +26,7 @@ import { ImageDown } from "lucide-react";
 import { ViralVideoButton } from "@/components/nova/ViralVideoButton";
 import { ProVideoButtons } from "@/components/nova/ProVideoButtons";
 import { liveUrls } from "@/components/nova/BuildDomain";
+import { useExternalRead } from "@/lib/use-heavy-read";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
 type Memory = {
@@ -62,17 +63,23 @@ export function StudioPanel({
   const [reloadKey, setReloadKey] = useState(0);
   const [pdfBusy, setPdfBusy] = useState(false);
 
+  const readExternal = useExternalRead(userId);
   useEffect(() => {
-    supabase
-      .from("memories")
-      .select("id, prompt, project_type, code, summary, blueprint, version, created_at, subdomain")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        const rows = (data as unknown as Memory[]) ?? [];
-        setMemories(rows);
-      });
-  }, [userId, refreshKey]);
+    let active = true;
+    void (async () => {
+      let rows = await readExternal<Memory>("memories");
+      if (!rows) {
+        const { data } = await supabase
+          .from("memories")
+          .select("id, prompt, project_type, code, summary, blueprint, version, created_at, subdomain")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+        rows = (data as unknown as Memory[]) ?? [];
+      }
+      if (active) setMemories(rows);
+    })();
+    return () => { active = false; };
+  }, [userId, refreshKey, readExternal]);
 
   useEffect(() => {
     if (activeMemoryId) setActiveId(activeMemoryId);

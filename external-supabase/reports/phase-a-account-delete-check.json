@@ -1,0 +1,18 @@
+{
+  "userId": "218a51a6-1d70-4162-aab5-1819799c2a14",
+  "ids": {
+    "conversations": [
+      "af677439-0dbf-455e-98cc-229c361c30b9"
+    ],
+    "messages": [
+      "6b735d7a-139c-4a8a-b0f1-c49d668e77f2",
+      "8867dcfb-b8dc-428a-9939-0cf34cc7e724"
+    ],
+    "memories": [
+      "ea8749d5-7356-44ca-abe2-776a2b84e2d4",
+      "5fed4411-4be5-4bcf-8584-e66350e64a52"
+    ]
+  },
+  "seededAt": "2026-12-15T08:42:16.843Z",
+  "note": "Rows left in place; the temporary account is removed when the run ends and the hourly retry must remove the external copies."
+}

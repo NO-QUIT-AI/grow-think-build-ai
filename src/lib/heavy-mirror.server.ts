@@ -25,7 +25,7 @@ function errorText(error: unknown) {
   return String(error).slice(0, 300);
 }
 
-function externalClient() {
+export function externalMirrorClient(timeoutMs = 1_500) {
   if (process.env["NODE_ENV"] !== "production" && process.env["EXT_SUPABASE_MIRROR_OUTAGE_TEST"] === "true") {
     throw new Error("Simulated external outage");
   }
@@ -41,7 +41,7 @@ function externalClient() {
         if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
         headers.set("apikey", key);
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1_500);
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
         const abort = () => controller.abort();
         if (init?.signal?.aborted) controller.abort();
         else init?.signal?.addEventListener("abort", abort, { once: true });
@@ -119,8 +119,8 @@ async function resolveFailure(table: HeavyMirrorTable, id: string, userId: strin
 }
 
 export function createHeavyMirrorDeps(source: SupabaseClient, sequence = 0): HeavyMirrorDeps {
-  let external: ReturnType<typeof externalClient> | undefined;
-  const target = () => external ??= externalClient();
+  let external: ReturnType<typeof externalMirrorClient> | undefined;
+  const target = () => external ??= externalMirrorClient();
   return {
     enabled: process.env["EXT_SUPABASE_DUAL_WRITE"] === "true",
     read: async (table, id, userId) => {
@@ -280,4 +280,27 @@ export async function retryHeavyMirrorOutbox(limit = 25) {
       ids: [item.record_id],
     }, createHeavyMirrorDeps(supabaseAdmin, item.event_sequence), item.id),
   });
+}
+
+type HeavyMirrorBatchResult = { scanned: number; mirrored: number; queued: number };
+
+/** Runs several bounded batches so a large delete (such as a removed account) clears within hours, stopping at the first failure. */
+export async function drainHeavyMirrorBatches(
+  maxBatches: number,
+  batchSize: number,
+  runBatch: (limit: number) => Promise<HeavyMirrorBatchResult>,
+) {
+  const total: HeavyMirrorBatchResult = { scanned: 0, mirrored: 0, queued: 0 };
+  for (let batch = 0; batch < Math.max(1, Math.min(8, Math.floor(maxBatches))); batch += 1) {
+    const result = await runBatch(batchSize);
+    total.scanned += result.scanned;
+    total.mirrored += result.mirrored;
+    total.queued += result.queued;
+    if (result.scanned < batchSize || result.queued > 0) break;
+  }
+  return total;
+}
+
+export function drainHeavyMirrorOutbox() {
+  return drainHeavyMirrorBatches(4, 25, retryHeavyMirrorOutbox);
 }

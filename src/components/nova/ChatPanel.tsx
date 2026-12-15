@@ -1,4 +1,5 @@
 import { readCache, writeCache, removeCache } from "@/lib/local-cache";
+import { useExternalRead } from "@/lib/use-heavy-read";
 import { messageCacheKey } from "@/lib/paid-video-rules";
 import { ToolsMenu, CHAT_ACTION_EVT } from "@/components/nova/ToolsMenu";
 import { GitHubChatAction } from "@/components/nova/GitHubChatAction";
@@ -282,9 +283,15 @@ export function ChatPanel({
   const [loadingThread, setLoadingThread] = useState(false);
 
   const threadsKey = `nqai_cached_threads_${userId}`;
+  const readExternal = useExternalRead(userId);
   const loadThreads = useCallback(async () => {
     const cached = readCache<Thread[]>(threadsKey);
     if (cached) setThreads(cached);
+    const external = await readExternal<Thread>("threads");
+    if (external) {
+      setThreads(external);
+      return external;
+    }
     const { data, error } = await supabase
       .from("conversations")
       .select("id, title, updated_at")
@@ -295,7 +302,7 @@ export function ChatPanel({
     const rows = (data ?? []) as Thread[];
     setThreads(rows);
     return rows;
-  }, [userId, threadsKey]);
+  }, [userId, threadsKey, readExternal]);
 
   useEffect(() => {
     if (threads.length) writeCache(threadsKey, threads);
@@ -320,13 +327,17 @@ export function ChatPanel({
       setConversationId(id);
       setThreadKey(id);
     } else setLoadingThread(true);
-    const { data: rows, error: msgError } = await supabase
-      .from("messages")
-      .select("id, role, content")
-      .eq("conversation_id", id)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true });
-    if (msgError) { setLoadingThread(false); return; }
+    let rows = await readExternal<{ id: string; role: string; content: string }>("messages", id);
+    if (!rows) {
+      const { data, error: msgError } = await supabase
+        .from("messages")
+        .select("id, role, content")
+        .eq("conversation_id", id)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true });
+      if (msgError) { setLoadingThread(false); return; }
+      rows = data;
+    }
     const fresh: UIMessage[] = (rows ?? []).map((row) => {
         const saved = row.role === "assistant" ? decodeProjectTurn(row.content) : { text: row.content, projects: [], reviews: [] };
         const parts: UIMessage["parts"] = [{ type: "text", text: saved.text }];

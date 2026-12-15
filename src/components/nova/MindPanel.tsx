@@ -1,4 +1,5 @@
 import { readCache, writeCache } from "@/lib/local-cache";
+import { useExternalRead } from "@/lib/use-heavy-read";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Brain, Heart, Loader2, Pause, Play, Search, Sparkles, Trash2, X, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -41,10 +42,18 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
   const [filter, setFilter] = useState<ProjectType>("all");
   const [likedOnly, setLikedOnly] = useState(false);
 
+  const readExternal = useExternalRead(userId);
   const load = useCallback(async () => {
     const cached = readCache<Memory[]>(`nqai_cached_memories_${userId}`);
     if (cached) setMemories(cached);
     else setLoading(true);
+    const external = await readExternal<Memory>("memories");
+    if (external) {
+      setMemories(external);
+      writeCache(`nqai_cached_memories_${userId}`, external);
+      setLoading(false);
+      return;
+    }
     const { data, error } = await supabase
       .from("memories")
       .select("id, prompt, project_type, code, summary, blueprint, liked, version, created_at")
@@ -56,7 +65,7 @@ export function MindPanel({ userId, refreshKey }: { userId: string; refreshKey: 
       writeCache(`nqai_cached_memories_${userId}`, rows);
     }
     setLoading(false);
-  }, [userId]);
+  }, [userId, readExternal]);
 
   useEffect(() => {
     void load();
