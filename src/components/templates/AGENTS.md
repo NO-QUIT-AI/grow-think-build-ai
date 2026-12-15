@@ -1,0 +1,1 @@
+- Template Studio designs are in-app components drawn at a fixed design width inside ScaledPreview and coloured only through the scoped `.tpl` tokens; lists/defaults live in src/lib/template-studio.ts, one saved choice per user and kind in template_selections — why: every design restyles live from one form, with no external templates.
