@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Crown, Gift, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -82,6 +82,7 @@ function OwnerPage() {
       ) : (
         <div className="space-y-6">
           <ExternalReadSwitch userId={user.id} />
+          <Link to="/admin/library" className="block rounded-2xl border border-border bg-card p-4 text-sm font-semibold text-primary hover:bg-secondary">Website Library → websites built, most built type and structure previews</Link>
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Crown className="h-4 w-4 text-primary" /> Pro users</h2>
             <Input placeholder="Search users..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />

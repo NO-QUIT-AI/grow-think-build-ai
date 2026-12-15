@@ -86,6 +86,8 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-create_domains": "toolDomains",
   "tool-create_app_blueprint": "toolBlueprint",
   "tool-build_website": "toolWebsite",
+  "tool-website_start": "toolWebsite",
+  "tool-website_finish": "toolWebsite",
 };
 
 const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv"];

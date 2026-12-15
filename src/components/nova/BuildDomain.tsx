@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
+import { useServerFn } from "@tanstack/react-start";
+import { normalizeDomain } from "@/lib/build-domain";
+import { checkBuildDomainFn } from "@/lib/build-domain.functions";
 
 /**
  * Flip to true once *.noquitai.com wildcard DNS + hosting actually serves
@@ -67,7 +70,7 @@ export function BuildDomain({
     setBusy(true);
     const { data, error } = await supabase.rpc("rename_build_subdomain", { _build_id: buildId, _subdomain: value.trim().toLowerCase() });
     setBusy(false);
-    if (error || !data) { toast.error(error?.message ?? "Rename fail"); return; }
+    if (error || !data) { toast.error(error?.message ?? "Rename failed"); return; }
     mirrorHeavy({ table: "memories", operation: "upsert", ids: [buildId] });
     onChange(data, edits + 1);
     setEditing(false);
@@ -123,56 +126,110 @@ export function BuildDomain({
       )}
       {editing && <p className="mt-1 text-[10px] text-muted-foreground">Can only be changed once.</p>}
       <p className="mt-2 text-[10px] text-muted-foreground">✅ Public — anyone with the link can view it.</p>
-      <CustomDomainHelp target={urls.working} />
+      <CustomDomainHelp target={urls.working} buildId={buildId} />
     </div>
   );
 }
 
-function CustomDomainHelp({ target }: { target: string }) {
+type CheckState = null | "checking" | "connected" | "not_pointing" | "unreachable" | "not_published" | "no_domain";
+const CHECK_TEXT: Record<Exclude<CheckState, null | "checking">, string> = {
+  connected: "Connected. Your domain opens this website.",
+  not_pointing: "Not set yet. Your domain opens, but it does not forward to this website. Check step 3 and try again.",
+  unreachable: "Your domain could not be reached. New settings can take up to 24 hours; check again later.",
+  not_published: "Publish this website first, then check again.",
+  no_domain: "Save your domain first.",
+};
+
+function CustomDomainHelp({ target, buildId }: { target: string; buildId: string }) {
+  const mirrorHeavy = useHeavyMirror();
+  const check = useServerFn(checkBuildDomainFn);
   const [open, setOpen] = useState<null | "buy" | "own">(null);
   const [name, setName] = useState("");
-  const clean = name.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]/g, "");
-  const q = encodeURIComponent(clean);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<CheckState>(null);
+  const clean = normalizeDomain(name);
+  const q = encodeURIComponent(clean ?? name.trim().toLowerCase());
   const shops = [
     { label: "Namecheap", url: `https://www.namecheap.com/domains/registration/results/?domain=${q}` },
     { label: "Porkbun", url: `https://porkbun.com/checkout/search?q=${q}` },
     { label: "GoDaddy", url: `https://www.godaddy.com/domainsearch/find?domainToCheck=${q}` },
   ];
+
+  useEffect(() => {
+    let live = true;
+    void supabase.from("memories").select("custom_domain").eq("id", buildId).maybeSingle().then(({ data }) => {
+      if (!live || !data?.custom_domain) return;
+      setSaved(data.custom_domain); setName(data.custom_domain); setOpen("own");
+    });
+    return () => { live = false; };
+  }, [buildId]);
+
+  async function save() {
+    if (!clean) { toast.error("Enter a domain like myshop.com"); return; }
+    setBusy(true);
+    const { data, error } = await supabase.rpc("set_build_custom_domain", { _build_id: buildId, _domain: clean });
+    setBusy(false);
+    if (error) { toast.error("That domain could not be saved"); return; }
+    mirrorHeavy({ table: "memories", operation: "upsert", ids: [buildId] });
+    setSaved(data ?? clean); setState(null);
+    toast.success("Domain saved");
+  }
+  async function runCheck() {
+    setState("checking");
+    try { setState((await check({ data: { buildId } })).status); }
+    catch { setState("unreachable"); }
+  }
+
   return (
     <div className="mt-3 border-t border-primary/20 pt-2">
       <div className="flex flex-wrap gap-2">
-        <Button variant={open === "buy" ? "default" : "outline"} size="sm" className="h-7 text-xs" onClick={() => setOpen(open === "buy" ? null : "buy")}>Domain kharido</Button>
-        <Button variant={open === "own" ? "default" : "outline"} size="sm" className="h-7 text-xs" onClick={() => setOpen(open === "own" ? null : "own")}>Apna domain lagao</Button>
+        <Button variant={open === "own" ? "default" : "outline"} size="sm" className="h-7 text-xs" onClick={() => setOpen(open === "own" ? null : "own")}>Use my own domain</Button>
+        <Button variant={open === "buy" ? "default" : "outline"} size="sm" className="h-7 text-xs" onClick={() => setOpen(open === "buy" ? null : "buy")}>Buy a domain</Button>
       </div>
       {open && (
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="myshop.com"
-          aria-label="Domain name"
-          className="mt-2 w-full rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-xs outline-none"
-        />
+        <div className="mt-2 flex gap-2">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="myshop.com"
+            aria-label="Domain name"
+            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-xs outline-hidden"
+          />
+          {open === "own" && <Button size="sm" className="h-8 shrink-0 text-xs" disabled={busy || !clean || clean === saved} onClick={() => void save()}>{clean && clean === saved ? "Saved" : "Save"}</Button>}
+        </div>
       )}
       {open === "buy" && (
         <div className="mt-2 flex flex-wrap gap-2">
           {shops.map((s) => (
-            <Button key={s.label} variant="secondary" size="sm" className="h-7 gap-1 text-xs" disabled={clean.length < 3} onClick={() => window.open(s.url, "_blank", "noopener")}>
+            <Button key={s.label} variant="secondary" size="sm" className="h-7 gap-1 text-xs" disabled={q.length < 3} onClick={() => window.open(s.url, "_blank", "noopener")}>
               <ExternalLink className="h-3.5 w-3.5" /> {s.label}
             </Button>
           ))}
-          <p className="w-full text-[10px] text-muted-foreground">After buying, connect it to this app with "Use your own domain".</p>
+          <p className="w-full text-[10px] text-muted-foreground">After buying, connect it here with "Use my own domain".</p>
         </div>
       )}
       {open === "own" && (
-        <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
-          <li>Sign in to your domain provider (Namecheap, GoDaddy, etc.){clean ? <> and open <b className="text-foreground">{clean}</b></> : null}.</li>
-          <li><b className="text-foreground">Domain / URL Forwarding</b> (Redirect) settings.</li>
-          <li>
-            Forward to yeh link do:{" "}
-            <button type="button" className="font-mono text-primary underline" onClick={() => { void navigator.clipboard.writeText(target); toast.success("Link copied"); }}>{target}</button>
-          </li>
-          <li>Choose type "Permanent (301)" and save. The domain will work within 10 minutes – 24 hours.</li>
-        </ol>
+        <>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
+            <li>Type your domain above and press Save.</li>
+            <li>Sign in where you bought the domain (Namecheap, GoDaddy, etc.) and open its <b className="text-foreground">Domain / URL Forwarding</b> (Redirect) settings.</li>
+            <li>
+              Forward the domain to this link:{" "}
+              <button type="button" className="font-mono text-primary underline" onClick={() => { void navigator.clipboard.writeText(target); toast.success("Link copied"); }}>{target}</button>
+            </li>
+            <li>Choose "Permanent (301)" and save. It can take 10 minutes to 24 hours.</li>
+            <li>Press Check below to see whether it is working.</li>
+          </ol>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" className="h-7 gap-1 text-xs" disabled={!saved || state === "checking"} onClick={() => void runCheck()}>
+              {state === "checking" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Check my domain
+            </Button>
+            {state && state !== "checking" && (
+              <p role="status" data-testid="domain-check-result" className={`min-w-0 flex-1 text-[11px] ${state === "connected" ? "text-primary" : "text-muted-foreground"}`}>{CHECK_TEXT[state]}</p>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

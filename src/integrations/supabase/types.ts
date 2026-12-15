@@ -1587,6 +1587,52 @@ export type Database = {
         }
         Relationships: []
       }
+      website_library: {
+        Row: {
+          created_at: string
+          created_by: string
+          from_library_id: string | null
+          id: string
+          reusable: boolean
+          sections: string[]
+          site_type: string
+          skeleton: string
+          skip_reason: string | null
+          slots: NonNullable<Json>
+          source_memory_id: string | null
+          times_used: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          from_library_id?: string | null
+          id?: string
+          reusable?: boolean
+          sections?: string[]
+          site_type?: string
+          skeleton: string
+          skip_reason?: string | null
+          slots?: NonNullable<Json>
+          source_memory_id?: string | null
+          times_used?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          from_library_id?: string | null
+          id?: string
+          reusable?: boolean
+          sections?: string[]
+          site_type?: string
+          skeleton?: string
+          skip_reason?: string | null
+          slots?: NonNullable<Json>
+          source_memory_id?: string | null
+          times_used?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1683,6 +1729,10 @@ export type Database = {
           p_provider: string
           p_user: string
         }
+        Returns: string
+      }
+      set_build_custom_domain: {
+        Args: { _build_id: string; _domain: string }
         Returns: string
       }
       slugify: { Args: { _t: string }; Returns: string }

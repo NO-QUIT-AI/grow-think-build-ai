@@ -1,3 +1,7 @@
+# Website Library + own domain (15 Dec)
+- [ ] Website Library: structure-only save with tags, owner-only panel with stats/preview, library-first drafts with personal details removed; test shop → second name → old phone gone.
+- [ ] Own domain on a build: step-by-step guide for a domain bought elsewhere plus a Check button that reports whether the setting is done; domains bought in-app connect automatically (needs a domain-selling/hosting setup — confirm what is possible).
+
 # Pending completion
 - [x] New Cloud Player Worker noquitai-cloud-player live at https://noquitai-cloud-player.noquitai1.workers.dev (play/pause, seek, ±10s, fullscreen, mobile, ?src= links); source in cloud-player/worker.js; old Workers untouched.
 - [x] Runner: behind-the-player camera, natively animated character (no floating), procedural sound + mute. Added Pixel Commando 16-bit side-scrolling shooter.

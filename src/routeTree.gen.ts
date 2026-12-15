@@ -72,6 +72,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as SSubdomainRouteImport } from './routes/s.$subdomain'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as AuthenticatedAdminAdsRouteImport } from './routes/_authenticated/admin.ads'
+import { Route as AuthenticatedAdminLibraryRouteImport } from './routes/_authenticated/admin.library'
 import { Route as AuthenticatedAdminOwnerRouteImport } from './routes/_authenticated/admin.owner'
 import { Route as AuthenticatedCallRoomIdRouteImport } from './routes/_authenticated/call.$roomId'
 import { Route as ApiMindThinkRouteImport } from './routes/api/mind/think'
@@ -399,6 +400,12 @@ const AuthenticatedAdminAdsRoute = AuthenticatedAdminAdsRouteImport.update({
   path: '/admin/ads',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminLibraryRoute =
+  AuthenticatedAdminLibraryRouteImport.update({
+    id: '/admin/library',
+    path: '/admin/library',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminOwnerRoute = AuthenticatedAdminOwnerRouteImport.update({
   id: '/admin/owner',
   path: '/admin/owner',
@@ -511,6 +518,7 @@ export interface FileRoutesByFullPath {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
+  '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
   '/api/mind/think': typeof ApiMindThinkRoute
@@ -584,6 +592,7 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/blog': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
+  '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
   '/api/mind/think': typeof ApiMindThinkRoute
@@ -659,6 +668,7 @@ export interface FileRoutesById {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/_authenticated/admin/ads': typeof AuthenticatedAdminAdsRoute
+  '/_authenticated/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/_authenticated/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/_authenticated/call/$roomId': typeof AuthenticatedCallRoomIdRoute
   '/api/mind/think': typeof ApiMindThinkRoute
@@ -734,6 +744,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/admin/ads'
+    | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
     | '/api/mind/think'
@@ -807,6 +818,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog'
     | '/admin/ads'
+    | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
     | '/api/mind/think'
@@ -881,6 +893,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/_authenticated/admin/ads'
+    | '/_authenticated/admin/library'
     | '/_authenticated/admin/owner'
     | '/_authenticated/call/$roomId'
     | '/api/mind/think'
@@ -1395,6 +1408,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAdsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/library': {
+      id: '/_authenticated/admin/library'
+      path: '/admin/library'
+      fullPath: '/admin/library'
+      preLoaderRoute: typeof AuthenticatedAdminLibraryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/owner': {
       id: '/_authenticated/admin/owner'
       path: '/admin/owner'
@@ -1474,6 +1494,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
+  AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
   AuthenticatedCallRoomIdRoute: typeof AuthenticatedCallRoomIdRoute
 }
@@ -1491,6 +1512,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
+  AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,
   AuthenticatedCallRoomIdRoute: AuthenticatedCallRoomIdRoute,
 }

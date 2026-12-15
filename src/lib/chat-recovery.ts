@@ -18,7 +18,7 @@ export function repairHistory(messages: UIMessage[]): UIMessage[] {
     return [{ ...t, state: 'output-available', output: { interrupted: true, saved: false, message: 'Execution interrupted. Check saved state before resuming; no action is confirmed.' } } as unknown as typeof p];
   }) }));
 }
-export const CONTINUOUS_BUILD_TOOLS = new Set(['build_website', 'file_edit', 'file_undo', 'create_app_blueprint', 'create_domains', 'save_knowledge', 'recall_knowledge', 'memory_search']);
+export const CONTINUOUS_BUILD_TOOLS = new Set(['build_website', 'website_start', 'website_finish', 'file_edit', 'file_undo', 'create_app_blueprint', 'create_domains', 'save_knowledge', 'recall_knowledge', 'memory_search']);
 export function canContinueTool(name: string, building: boolean) { return building && CONTINUOUS_BUILD_TOOLS.has(name); }
 export function restoreChunks(messages: UIMessage[], chunks: { add: (key: string, code: string, part: number, done: boolean) => unknown }) {
   for (const m of messages) for (const p of m.parts) {
