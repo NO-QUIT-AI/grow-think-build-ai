@@ -1,0 +1,1 @@
+- Register App Workflows only in `src/lib/workflows/index.ts`, keep each definition in its own folder, and place every read or write inside a durable step — why: SDK-owned routes, schedules and replay require durable execution.

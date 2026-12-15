@@ -29,6 +29,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@lovable.dev/ai-gateway": "0.2.1",
     "@lovable.dev/cloud-auth-js": "^1.0.0",
+    "@lovable.dev/workflows-sdk": "0.0.0-dev.76",
     "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",

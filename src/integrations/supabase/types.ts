@@ -425,6 +425,8 @@ export type Database = {
           event_sequence: number
           id: string
           last_error: string | null
+          lease_expires_at: string | null
+          next_retry_at: string
           operation: string
           record_id: string
           status: string
@@ -439,6 +441,8 @@ export type Database = {
           event_sequence?: never
           id?: string
           last_error?: string | null
+          lease_expires_at?: string | null
+          next_retry_at?: string
           operation: string
           record_id: string
           status?: string
@@ -452,6 +456,8 @@ export type Database = {
           event_sequence?: never
           id?: string
           last_error?: string | null
+          lease_expires_at?: string | null
+          next_retry_at?: string
           operation?: string
           record_id?: string
           status?: string
@@ -1535,6 +1541,26 @@ export type Database = {
       check_subdomain_availability: {
         Args: { _subdomain: string }
         Returns: boolean
+      }
+      claim_external_mirror_retries: {
+        Args: { p_lease_seconds: number; p_limit: number }
+        Returns: {
+          event_sequence: number
+          id: string
+          operation: string
+          record_id: string
+          table_name: string
+          user_id: string
+        }[]
+      }
+      finish_external_mirror_retry: {
+        Args: {
+          p_delay_seconds: number
+          p_error: string
+          p_id: string
+          p_user: string
+        }
+        Returns: undefined
       }
       gen_invite_code: { Args: Record<PropertyKey, never>; Returns: string }
       genesis_approve_action: {

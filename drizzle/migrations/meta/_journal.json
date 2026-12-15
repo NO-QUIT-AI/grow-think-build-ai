@@ -295,6 +295,20 @@
       "when": 1797316555343,
       "tag": "0041_capture_heavy_mirror_events",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797318643675,
+      "tag": "0042_schedule_external_mirror_retries",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797318674511,
+      "tag": "0043_clarify_external_mirror_retry_completion",
+      "breakpoints": true
     }
   ]
 }

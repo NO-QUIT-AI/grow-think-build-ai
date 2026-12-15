@@ -1,0 +1,66 @@
+{
+  "feature": "Phase A automatic external mirror retry",
+  "date": "2026-12-15",
+  "workflow": {
+    "id": "external-mirror-retry",
+    "version": "v1",
+    "cadence": "hourly",
+    "schedule_id": "hourly-external-mirror-retry",
+    "published_app_only": true,
+    "overlap_policy": "skip",
+    "batch_limit": 25,
+    "step_attempts": 2,
+    "step_timeout_seconds": 600
+  },
+  "recovery_guards": {
+    "manual_batch_limit": 100,
+    "claim_lease_seconds": 900,
+    "backoff_seconds": [3600, 7200, 14400, 28800, 57600, 86400],
+    "maximum_backoff_seconds": 86400,
+    "latest_pending_event_per_record_only": true,
+    "superseded_events_closed_after_newer_success": true,
+    "current_primary_row_re-read": true,
+    "external_sequence_protection": true,
+    "idempotent_upsert": true
+  },
+  "verification": {
+    "focused_tests_passed": 15,
+    "focused_tests_failed": 0,
+    "build": "OK",
+    "simulated_external_outage": {
+      "scanned": 1,
+      "mirrored": 0,
+      "queued": 1,
+      "attempts_after_failure": 1,
+      "pending_retained": true,
+      "lease_released": true,
+      "backoff_active": true
+    },
+    "before_backoff_retry": {
+      "scanned": 0,
+      "mirrored": 0,
+      "queued": 0
+    },
+    "concurrent_recovery": {
+      "first_batch": { "scanned": 1, "mirrored": 1, "queued": 0 },
+      "second_batch": { "scanned": 0, "mirrored": 0, "queued": 0 }
+    },
+    "post_recovery": {
+      "status": "done",
+      "error_cleared": true,
+      "lease_released": true,
+      "external_rows_for_test_record": 1,
+      "source_external_content_hash_match": true,
+      "pending_outbox_rows": 0,
+      "additional_due_work": 0
+    }
+  },
+  "scope": {
+    "lovable_cloud_remains_primary": true,
+    "app_reads_switched": false,
+    "historical_or_interim_backfill_performed": false,
+    "application_source_rows_modified_or_deleted": false,
+    "auth_wallet_profiles_plans_owners_or_dms_touched": false,
+    "published": false
+  }
+}

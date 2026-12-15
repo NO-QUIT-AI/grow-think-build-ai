@@ -1,7 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mirrorHeavyChange, type HeavyMirrorDeps, type HeavyMirrorRow } from "./heavy-mirror.server";
+import {
+  heavyMirrorRetryDelaySeconds,
+  mirrorHeavyChange,
+  runHeavyMirrorRetryBatch,
+  type HeavyMirrorDeps,
+  type HeavyMirrorRetryEvent,
+  type HeavyMirrorRow,
+} from "./heavy-mirror.server";
 import type { HeavyMirrorInput } from "./heavy-mirror";
+import workflowCollection from "./workflows";
+import { hourly } from "@lovable.dev/workflows-sdk";
 
 function fixture(rows: Partial<Record<HeavyMirrorInput["table"], HeavyMirrorRow[]>>, failing = false) {
   const writes: { action: string; table: string; row?: HeavyMirrorRow; id?: string }[] = [];
@@ -108,4 +117,60 @@ test("a missing conversation parent queues the child instead of creating an orph
   const result = await mirrorHeavyChange(userId, { table: "messages", operation: "upsert", ids: [messageId] }, state.deps);
   assert.equal(result.queued, 1);
   assert.equal(state.writes.length, 0);
+});
+
+test("automatic retry backoff grows hourly and is capped at one day", () => {
+  assert.equal(heavyMirrorRetryDelaySeconds(0), 3_600);
+  assert.equal(heavyMirrorRetryDelaySeconds(1), 7_200);
+  assert.equal(heavyMirrorRetryDelaySeconds(2), 14_400);
+  assert.equal(heavyMirrorRetryDelaySeconds(6), 86_400);
+  assert.equal(heavyMirrorRetryDelaySeconds(100), 86_400);
+});
+
+test("an instant-off scheduled batch never claims pending work", async () => {
+  const result = await runHeavyMirrorRetryBatch(25, {
+    enabled: false,
+    claim: async () => { throw new Error("must not claim"); },
+    retry: async () => { throw new Error("must not retry"); },
+  });
+  assert.deepEqual(result, { scanned: 0, mirrored: 0, queued: 0 });
+});
+
+test("a scheduled batch is bounded and processes each claimed event once", async () => {
+  const events: HeavyMirrorRetryEvent[] = [
+    { id: "retry-1", user_id: userId, table_name: "memories", record_id: memoryId, operation: "upsert", event_sequence: 1 },
+    { id: "retry-2", user_id: userId, table_name: "messages", record_id: messageId, operation: "upsert", event_sequence: 2 },
+  ];
+  const retried: string[] = [];
+  const result = await runHeavyMirrorRetryBatch(1_000, {
+    enabled: true,
+    claim: async (limit, leaseSeconds) => {
+      assert.equal(limit, 100);
+      assert.equal(leaseSeconds, 900);
+      return events;
+    },
+    retry: async event => {
+      retried.push(event.id);
+      return event.id === "retry-1" ? { mirrored: 1, queued: 0 } : { mirrored: 0, queued: 1 };
+    },
+  });
+  assert.deepEqual(retried, ["retry-1", "retry-2"]);
+  assert.deepEqual(result, { scanned: 2, mirrored: 1, queued: 1 });
+});
+
+test("a claim failure reaches the workflow step retry policy", async () => {
+  await assert.rejects(runHeavyMirrorRetryBatch(25, {
+    enabled: true,
+    claim: async () => { throw new Error("primary temporarily unavailable"); },
+    retry: async () => ({ mirrored: 0, queued: 0 }),
+  }), /primary temporarily unavailable/);
+});
+
+test("registers one non-overlapping hourly automatic retry schedule", () => {
+  assert.equal(workflowCollection.triggers.length, 1);
+  const trigger = workflowCollection.triggers[0];
+  assert.equal(trigger?.id, "hourly-external-mirror-retry");
+  assert.deepEqual(trigger?.cadence, hourly());
+  assert.equal(trigger?.overlapPolicy, "skip");
+  assert.equal(trigger?.enabled, true);
 });

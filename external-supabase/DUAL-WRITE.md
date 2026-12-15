@@ -28,15 +28,26 @@ it does not trust browser-supplied rows or old queue payloads. Conversation pare
 memory ancestors are copied before children. External locks and sequence tombstones
 prevent old retries overwriting a newer edit or resurrecting a deleted row.
 
-From a trusted project sandbox with its configured server secrets, run one bounded batch:
+The `external-mirror-retry` App Workflow runs once per hour on the published app. Each
+run claims at most 25 eligible events with a 15-minute lease; overlapping scheduled or
+manual runs cannot claim the same live lease. Only the newest pending event for each
+record is claimed, and events superseded by a completed newer event are closed without
+another external write. The workflow's own step has two attempts for infrastructure
+errors, while each mirror failure stays pending with exponential backoff from one hour
+to a maximum of one day. External sequence checks and upserts keep repeated recovery
+idempotent. The schedule starts only after publish; preview schedules do not fire.
+
+From a trusted project sandbox with its configured server secrets, the same bounded
+recovery can also be run manually:
 
 ```bash
 bun external-supabase/scripts/retry-heavy-mirror.ts
 ```
 
-Repeat batches for a larger backlog. This step has no recurring retry schedule and does
-not backfill writes from before event capture was installed. Existing source data is
-never bulk-deleted or modified by mirror maintenance.
+Repeat batches for a larger backlog. Automatic and manual replay use the same atomic
+claims, so they do not duplicate in-flight work. This does not backfill writes from
+before event capture was installed. Existing source data is never bulk-deleted or
+modified by mirror maintenance.
 
 Run the retained SQL ordering test only against the external database:
 

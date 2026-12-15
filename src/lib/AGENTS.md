@@ -1,4 +1,4 @@
 - Private chat builds continue implementation/learning tools without a per-plan-call cutoff; paid and privileged actions retain approvals because chunks are not new scope.
 - Chat repairs interrupted tool history and scopes Continue to the latest substantive request; reconstruct acknowledged chunks before resuming to avoid orphan calls and stale topics.
 - Uploaded project logos retain original bytes in saved HTML and R2 assets; use deterministic logo replacement, never generated substitutes.
-- Heavy-data mirroring uses authenticated non-blocking calls and primary-transaction outbox capture; server replay re-reads owned current rows with sequence-protected external writes — why: external outages or closed tabs must not break primary saves or permit stale overwrites.
+- Heavy-data mirroring uses authenticated non-blocking calls and primary-transaction outbox capture; scheduled server replay uses bounded leased claims, exponential backoff and current owned source rows with sequence-protected external writes — why: outages, closed tabs or overlapping retries must not break primary saves, duplicate work or permit stale overwrites.

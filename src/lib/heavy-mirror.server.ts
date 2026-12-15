@@ -54,25 +54,27 @@ function externalClient() {
   });
 }
 
+export function heavyMirrorRetryDelaySeconds(attempts: number) {
+  const safeAttempts = Number.isFinite(attempts) ? Math.max(0, Math.floor(attempts)) : 0;
+  return Math.min(86_400, 3_600 * 2 ** Math.min(safeAttempts, 6));
+}
+
 async function queueFailure(input: HeavyMirrorInput, id: string, userId: string, error: unknown, outboxId?: string) {
   try {
-    const values = {
-      status: "pending",
-      last_error: errorText(error),
-      updated_at: new Date().toISOString(),
-    };
     if (outboxId) {
-      const { data: existing } = await supabaseAdmin
+      const { data: existing, error: readError } = await supabaseAdmin
         .from("external_mirror_outbox")
         .select("attempts")
         .eq("id", outboxId)
         .eq("user_id", userId)
         .maybeSingle();
-      const { error: updateError } = await supabaseAdmin
-        .from("external_mirror_outbox")
-        .update({ ...values, attempts: (existing?.attempts ?? 0) + 1 })
-        .eq("id", outboxId)
-        .eq("user_id", userId);
+      if (readError) throw readError;
+      const { error: updateError } = await supabaseAdmin.rpc("finish_external_mirror_retry", {
+        p_id: outboxId,
+        p_user: userId,
+        p_error: errorText(error),
+        p_delay_seconds: heavyMirrorRetryDelaySeconds(existing?.attempts ?? 0),
+      });
       if (updateError) throw updateError;
     } else {
       const { error: insertError } = await supabaseAdmin.from("external_mirror_outbox").insert({
@@ -80,7 +82,9 @@ async function queueFailure(input: HeavyMirrorInput, id: string, userId: string,
         table_name: input.table,
         record_id: id,
         operation: input.operation,
-        ...values,
+        status: "pending",
+        last_error: errorText(error),
+        updated_at: new Date().toISOString(),
       });
       if (insertError) throw insertError;
     }
@@ -91,14 +95,23 @@ async function queueFailure(input: HeavyMirrorInput, id: string, userId: string,
 
 async function resolveFailure(table: HeavyMirrorTable, id: string, userId: string, outboxId?: string) {
   try {
-    let query = supabaseAdmin
+    if (outboxId) {
+      const { error } = await supabaseAdmin.rpc("finish_external_mirror_retry", {
+        p_id: outboxId,
+        p_user: userId,
+        p_error: "",
+        p_delay_seconds: heavyMirrorRetryDelaySeconds(0),
+      });
+      if (error) throw error;
+      return;
+    }
+    const { error } = await supabaseAdmin
       .from("external_mirror_outbox")
-      .update({ status: "done", last_error: null, updated_at: new Date().toISOString() })
-      .eq("user_id", userId);
-    query = outboxId
-      ? query.eq("id", outboxId)
-      : query.eq("table_name", table).eq("record_id", id).eq("status", "pending");
-    const { error } = await query;
+      .update({ status: "done", last_error: null, lease_expires_at: null, updated_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("table_name", table)
+      .eq("record_id", id)
+      .eq("status", "pending");
     if (error) throw error;
   } catch (error) {
     console.warn("[external-mirror] Could not close retry", errorText(error));
@@ -215,30 +228,56 @@ export async function runPersistedHeavyMirror(source: SupabaseClient, userId: st
   return { status: queued ? "queued" as const : "mirrored" as const, mirrored, queued };
 }
 
-export async function retryHeavyMirrorOutbox(limit = 25) {
-  if (process.env["EXT_SUPABASE_DUAL_WRITE"] !== "true") return { scanned: 0, mirrored: 0, queued: 0 };
-  const { data: control } = await supabaseAdmin.from("external_mirror_control").select("enabled").eq("id", true).single();
-  if (!control?.enabled) return { scanned: 0, mirrored: 0, queued: 0 };
+export interface HeavyMirrorRetryEvent {
+  id: string;
+  user_id: string;
+  table_name: HeavyMirrorTable;
+  record_id: string;
+  operation: HeavyMirrorInput["operation"];
+  event_sequence: number;
+}
+
+export interface HeavyMirrorRetryBatchDeps {
+  enabled: boolean;
+  claim: (limit: number, leaseSeconds: number) => Promise<HeavyMirrorRetryEvent[]>;
+  retry: (event: HeavyMirrorRetryEvent) => Promise<{ mirrored: number; queued: number }>;
+}
+
+export async function runHeavyMirrorRetryBatch(limit: number, deps: HeavyMirrorRetryBatchDeps) {
+  if (!deps.enabled) return { scanned: 0, mirrored: 0, queued: 0 };
   const boundedLimit = Math.max(1, Math.min(100, Math.floor(limit)));
-  const { data, error } = await supabaseAdmin
-    .from("external_mirror_outbox")
-    .select("id,user_id,table_name,record_id,operation,event_sequence")
-    .eq("status", "pending")
-    .order("created_at", { ascending: true })
-    .limit(boundedLimit);
-  if (error) throw error;
+  const events = await deps.claim(boundedLimit, 900);
   let mirrored = 0;
   let queued = 0;
-  for (const item of data ?? []) {
-    const parsedTable = item.table_name as HeavyMirrorTable;
-    const parsedOperation = item.operation as HeavyMirrorInput["operation"];
-    const result = await mirrorHeavyChange(item.user_id, {
-      table: parsedTable,
-      operation: parsedOperation,
-      ids: [item.record_id],
-    }, createHeavyMirrorDeps(supabaseAdmin, item.event_sequence), item.id);
+  for (const event of events) {
+    const result = await deps.retry(event);
     mirrored += result.mirrored;
     queued += result.queued;
   }
-  return { scanned: data?.length ?? 0, mirrored, queued };
+  return { scanned: events.length, mirrored, queued };
+}
+
+export async function retryHeavyMirrorOutbox(limit = 25) {
+  if (process.env["EXT_SUPABASE_DUAL_WRITE"] !== "true") return { scanned: 0, mirrored: 0, queued: 0 };
+  const { data: control } = await supabaseAdmin.from("external_mirror_control").select("enabled").eq("id", true).single();
+  return runHeavyMirrorRetryBatch(limit, {
+    enabled: control?.enabled === true,
+    claim: async (boundedLimit, leaseSeconds) => {
+      const { data, error } = await supabaseAdmin.rpc("claim_external_mirror_retries", {
+        p_limit: boundedLimit,
+        p_lease_seconds: leaseSeconds,
+      });
+      if (error) throw error;
+      return (data ?? []).map(item => ({
+        ...item,
+        table_name: item.table_name as HeavyMirrorTable,
+        operation: item.operation as HeavyMirrorInput["operation"],
+      }));
+    },
+    retry: item => mirrorHeavyChange(item.user_id, {
+      table: item.table_name,
+      operation: item.operation,
+      ids: [item.record_id],
+    }, createHeavyMirrorDeps(supabaseAdmin, item.event_sequence), item.id),
+  });
 }

@@ -79,6 +79,7 @@ import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/er
 import { Route as ApiPublicGithubReturnRouteImport } from './routes/api/public/github-return'
 import { Route as ApiPublicR2VideoRouteImport } from './routes/api/public/r2-video'
 import { Route as ApiPublicJobsDailyReportRouteImport } from './routes/api/public/jobs/daily-report'
+import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -433,6 +434,12 @@ const ApiPublicJobsDailyReportRoute =
     path: '/api/public/jobs/daily-report',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiWorkflowsWorkflowIdStepsRoute =
+  ApiWorkflowsWorkflowIdStepsRouteImport.update({
+    id: '/api/workflows/$workflowId/steps',
+    path: '/api/workflows/$workflowId/steps',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -504,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -575,6 +583,7 @@ export interface FileRoutesByTo {
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -648,6 +657,7 @@ export interface FileRoutesById {
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
+  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -721,6 +731,7 @@ export interface FileRouteTypes {
     | '/api/public/github-return'
     | '/api/public/r2-video'
     | '/api/public/jobs/daily-report'
+    | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -792,6 +803,7 @@ export interface FileRouteTypes {
     | '/api/public/github-return'
     | '/api/public/r2-video'
     | '/api/public/jobs/daily-report'
+    | '/api/workflows/$workflowId/steps'
   id:
     | '__root__'
     | '/'
@@ -864,6 +876,7 @@ export interface FileRouteTypes {
     | '/api/public/github-return'
     | '/api/public/r2-video'
     | '/api/public/jobs/daily-report'
+    | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -923,6 +936,7 @@ export interface RootRouteChildren {
   ApiPublicGithubReturnRoute: typeof ApiPublicGithubReturnRoute
   ApiPublicR2VideoRoute: typeof ApiPublicR2VideoRoute
   ApiPublicJobsDailyReportRoute: typeof ApiPublicJobsDailyReportRoute
+  ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1417,6 +1431,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsDailyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/workflows/$workflowId/steps': {
+      id: '/api/workflows/$workflowId/steps'
+      path: '/api/workflows/$workflowId/steps'
+      fullPath: '/api/workflows/$workflowId/steps'
+      preLoaderRoute: typeof ApiWorkflowsWorkflowIdStepsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1523,6 +1544,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGithubReturnRoute: ApiPublicGithubReturnRoute,
   ApiPublicR2VideoRoute: ApiPublicR2VideoRoute,
   ApiPublicJobsDailyReportRoute: ApiPublicJobsDailyReportRoute,
+  ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
