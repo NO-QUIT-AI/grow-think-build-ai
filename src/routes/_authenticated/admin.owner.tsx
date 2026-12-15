@@ -74,7 +74,7 @@ function OwnerPage() {
   const users = (data?.users ?? []).filter((u) => `${u.display_name} ${u.username}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <CommunityShell userId={user.id} title="Owner Panel" subtitle="Sirf owner ke liye">
+    <CommunityShell userId={user.id} title="Owner Panel" subtitle="Owner only">
       {denied ? (
         <section className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">This page is only for the app owner.</section>
       ) : !data ? (
@@ -84,7 +84,7 @@ function OwnerPage() {
           <ExternalReadSwitch userId={user.id} />
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Crown className="h-4 w-4 text-primary" /> Pro users</h2>
-            <Input placeholder="User dhoondo..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />
+            <Input placeholder="Search users..." value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />
             <div className="max-h-96 space-y-2 overflow-y-auto">
               {users.map((u) => (
                 <div key={u.id} className="flex items-center justify-between gap-2 rounded-xl border border-border p-2 text-sm">
@@ -103,7 +103,7 @@ function OwnerPage() {
 
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-1 flex items-center gap-2 font-semibold"><Gift className="h-4 w-4 text-primary" /> Viral video bonus</h2>
-            <p className="mb-3 text-xs text-muted-foreground">Har 1000 views = {data.bonusPer1000} NQAI. Ek video par bonus sirf ek baar.</p>
+            <p className="mb-3 text-xs text-muted-foreground">Every 1,000 views = {data.bonusPer1000} NQAI. Each video can receive the bonus only once.</p>
             <div className="space-y-2">
               {data.videos.length === 0 && <p className="text-sm text-muted-foreground">No videos yet.</p>}
               {data.videos.map((v) => (
@@ -111,9 +111,9 @@ function OwnerPage() {
                   <a href={v.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-primary underline">{v.title || "Video"}</a>
                   <span className="text-xs text-muted-foreground">{names.get(v.user_id) ?? "user"}</span>
                   <Input type="number" className="h-8 w-24" value={views[v.id] ?? String(v.views)} onChange={(e) => setViews({ ...views, [v.id]: e.target.value })} />
-                  <Button size="sm" variant="outline" onClick={() => act({ action: "set_views", videoId: v.id, views: Number(views[v.id] ?? v.views) }, "Views save")}>Save</Button>
-                  <Button size="sm" disabled={v.bonus_awarded} onClick={() => act({ action: "award_bonus", videoId: v.id }, "Bonus diya")}>
-                    {v.bonus_awarded ? "Bonus diya ja chuka" : "Bonus do"}
+                  <Button size="sm" variant="outline" onClick={() => act({ action: "set_views", videoId: v.id, views: Number(views[v.id] ?? v.views) }, "Views saved")}>Save</Button>
+                  <Button size="sm" disabled={v.bonus_awarded} onClick={() => act({ action: "award_bonus", videoId: v.id }, "Bonus awarded")}>
+                    {v.bonus_awarded ? "Bonus already awarded" : "Award bonus"}
                   </Button>
                 </div>
               ))}

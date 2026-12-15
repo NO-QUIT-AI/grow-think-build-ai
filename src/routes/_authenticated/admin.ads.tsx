@@ -47,7 +47,7 @@ function AdminAdsPage() {
   const email = (user.email ?? "").toLowerCase();
   if (OWNER_EMAIL && email !== OWNER_EMAIL) {
     return (
-      <CommunityShell userId={user.id} title="Ad Earnings" subtitle="Sirf owner ke liye">
+      <CommunityShell userId={user.id} title="Ad Earnings" subtitle="Owner only">
         <section className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
           This page is only for the app owner.
         </section>

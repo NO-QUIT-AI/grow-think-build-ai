@@ -114,3 +114,4 @@ Phase 3:
 - [x] Phase A cleanup, delete mirroring and owner switch: removed only the 12 external test rows (counts now equal on all five tables, zero missing/orphans/pending); deletes verified end to end with a temporary account; external memory relation cascades like Cloud; owner-only Supabase read switch (default off) in Owner Panel verified as owner and refused for a non-owner. Not published.
 - [ ] Confirm the temporary test account's removal reached Supabase through the hourly run, and report the next automatic runs (waits on the hourly schedule).
 - [ ] Publish needed for: owner switch on the live app and the larger retry run (up to 100 per hour); waits on the user's instruction.
+- [x] Owner pages: Roman Urdu screen text on the owner panel and ad earnings page replaced with English.

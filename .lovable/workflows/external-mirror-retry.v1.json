@@ -4,20 +4,7 @@
   "workflowId": "external-mirror-retry",
   "description": "Retries failed external copies of conversations, messages and memories without changing primary app data or reads.",
   "workflowVersion": "v1",
-  "triggers": [
-    {
-      "id": "hourly-external-mirror-retry",
-      "schedule": {
-        "cadence": {
-          "hourly": {}
-        },
-        "timeZone": "UTC",
-        "enabled": true,
-        "overlapPolicy": "skip",
-        "input": {}
-      }
-    }
-  ],
+  "triggers": [],
   "graph": {
     "source": "inferred",
     "scope": "handler",
@@ -42,6 +29,6 @@
     "edges": [],
     "diagnostics": []
   },
-  "current": true,
+  "current": false,
   "routePath": "/api/workflows"
 }
