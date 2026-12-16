@@ -2,6 +2,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import { r2 } from "@/lib/r2.server";
 import { vaultGet, vaultList } from "@/lib/vault.server";
+import { applyProjectLogo } from "@/lib/project-logo";
+import { applyProjectImage } from "@/lib/project-image";
 
 /**
  * Genesis owner-only agent powers: project files (R2 project/), undo history,
@@ -92,7 +94,12 @@ export const GENESIS_PROMPT = `GENESIS MODE (owner): Tum Lovable-style coding ag
 - Terminal (npm install/build) Vercel khud deploy ke waqt chalata hai.
 - Har bade kaam ke baad chhota summary + live link do.`;
 
-export function genesisTools() {
+export function genesisTools(projectLogo?: string, projectImage?: string) {
+  // Owner file tools must not bypass the uploaded-logo guarantee that the
+  // Studio build tools enforce: any HTML written here gets the exact
+  // uploaded logo/image embedded by the server.
+  const embedAssets = (path: string, content: string) =>
+    /\.html?$/i.test(path) ? applyProjectImage(applyProjectLogo(content, projectLogo), projectImage) : content;
   return {
     list_files: tool({
       description: "Project (ya saare projects) ki files list karo. project khali ho to saare projects dikhao.",
@@ -116,7 +123,7 @@ export function genesisTools() {
       inputSchema: z.object({ project: z.string(), path: z.string(), content: z.string() }),
       execute: async ({ project, path, content }) => {
         if (content.length > MAX_FILE) return { error: "File bohot bari hai, chhoti files me todo." };
-        await writeGenesisFile(project, path, content);
+        await writeGenesisFile(project, path, embedAssets(path, content));
         return { written: cleanPath(path), project: cleanProject(project), bytes: content.length };
       },
     }),
@@ -129,7 +136,7 @@ export function genesisTools() {
         if (text === null) return { error: "File nahi mili" };
         if (!text.includes(find)) return { error: "Find wala text file me nahi mila — pehle read_file karo." };
         await snapshot(project, path);
-        await put(key, text.replace(find, replace));
+        await put(key, embedAssets(path, text.replace(find, replace)));
         return { edited: cleanPath(path) };
       },
     }),

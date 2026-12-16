@@ -78,3 +78,33 @@ test('only build or placement requests turn an attachment into a project asset',
   assert.equal(shouldUseProjectImage('Analyze this website screenshot'), false);
   assert.equal(shouldUseProjectImage('Edit this photo'), false);
 });
+
+test('same-message logo upload with Roman Urdu prompt is picked (ShopKart case)', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const history: UIMessage[] = [
+    { id: '1', role: 'user', parts: [
+      { type: 'text', text: 'Is image mein meri dukaan ka logo hai. Isi logo ko use karke meri dukaan ShopKart ki website banao. Logo website ke upar header mein lagana hai, naya logo mat banana, yehi wala lagana hai.' },
+      { type: 'file', mediaType: 'image/png', url: logo },
+    ] },
+  ];
+  const task = currentTask(history);
+  assert.deepEqual(pickProjectAsset(task, history, 'Is image mein meri dukaan ka logo hai. Isi logo ko use karke meri dukaan ShopKart ki website banao. Logo website ke upar header mein lagana hai, naya logo mat banana, yehi wala lagana hai.'), { logo });
+});
+test('model placeholder logo img is replaced with the uploaded logo', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const html = '<html><head></head><body><header><img id="shopLogo" src="" alt="ShopKart logo"><span>SK</span><h1>ShopKart</h1></header></body></html>';
+  const result = applyProjectLogo(html, logo);
+  assert.ok(result.includes(`<img id="shopLogo" src="${logo}"`));
+  // Re-applying (mirror writes) must not duplicate favicon or logo img.
+  const again = applyProjectLogo(result, logo);
+  assert.equal(again.split('rel="icon"').length, 2);
+  assert.equal(again.split(`src="${logo}"`).length, 2);
+});
+test('generated placeholder logo URL is replaced, other images untouched', () => {
+  const logo = 'data:image/jpeg;base64,aGVsbG8=';
+  const html = '<body><header><img class="brand-logo" src="https://example.com/sk-placeholder.png"></header><img src="https://example.com/product.jpg"></body>';
+  const result = applyProjectLogo(html, logo);
+  assert.ok(result.includes(`src="${logo}"`));
+  assert.ok(!result.includes('sk-placeholder'));
+  assert.ok(result.includes('https://example.com/product.jpg'));
+});

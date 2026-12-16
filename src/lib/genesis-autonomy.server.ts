@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { r2 } from "@/lib/r2.server";
 import { getText, list, writeGenesisFile, cleanProjectName } from "@/lib/genesis-tools.server";
+import { applyProjectLogo } from "@/lib/project-logo";
+import { applyProjectImage } from "@/lib/project-image";
 
 /** Generated types in tables ko over-restrict karti hain; owner tools ke liye untyped admin client. */
 async function adminClient(): Promise<SupabaseClient> {
@@ -115,7 +117,7 @@ export const AUTONOMY_PROMPT = `AUTONOMY RULES (owner, sabse upar):
 - read_project se poora project ek saath padho, file-by-file nahi.
 - persona_save se user ka tone/style hamesha ke liye yaad rakho.`;
 
-export function genesisAutonomyTools() {
+export function genesisAutonomyTools(projectLogo?: string, projectImage?: string) {
   return {
     db_write: tool({
       description:
@@ -183,7 +185,7 @@ export function genesisAutonomyTools() {
         for (const f of files) {
           try {
             if (f.content.length > MAX_FILE) throw new Error("bohot bari");
-            await writeGenesisFile(name, f.path, f.content);
+            await writeGenesisFile(name, f.path, /\.html?$/i.test(f.path) ? applyProjectImage(applyProjectLogo(f.content, projectLogo), projectImage) : f.content);
             written.push(f.path);
           } catch (e) {
             errors.push(`${f.path}: ${e instanceof Error ? e.message : "fail"}`);
