@@ -4,7 +4,7 @@ import { convertToModelMessages, type UIMessage } from 'ai';
 import { currentTask, repairHistory, canContinueTool, restoreChunks } from './chat-recovery';
 import { createChunkAssembler } from './build-chunks';
 import { applyProjectLogo } from './project-logo';
-import { applyProjectImage, shouldUseProjectImage } from './project-image';
+import { applyProjectImage, pickProjectAsset, shouldUseProjectImage } from './project-image';
 const user = (text: string): UIMessage => ({ id: text, role: 'user', parts: [{ type: 'text', text }] });
 test('Continue targets portfolio, not earlier security audit', () => {
   assert.equal(currentTask([user('Security audit'), user('Build complete portfolio website'), user('???'), user('Continue')])[0]?.id, 'Build complete portfolio website');
@@ -52,6 +52,25 @@ test('project image is inserted into main when the model omits its placeholder',
   const result = applyProjectImage('<html><body><main><h1>Shop</h1></main></body></html>', image);
   assert.ok(result.includes(`<main><img src="${image}"`));
   assert.ok(result.includes('<h1>Shop</h1>'));
+});
+test('logo uploaded in an earlier message is used when the build is asked later', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const history: UIMessage[] = [
+    { id: '1', role: 'user', parts: [{ type: 'text', text: 'Ye mera logo hai' }, { type: 'file', mediaType: 'image/png', url: logo }] },
+    { id: '2', role: 'assistant', parts: [{ type: 'text', text: 'Theek hai' }] },
+    user('Ab meri shop ki website banao aur mera logo laga do'),
+  ];
+  const task = currentTask(history);
+  assert.deepEqual(pickProjectAsset(task, history, 'Ab meri shop ki website banao aur mera logo laga do'), { logo });
+  // Urdu-script logo requests are recognised too.
+  assert.deepEqual(pickProjectAsset(task, history, 'میری ویب سائٹ بناؤ اور میرا لوگو لگا دو'), { logo });
+  // A stale attachment never leaks into an unrelated request.
+  assert.deepEqual(pickProjectAsset(task, history, 'Mujhe ek CV bana do'), {});
+});
+test('logo is still visible when generated HTML has no header or body', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const result = applyProjectLogo('<main><h1>Shop</h1></main>', logo);
+  assert.ok(result.includes(`<img src="${logo}"`));
 });
 test('only build or placement requests turn an attachment into a project asset', () => {
   assert.equal(shouldUseProjectImage('Is image ko mere project mein lagao'), true);

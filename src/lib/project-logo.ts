@@ -8,7 +8,9 @@ export function applyProjectLogo(html: string, image: string | undefined) {
   result = /<\/head>/i.test(result) ? result.replace(/<\/head>/i, `${icon}</head>`) : icon + result;
   if (!result.includes(`src="${image}"`) && !result.includes(`src='${image}'`)) {
     const logo = `<img src="${image}" alt="Project logo" width="48" height="48" style="object-fit:contain" />`;
-    result = /<header\b[^>]*>/i.test(result) ? result.replace(/<header\b[^>]*>/i, `$&${logo}`) : result.replace(/<body\b[^>]*>/i, `$&<header>${logo}</header>`);
+    if (/<header\b[^>]*>/i.test(result)) result = result.replace(/<header\b[^>]*>/i, `$&${logo}`);
+    else if (/<body\b[^>]*>/i.test(result)) result = result.replace(/<body\b[^>]*>/i, `$&<header>${logo}</header>`);
+    else result = `<header>${logo}</header>${result}`;
   }
   return result;
 }
