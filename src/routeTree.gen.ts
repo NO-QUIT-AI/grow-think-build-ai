@@ -33,6 +33,7 @@ import { Route as SpaceRouteImport } from './routes/space'
 import { Route as SurvivalGameRouteImport } from './routes/survival-game'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAutoVideoRouteImport } from './routes/_authenticated/auto-video'
+import { Route as AuthenticatedBusinessCardMakerRouteImport } from './routes/_authenticated/business-card-maker'
 import { Route as AuthenticatedByokVideoRouteImport } from './routes/_authenticated/byok-video'
 import { Route as AuthenticatedCommunityRouteImport } from './routes/_authenticated/community'
 import { Route as AuthenticatedCvRouteImport } from './routes/_authenticated/cv'
@@ -206,6 +207,12 @@ const AuthenticatedAutoVideoRoute = AuthenticatedAutoVideoRouteImport.update({
   path: '/auto-video',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBusinessCardMakerRoute =
+  AuthenticatedBusinessCardMakerRouteImport.update({
+    id: '/business-card-maker',
+    path: '/business-card-maker',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedByokVideoRoute = AuthenticatedByokVideoRouteImport.update({
   id: '/byok-video',
   path: '/byok-video',
@@ -507,6 +514,7 @@ export interface FileRoutesByFullPath {
   '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
+  '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
@@ -585,6 +593,7 @@ export interface FileRoutesByTo {
   '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
+  '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
@@ -665,6 +674,7 @@ export interface FileRoutesById {
   '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/_authenticated/auto-video': typeof AuthenticatedAutoVideoRoute
+  '/_authenticated/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/_authenticated/byok-video': typeof AuthenticatedByokVideoRoute
   '/_authenticated/community': typeof AuthenticatedCommunityRoute
   '/_authenticated/cv': typeof AuthenticatedCvRoute
@@ -745,6 +755,7 @@ export interface FileRouteTypes {
     | '/survival-game'
     | '/terms'
     | '/auto-video'
+    | '/business-card-maker'
     | '/byok-video'
     | '/community'
     | '/cv'
@@ -823,6 +834,7 @@ export interface FileRouteTypes {
     | '/survival-game'
     | '/terms'
     | '/auto-video'
+    | '/business-card-maker'
     | '/byok-video'
     | '/community'
     | '/cv'
@@ -902,6 +914,7 @@ export interface FileRouteTypes {
     | '/survival-game'
     | '/terms'
     | '/_authenticated/auto-video'
+    | '/_authenticated/business-card-maker'
     | '/_authenticated/byok-video'
     | '/_authenticated/community'
     | '/_authenticated/cv'
@@ -1185,6 +1198,13 @@ declare module '@tanstack/react-router' {
       path: '/auto-video'
       fullPath: '/auto-video'
       preLoaderRoute: typeof AuthenticatedAutoVideoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/business-card-maker': {
+      id: '/_authenticated/business-card-maker'
+      path: '/business-card-maker'
+      fullPath: '/business-card-maker'
+      preLoaderRoute: typeof AuthenticatedBusinessCardMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/byok-video': {
@@ -1563,6 +1583,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutoVideoRoute: typeof AuthenticatedAutoVideoRoute
+  AuthenticatedBusinessCardMakerRoute: typeof AuthenticatedBusinessCardMakerRoute
   AuthenticatedByokVideoRoute: typeof AuthenticatedByokVideoRoute
   AuthenticatedCommunityRoute: typeof AuthenticatedCommunityRoute
   AuthenticatedCvRoute: typeof AuthenticatedCvRoute
@@ -1585,6 +1606,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutoVideoRoute: AuthenticatedAutoVideoRoute,
+  AuthenticatedBusinessCardMakerRoute: AuthenticatedBusinessCardMakerRoute,
   AuthenticatedByokVideoRoute: AuthenticatedByokVideoRoute,
   AuthenticatedCommunityRoute: AuthenticatedCommunityRoute,
   AuthenticatedCvRoute: AuthenticatedCvRoute,
