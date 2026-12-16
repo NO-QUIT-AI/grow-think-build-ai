@@ -1,0 +1,223 @@
+/** QR Menu Maker: pure menu data shaping + standalone menu page HTML.
+ * No AI, no database here — the publish server function stores the rendered
+ * HTML as a normal website build so /s/<slug> and publish_build serve it. */
+
+export const MENU_CURRENCIES = ["AED", "PKR", "INR", "USD", "SAR"] as const;
+export type MenuCurrency = (typeof MENU_CURRENCIES)[number];
+
+export const MENU_THEMES = [
+  {
+    id: "classic",
+    name: "Classic",
+    bg: "#fffaf2",
+    surface: "#ffffff",
+    text: "#2b2118",
+    muted: "#7a6a58",
+    accent: "#b45309",
+    header: "#2b2118",
+    headerText: "#fff7e8",
+  },
+  {
+    id: "fresh",
+    name: "Fresh Green",
+    bg: "#f4fbf5",
+    surface: "#ffffff",
+    text: "#17301d",
+    muted: "#5d7a64",
+    accent: "#15803d",
+    header: "#14532d",
+    headerText: "#ecfdf3",
+  },
+  {
+    id: "royal",
+    name: "Royal",
+    bg: "#f7f5ff",
+    surface: "#ffffff",
+    text: "#241b3a",
+    muted: "#6f6391",
+    accent: "#7c3aed",
+    header: "#2e1065",
+    headerText: "#f3efff",
+  },
+  {
+    id: "night",
+    name: "Night",
+    bg: "#0b0f14",
+    surface: "#141b24",
+    text: "#f2f5f8",
+    muted: "#9fb0c0",
+    accent: "#f59e0b",
+    header: "#05070a",
+    headerText: "#ffffff",
+  },
+  {
+    id: "rose",
+    name: "Rose",
+    bg: "#fff6f6",
+    surface: "#ffffff",
+    text: "#3a1d22",
+    muted: "#8a5f66",
+    accent: "#be123c",
+    header: "#4c0519",
+    headerText: "#fff1f2",
+  },
+] as const;
+export type MenuThemeId = (typeof MENU_THEMES)[number]["id"];
+
+export type MenuItem = { name: string; price: string; description?: string | undefined };
+export type MenuCategory = { name: string; items: MenuItem[] };
+export type QrMenu = {
+  name: string;
+  tagline?: string | undefined;
+  logoUrl?: string | undefined;
+  currency: MenuCurrency;
+  theme: MenuThemeId;
+  whatsapp?: string | undefined;
+  categories: MenuCategory[];
+};
+
+export const MAX_CATEGORIES = 12;
+export const MAX_ITEMS_PER_CATEGORY = 40;
+
+const clean = (v: unknown, max: number) =>
+  typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "";
+
+/** Keep only real categories/items, trim everything, cap sizes. */
+export type QrMenuInput = { [K in keyof QrMenu]?: QrMenu[K] | undefined };
+
+export function normalizeMenu(input: QrMenuInput | null | undefined): QrMenu {
+  const currency = MENU_CURRENCIES.includes(input?.currency as MenuCurrency)
+    ? (input!.currency as MenuCurrency)
+    : "AED";
+  const theme = MENU_THEMES.some((t) => t.id === input?.theme)
+    ? (input!.theme as MenuThemeId)
+    : "classic";
+  const categories = (Array.isArray(input?.categories) ? input!.categories : [])
+    .slice(0, MAX_CATEGORIES)
+    .map((cat) => ({
+      name: clean(cat?.name, 60) || "Menu",
+      items: (Array.isArray(cat?.items) ? cat.items : [])
+        .slice(0, MAX_ITEMS_PER_CATEGORY)
+        .map((item) => ({
+          name: clean(item?.name, 80),
+          price: clean(item?.price, 30),
+          ...(clean(item?.description, 160) ? { description: clean(item?.description, 160) } : {}),
+        }))
+        .filter((item) => item.name),
+    }))
+    .filter((cat) => cat.items.length > 0);
+  const whatsapp = clean(input?.whatsapp, 24);
+  const logoUrl = clean(input?.logoUrl, 400);
+  return {
+    name: clean(input?.name, 80),
+    ...(clean(input?.tagline, 120) ? { tagline: clean(input?.tagline, 120) } : {}),
+    ...(logoUrl ? { logoUrl } : {}),
+    currency,
+    theme,
+    ...(whatsapp ? { whatsapp } : {}),
+    categories,
+  };
+}
+
+/** A menu is publishable with a name and at least one priced/named item. */
+export function menuProblems(menu: QrMenu): ("name" | "items")[] {
+  const problems: ("name" | "items")[] = [];
+  if (menu.name.length < 2) problems.push("name");
+  if (!menu.categories.some((c) => c.items.length > 0)) problems.push("items");
+  return problems;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+/** "25" -> "AED 25"; a price that already carries words/currency stays as typed. */
+export function formatPrice(price: string, currency: MenuCurrency): string {
+  const p = price.trim();
+  if (!p) return "";
+  return /^[\d][\d.,\s]*$/.test(p) ? `${currency} ${p}` : p;
+}
+
+/** wa.me link from a typed number, or null when it cannot be one. */
+export function whatsappLink(number: string | undefined, restaurant: string): string | null {
+  const digits = (number ?? "").replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+  const text = encodeURIComponent(
+    `Assalam o alaikum! Main ${restaurant} se order karna chahta hun.`,
+  );
+  return `https://wa.me/${digits}?text=${text}`;
+}
+
+/** Standalone, script-free menu page (safe under the /s/ CSP sandbox). */
+export function renderMenuHtml(raw: QrMenuInput): string {
+  const menu = normalizeMenu(raw);
+  const theme = MENU_THEMES.find((t) => t.id === menu.theme) ?? MENU_THEMES[0];
+  const name = escapeHtml(menu.name || "Menu");
+  const order = whatsappLink(menu.whatsapp, menu.name || "restaurant");
+  const logo =
+    menu.logoUrl && /^https:\/\/[\w.-]+(?::\d+)?\/[\w\-./%~]*$/.test(menu.logoUrl)
+      ? `<img class="logo" src="${escapeHtml(menu.logoUrl)}" alt="${name} logo">`
+      : "";
+  const sections = menu.categories
+    .map(
+      (cat) => `
+    <section>
+      <h2>${escapeHtml(cat.name)}</h2>
+      <ul>
+        ${cat.items
+          .map(
+            (item) => `<li>
+          <div class="row"><span class="item">${escapeHtml(item.name)}</span><span class="dots"></span><span class="price">${escapeHtml(formatPrice(item.price, menu.currency))}</span></div>
+          ${item.description ? `<p class="desc">${escapeHtml(item.description)}</p>` : ""}
+        </li>`,
+          )
+          .join("")}
+      </ul>
+    </section>`,
+    )
+    .join("");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name} — Menu</title>
+<meta name="description" content="${name} menu — scan, dekho, order karo.">
+<style>
+  *{box-sizing:border-box} body{margin:0;background:${theme.bg};color:${theme.text};font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{background:${theme.header};color:${theme.headerText};text-align:center;padding:34px 20px 26px}
+  .logo{width:84px;height:84px;object-fit:cover;border-radius:50%;border:3px solid ${theme.accent};background:#fff}
+  h1{margin:10px 0 4px;font-size:30px;line-height:1.15} .tag{margin:0;opacity:.85;font-size:15px}
+  main{max-width:560px;margin:0 auto;padding:8px 16px 110px}
+  section{background:${theme.surface};border-radius:18px;padding:18px 18px 8px;margin-top:16px;box-shadow:0 2px 14px rgba(0,0,0,.07)}
+  h2{margin:0 0 6px;font-size:19px;color:${theme.accent};letter-spacing:.02em}
+  ul{list-style:none;margin:0;padding:0} li{padding:10px 0;border-top:1px dashed ${theme.muted}55}
+  li:first-child{border-top:none}
+  .row{display:flex;align-items:baseline;gap:8px} .item{font-weight:600;font-size:16px}
+  .dots{flex:1;border-bottom:2px dotted ${theme.muted}88;transform:translateY(-3px)}
+  .price{font-weight:700;color:${theme.accent};white-space:nowrap}
+  .desc{margin:3px 0 0;color:${theme.muted};font-size:13.5px;line-height:1.45}
+  .order{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;display:block;text-align:center;
+    background:#25d366;color:#06351a;font-weight:800;font-size:17px;text-decoration:none;padding:15px;border-radius:999px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  footer{text-align:center;color:${theme.muted};font-size:12.5px;padding:22px 16px 6px}
+  footer a{color:${theme.accent};text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  ${logo}
+  <h1>${name}</h1>
+  ${menu.tagline ? `<p class="tag">${escapeHtml(menu.tagline)}</p>` : ""}
+</header>
+<main>${sections || `<section><p class="desc">Menu jald aa raha hai.</p></section>`}</main>
+${order ? `<a class="order" href="${order}" target="_blank" rel="noopener">WhatsApp par Order Karo</a>` : ""}
+<footer>Menu banaya gaya <a href="https://noquitai.com" target="_blank" rel="noopener">NO QUIT AI</a> se</footer>
+</body>
+</html>`;
+}

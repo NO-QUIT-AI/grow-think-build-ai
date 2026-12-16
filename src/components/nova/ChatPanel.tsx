@@ -14,6 +14,7 @@ import type { StudioContext } from "@/lib/studio-edit";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowUp,
   Brain,
@@ -91,7 +92,7 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-website_finish": "toolWebsite",
 };
 
-const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
+const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionQrMenu", "chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
 
 // Guide Agent quick actions: hover tooltip + click par Genesis guide message.
 // Naya guided button = bas yahan ek entry add karo.
@@ -1053,11 +1054,16 @@ function ChatThread({
             <div className="mt-4 flex flex-wrap gap-2">
                {SUGGESTION_KEYS.map((key) => {
                  const suggestion = t(key);
+                 const chipClass = "rounded-full border border-border bg-secondary px-3 py-1.5 text-xs text-secondary-foreground transition-colors hover:border-primary";
+                 // The QR menu chip opens the tool itself instead of asking the AI.
+                 if (key === "chatSuggestionQrMenu") return (
+                   <Link key={key} to="/qr-menu-maker" className={chipClass}>{suggestion}</Link>
+                 );
                   return (
                 <button
                    key={key}
                   onClick={() => submit(suggestion)}
-                  className="rounded-full border border-border bg-secondary px-3 py-1.5 text-xs text-secondary-foreground transition-colors hover:border-primary"
+                  className={chipClass}
                 >
                   {suggestion}
                 </button>

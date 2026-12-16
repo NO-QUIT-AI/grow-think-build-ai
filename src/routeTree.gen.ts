@@ -39,6 +39,7 @@ import { Route as AuthenticatedCvRouteImport } from './routes/_authenticated/cv'
 import { Route as AuthenticatedEarnRouteImport } from './routes/_authenticated/earn'
 import { Route as AuthenticatedGithubConnectRouteImport } from './routes/_authenticated/github-connect'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
+import { Route as AuthenticatedQrMenuMakerRouteImport } from './routes/_authenticated/qr-menu-maker'
 import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/scout'
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
@@ -234,6 +235,12 @@ const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedQrMenuMakerRoute =
+  AuthenticatedQrMenuMakerRouteImport.update({
+    id: '/qr-menu-maker',
+    path: '/qr-menu-maker',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedScoutRoute = AuthenticatedScoutRouteImport.update({
   id: '/scout',
   path: '/scout',
@@ -492,6 +499,7 @@ export interface FileRoutesByFullPath {
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
@@ -567,6 +575,7 @@ export interface FileRoutesByTo {
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
@@ -644,6 +653,7 @@ export interface FileRoutesById {
   '/_authenticated/earn': typeof AuthenticatedEarnRoute
   '/_authenticated/github-connect': typeof AuthenticatedGithubConnectRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
+  '/_authenticated/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/_authenticated/scout': typeof AuthenticatedScoutRoute
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
@@ -721,6 +731,7 @@ export interface FileRouteTypes {
     | '/earn'
     | '/github-connect'
     | '/messages'
+    | '/qr-menu-maker'
     | '/scout'
     | '/security-center'
     | '/studio'
@@ -796,6 +807,7 @@ export interface FileRouteTypes {
     | '/earn'
     | '/github-connect'
     | '/messages'
+    | '/qr-menu-maker'
     | '/scout'
     | '/security-center'
     | '/studio'
@@ -872,6 +884,7 @@ export interface FileRouteTypes {
     | '/_authenticated/earn'
     | '/_authenticated/github-connect'
     | '/_authenticated/messages'
+    | '/_authenticated/qr-menu-maker'
     | '/_authenticated/scout'
     | '/_authenticated/security-center'
     | '/_authenticated/studio'
@@ -1188,6 +1201,13 @@ declare module '@tanstack/react-router' {
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof AuthenticatedMessagesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/qr-menu-maker': {
+      id: '/_authenticated/qr-menu-maker'
+      path: '/qr-menu-maker'
+      fullPath: '/qr-menu-maker'
+      preLoaderRoute: typeof AuthenticatedQrMenuMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/scout': {
@@ -1509,6 +1529,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEarnRoute: typeof AuthenticatedEarnRoute
   AuthenticatedGithubConnectRoute: typeof AuthenticatedGithubConnectRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
+  AuthenticatedQrMenuMakerRoute: typeof AuthenticatedQrMenuMakerRoute
   AuthenticatedScoutRoute: typeof AuthenticatedScoutRoute
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
@@ -1528,6 +1549,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEarnRoute: AuthenticatedEarnRoute,
   AuthenticatedGithubConnectRoute: AuthenticatedGithubConnectRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
+  AuthenticatedQrMenuMakerRoute: AuthenticatedQrMenuMakerRoute,
   AuthenticatedScoutRoute: AuthenticatedScoutRoute,
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
