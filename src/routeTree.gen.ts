@@ -82,6 +82,7 @@ import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as AuthenticatedAdminAdsRouteImport } from './routes/_authenticated/admin.ads'
 import { Route as AuthenticatedAdminLibraryRouteImport } from './routes/_authenticated/admin.library'
 import { Route as AuthenticatedAdminOwnerRouteImport } from './routes/_authenticated/admin.owner'
+import { Route as AuthenticatedAdminRekeyRouteImport } from './routes/_authenticated/admin.rekey'
 import { Route as AuthenticatedCallRoomIdRouteImport } from './routes/_authenticated/call.$roomId'
 import { Route as ApiMindThinkRouteImport } from './routes/api/mind/think'
 import { Route as ApiPublicAccountDeletionRouteImport } from './routes/api/public/account-deletion'
@@ -466,6 +467,11 @@ const AuthenticatedAdminOwnerRoute = AuthenticatedAdminOwnerRouteImport.update({
   path: '/admin/owner',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminRekeyRoute = AuthenticatedAdminRekeyRouteImport.update({
+  id: '/admin/rekey',
+  path: '/admin/rekey',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCallRoomIdRoute = AuthenticatedCallRoomIdRouteImport.update({
   id: '/call/$roomId',
   path: '/call/$roomId',
@@ -583,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
+  '/admin/rekey': typeof AuthenticatedAdminRekeyRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
   '/api/mind/think': typeof ApiMindThinkRoute
   '/api/public/account-deletion': typeof ApiPublicAccountDeletionRoute
@@ -665,6 +672,7 @@ export interface FileRoutesByTo {
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
+  '/admin/rekey': typeof AuthenticatedAdminRekeyRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
   '/api/mind/think': typeof ApiMindThinkRoute
   '/api/public/account-deletion': typeof ApiPublicAccountDeletionRoute
@@ -749,6 +757,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/ads': typeof AuthenticatedAdminAdsRoute
   '/_authenticated/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/_authenticated/admin/owner': typeof AuthenticatedAdminOwnerRoute
+  '/_authenticated/admin/rekey': typeof AuthenticatedAdminRekeyRoute
   '/_authenticated/call/$roomId': typeof AuthenticatedCallRoomIdRoute
   '/api/mind/think': typeof ApiMindThinkRoute
   '/api/public/account-deletion': typeof ApiPublicAccountDeletionRoute
@@ -833,6 +842,7 @@ export interface FileRouteTypes {
     | '/admin/ads'
     | '/admin/library'
     | '/admin/owner'
+    | '/admin/rekey'
     | '/call/$roomId'
     | '/api/mind/think'
     | '/api/public/account-deletion'
@@ -915,6 +925,7 @@ export interface FileRouteTypes {
     | '/admin/ads'
     | '/admin/library'
     | '/admin/owner'
+    | '/admin/rekey'
     | '/call/$roomId'
     | '/api/mind/think'
     | '/api/public/account-deletion'
@@ -998,6 +1009,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/ads'
     | '/_authenticated/admin/library'
     | '/_authenticated/admin/owner'
+    | '/_authenticated/admin/rekey'
     | '/_authenticated/call/$roomId'
     | '/api/mind/think'
     | '/api/public/account-deletion'
@@ -1582,6 +1594,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminOwnerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/rekey': {
+      id: '/_authenticated/admin/rekey'
+      path: '/admin/rekey'
+      fullPath: '/admin/rekey'
+      preLoaderRoute: typeof AuthenticatedAdminRekeyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/call/$roomId': {
       id: '/_authenticated/call/$roomId'
       path: '/call/$roomId'
@@ -1663,6 +1682,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
   AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
+  AuthenticatedAdminRekeyRoute: typeof AuthenticatedAdminRekeyRoute
   AuthenticatedCallRoomIdRoute: typeof AuthenticatedCallRoomIdRoute
 }
 
@@ -1688,6 +1708,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
   AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,
+  AuthenticatedAdminRekeyRoute: AuthenticatedAdminRekeyRoute,
   AuthenticatedCallRoomIdRoute: AuthenticatedCallRoomIdRoute,
 }
 
