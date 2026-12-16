@@ -4,6 +4,7 @@ import { convertToModelMessages, type UIMessage } from 'ai';
 import { currentTask, repairHistory, canContinueTool, restoreChunks } from './chat-recovery';
 import { createChunkAssembler } from './build-chunks';
 import { applyProjectLogo } from './project-logo';
+import { applyProjectImage, shouldUseProjectImage } from './project-image';
 const user = (text: string): UIMessage => ({ id: text, role: 'user', parts: [{ type: 'text', text }] });
 test('Continue targets portfolio, not earlier security audit', () => {
   assert.equal(currentTask([user('Security audit'), user('Build complete portfolio website'), user('???'), user('Continue')])[0]?.id, 'Build complete portfolio website');
@@ -38,4 +39,23 @@ test('logo uses exact uploaded bytes in header and favicon', () => {
 });
 test('unsafe external image references are not accepted as a project logo', () => {
   assert.throws(() => applyProjectLogo('<html/>','https://example.com/other.png'));
+});
+test('project image placeholder preserves the exact uploaded bytes without making it a favicon', () => {
+  const image = 'data:image/png;base64,aGVsbG8=';
+  const result = applyProjectImage('<html><head></head><body><main><img src="PROJECT_IMAGE_URL"></main></body></html>', image);
+  assert.equal(result.split(image).length, 2);
+  assert.ok(!result.includes('PROJECT_IMAGE_URL'));
+  assert.ok(!result.includes('rel="icon"'));
+});
+test('project image is inserted into main when the model omits its placeholder', () => {
+  const image = 'data:image/webp;base64,aGVsbG8=';
+  const result = applyProjectImage('<html><body><main><h1>Shop</h1></main></body></html>', image);
+  assert.ok(result.includes(`<main><img src="${image}"`));
+  assert.ok(result.includes('<h1>Shop</h1>'));
+});
+test('only build or placement requests turn an attachment into a project asset', () => {
+  assert.equal(shouldUseProjectImage('Is image ko mere project mein lagao'), true);
+  assert.equal(shouldUseProjectImage('Build a website and include this photo'), true);
+  assert.equal(shouldUseProjectImage('Analyze this website screenshot'), false);
+  assert.equal(shouldUseProjectImage('Edit this photo'), false);
 });

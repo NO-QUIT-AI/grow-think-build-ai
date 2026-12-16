@@ -1297,6 +1297,7 @@ function ChatThread({
           <Button
             type="submit"
             size="icon"
+            aria-label={t("sendMessage")}
             disabled={busy || editing || (!attached && !input.trim())}
             className="glow mr-12 shrink-0"
           >
