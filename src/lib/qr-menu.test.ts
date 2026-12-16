@@ -145,3 +145,75 @@ test("renderMenuHtml rejects unsafe item photo urls and bad emails", () => {
   assert.equal(/<script/i.test(html), false);
   assert.equal(html.includes('class="dish" src'), false);
 });
+
+import { isMenuShop, SHOP_TYPES, shopDefaultCategories, shopTypeConfig } from "./qr-menu";
+
+test("shop types cover every shop Imran named, with starter categories", () => {
+  assert.deepEqual(
+    SHOP_TYPES.map((t) => t.id),
+    ["restaurant", "grocery", "cloth", "furniture", "cars", "electronics", "salon", "general"],
+  );
+  assert.deepEqual(
+    shopDefaultCategories("grocery").map((c) => c.name),
+    ["Atta / Rice", "Daal / Oil", "Drinks"],
+  );
+  assert.deepEqual(
+    shopDefaultCategories("cloth").map((c) => c.name),
+    ["Bedsheets", "Suits", "Shirts"],
+  );
+  assert.deepEqual(
+    shopDefaultCategories("furniture").map((c) => c.name),
+    ["Sofa", "Bed", "Table"],
+  );
+  assert.equal(shopDefaultCategories("restaurant")[0]?.itemCount, 2);
+  assert.equal(shopTypeConfig("cars").itemExample, "Toyota Corolla 2021");
+  assert.equal(shopTypeConfig("nope").id, "restaurant");
+  assert.equal(isMenuShop("restaurant"), true);
+  assert.equal(isMenuShop("grocery"), false);
+  assert.equal(isMenuShop(undefined), true);
+});
+
+test("normalizeMenu defaults old data (no shopType) to restaurant, keeps valid types", () => {
+  assert.equal(normalizeMenu(sample).shopType, "restaurant");
+  assert.equal(normalizeMenu({ ...sample, shopType: "grocery" }).shopType, "grocery");
+  // @ts-expect-error old/garbage blueprint values must not break normalize
+  assert.equal(normalizeMenu({ ...sample, shopType: "spaceship" }).shopType, "restaurant");
+  const unnamed = normalizeMenu({
+    shopType: "cloth",
+    name: "City Cloth",
+    categories: [{ name: "", items: [{ name: "Bedsheet", price: "2500" }] }],
+  });
+  assert.equal(unnamed.categories[0]?.name, "Products");
+});
+
+test("renderMenuHtml says Catalog for shops, Menu for restaurants", () => {
+  const grocery = renderMenuHtml({
+    shopType: "grocery",
+    name: "Al Noor Grocery",
+    whatsapp: "+971 50 123 4567",
+    categories: [
+      {
+        name: "Atta / Rice",
+        items: [
+          {
+            name: "Basmati Rice 5kg",
+            price: "32",
+            photoUrl: "https://cdn.example.com/images/u1/rice.jpg",
+          },
+        ],
+      },
+    ],
+  });
+  assert.match(grocery, /<title>Al Noor Grocery — Catalog<\/title>/);
+  assert.match(grocery, /🛒 Catalog/);
+  assert.match(grocery, /Catalog banaya gaya/);
+  assert.match(grocery, /Basmati Rice 5kg/);
+  assert.match(grocery, /class="dish" src="https:\/\/cdn\.example\.com\/images\/u1\/rice\.jpg"/);
+  assert.match(grocery, /WhatsApp par Order Karo/);
+  assert.equal(grocery.includes("— Menu"), false);
+
+  const restaurant = renderMenuHtml(sample);
+  assert.match(restaurant, /<title>Bella Roma — Menu<\/title>/);
+  assert.match(restaurant, /🍽️ Menu/);
+  assert.match(restaurant, /Menu banaya gaya/);
+});

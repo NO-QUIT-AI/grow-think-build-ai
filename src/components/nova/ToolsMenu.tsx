@@ -94,7 +94,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "cvs": onClose(); void navigate({ to: "/cv" }); return;
       case "templates": onClose(); void navigate({ to: "/template-studio" }); return;
       case "website-maker": onClose(); void navigate({ to: "/website-maker" }); return;
-      case "qr-menu": onClose(); void navigate({ to: "/qr-menu-maker" }); return;
+      case "qr-menu": onClose(); void navigate({ to: "/qr-shop-maker" }); return;
       case "whatsapp-order": onClose(); void navigate({ to: "/whatsapp-order-maker" }); return;
       case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "business-card": onClose(); void navigate({ to: "/business-card-maker" }); return;

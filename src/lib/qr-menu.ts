@@ -1,6 +1,8 @@
-/** QR Menu Maker: pure menu data shaping + standalone menu page HTML.
- * No AI, no database here — the publish server function stores the rendered
- * HTML as a normal website build so /s/<slug> and publish_build serve it. */
+/** QR Shop Maker (ex QR Menu Maker): pure catalog data shaping + standalone
+ * catalog page HTML for every shop type — restaurant menu, grocery, cloth,
+ * furniture, cars, electronics, salon, general shop. No AI, no database
+ * here — the publish server function stores the rendered HTML as a normal
+ * website build so /s/<slug> and publish_build serve it. */
 
 export const MENU_CURRENCIES = ["AED", "PKR", "INR", "USD", "SAR"] as const;
 export type MenuCurrency = (typeof MENU_CURRENCIES)[number];
@@ -68,11 +70,114 @@ export type MenuItem = {
   name: string;
   price: string;
   description?: string | undefined;
-  /** User-uploaded dish photo (own R2 upload, validated server-side). */
+  /** User-uploaded item photo (own R2 upload, validated server-side). */
   photoUrl?: string | undefined;
 };
 export type MenuCategory = { name: string; items: MenuItem[] };
+
+/** Every shop type the catalog maker serves. Restaurant keeps menu wording;
+ * the rest get catalog/products wording. Examples are language-neutral
+ * Roman/English shop words, shown as placeholders/default categories. */
+export const SHOP_TYPES = [
+  {
+    id: "restaurant",
+    emoji: "🍽️",
+    theme: "classic",
+    nameExample: "Bella Roma Restaurant",
+    taglineExample: "Garam khana, tez service",
+    itemExample: "Chicken Tikka Pizza",
+    detailExample: "Spicy chicken, mozzarella",
+    categories: ["Pizza", "Drinks"],
+  },
+  {
+    id: "grocery",
+    emoji: "🛒",
+    theme: "fresh",
+    nameExample: "Al Noor Grocery Store",
+    taglineExample: "Roz ki cheezein, sahi rate par",
+    itemExample: "Basmati Rice 5kg",
+    detailExample: "Premium quality, home delivery",
+    categories: ["Atta / Rice", "Daal / Oil", "Drinks"],
+  },
+  {
+    id: "cloth",
+    emoji: "👕",
+    theme: "rose",
+    nameExample: "City Cloth House",
+    taglineExample: "Naye designs har haftay",
+    itemExample: "Cotton Bedsheet Double",
+    detailExample: "King size, 4 pillow covers",
+    categories: ["Bedsheets", "Suits", "Shirts"],
+  },
+  {
+    id: "furniture",
+    emoji: "🛋️",
+    theme: "royal",
+    nameExample: "Royal Furniture",
+    taglineExample: "Mazboot furniture, ghar tak delivery",
+    itemExample: "5-Seater Sofa Set",
+    detailExample: "Velvet fabric, 2 saal warranty",
+    categories: ["Sofa", "Bed", "Table"],
+  },
+  {
+    id: "cars",
+    emoji: "🚗",
+    theme: "night",
+    nameExample: "Al Madina Motors",
+    taglineExample: "Saaf gaariyan, asaan qistein",
+    itemExample: "Toyota Corolla 2021",
+    detailExample: "45,000 km, automatic, full option",
+    categories: ["Cars", "SUV / 4x4"],
+  },
+  {
+    id: "electronics",
+    emoji: "📱",
+    theme: "night",
+    nameExample: "Star Electronics",
+    taglineExample: "Original cheezein, warranty ke saath",
+    itemExample: "Samsung Galaxy A55",
+    detailExample: "256GB, 1 saal warranty",
+    categories: ["Mobile", "TV", "Fridge / AC"],
+  },
+  {
+    id: "salon",
+    emoji: "💇",
+    theme: "rose",
+    nameExample: "Glow Salon & Spa",
+    taglineExample: "Appointment ke liye WhatsApp karo",
+    itemExample: "Haircut + Beard",
+    detailExample: "30 minute, experienced barber",
+    categories: ["Hair", "Facial / Skin"],
+  },
+  {
+    id: "general",
+    emoji: "🏪",
+    theme: "classic",
+    nameExample: "Imran General Store",
+    taglineExample: "Har cheez ek hi dukaan par",
+    itemExample: "Product ka naam",
+    detailExample: "Chhoti si detail",
+    categories: ["Products"],
+  },
+] as const;
+export type ShopTypeId = (typeof SHOP_TYPES)[number]["id"];
+export type ShopTypeConfig = (typeof SHOP_TYPES)[number];
+
+export function shopTypeConfig(id: string | undefined): ShopTypeConfig {
+  return SHOP_TYPES.find((t) => t.id === id) ?? SHOP_TYPES[0];
+}
+/** Restaurant pages say "Menu"; every other shop says "Catalog". */
+export const isMenuShop = (id: string | undefined) => shopTypeConfig(id).id === "restaurant";
+
+/** Starter categories for a shop type (blank items; first category gets two
+ * rows so the owner sees how adding items works). */
+export function shopDefaultCategories(id: string | undefined) {
+  return shopTypeConfig(id).categories.map((name, i) => ({ name, itemCount: i === 0 ? 2 : 1 }));
+}
+
 export type QrMenu = {
+  /** Old blueprints have no shopType; normalize defaults them to restaurant. */
+  shopType: ShopTypeId;
   name: string;
   tagline?: string | undefined;
   logoUrl?: string | undefined;
@@ -93,6 +198,7 @@ const clean = (v: unknown, max: number) =>
 export type QrMenuInput = { [K in keyof QrMenu]?: QrMenu[K] | undefined };
 
 export function normalizeMenu(input: QrMenuInput | null | undefined): QrMenu {
+  const shopType = shopTypeConfig(input?.shopType).id;
   const currency = MENU_CURRENCIES.includes(input?.currency as MenuCurrency)
     ? (input!.currency as MenuCurrency)
     : "AED";
@@ -102,7 +208,7 @@ export function normalizeMenu(input: QrMenuInput | null | undefined): QrMenu {
   const categories = (Array.isArray(input?.categories) ? input!.categories : [])
     .slice(0, MAX_CATEGORIES)
     .map((cat) => ({
-      name: clean(cat?.name, 60) || "Menu",
+      name: clean(cat?.name, 60) || (isMenuShop(shopType) ? "Menu" : "Products"),
       items: (Array.isArray(cat?.items) ? cat.items : [])
         .slice(0, MAX_ITEMS_PER_CATEGORY)
         .map((item) => ({
@@ -119,6 +225,7 @@ export function normalizeMenu(input: QrMenuInput | null | undefined): QrMenu {
   const email = isValidEmail(emailRaw) ? emailRaw : "";
   const logoUrl = clean(input?.logoUrl, 400);
   return {
+    shopType,
     name: clean(input?.name, 80),
     ...(clean(input?.tagline, 120) ? { tagline: clean(input?.tagline, 120) } : {}),
     ...(logoUrl ? { logoUrl } : {}),
@@ -165,21 +272,21 @@ export function safeImageUrl(url: string | undefined): string | null {
 }
 
 /** wa.me link from a typed number, or null when it cannot be one. */
-export function whatsappLink(number: string | undefined, restaurant: string): string | null {
+export function whatsappLink(number: string | undefined, shop: string): string | null {
   const digits = (number ?? "").replace(/\D/g, "");
   if (digits.length < 7 || digits.length > 15) return null;
-  const text = encodeURIComponent(
-    `Assalam o alaikum! Main ${restaurant} se order karna chahta hun.`,
-  );
+  const text = encodeURIComponent(`Assalam o alaikum! Main ${shop} se order karna chahta hun.`);
   return `https://wa.me/${digits}?text=${text}`;
 }
 
-/** Standalone, script-free menu page (safe under the /s/ CSP sandbox). */
+/** Standalone, script-free catalog page (safe under the /s/ CSP sandbox).
+ * Restaurant shops say "Menu", every other shop says "Catalog". */
 export function renderMenuHtml(raw: QrMenuInput): string {
   const menu = normalizeMenu(raw);
   const theme = MENU_THEMES.find((t) => t.id === menu.theme) ?? MENU_THEMES[0];
-  const name = escapeHtml(menu.name || "Menu");
-  const order = whatsappLink(menu.whatsapp, menu.name || "restaurant");
+  const kind = isMenuShop(menu.shopType) ? "Menu" : "Catalog";
+  const name = escapeHtml(menu.name || kind);
+  const order = whatsappLink(menu.whatsapp, menu.name || "shop");
   const logoUrl = safeImageUrl(menu.logoUrl);
   const logo = logoUrl ? `<img class="logo" src="${escapeHtml(logoUrl)}" alt="${name} logo">` : "";
   const phoneDigits = (menu.whatsapp ?? "").replace(/\D/g, "");
@@ -218,13 +325,15 @@ export function renderMenuHtml(raw: QrMenuInput): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${name} — Menu</title>
-<meta name="description" content="${name} menu — scan, dekho, order karo.">
+<title>${name} — ${kind}</title>
+<meta name="description" content="${name} ${kind.toLowerCase()} — scan, dekho, order karo.">
 <style>
   *{box-sizing:border-box} body{margin:0;background:${theme.bg};color:${theme.text};font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   header{background:${theme.header};color:${theme.headerText};text-align:center;padding:34px 20px 26px}
   .logo{width:84px;height:84px;object-fit:cover;border-radius:50%;border:3px solid ${theme.accent};background:#fff}
   h1{margin:10px 0 4px;font-size:30px;line-height:1.15} .tag{margin:0;opacity:.85;font-size:15px}
+  .kind{display:inline-block;margin:10px 0 0;padding:4px 14px;border:1.5px solid ${theme.accent};
+    border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
   main{max-width:560px;margin:0 auto;padding:8px 16px 110px}
   section{background:${theme.surface};border-radius:18px;padding:18px 18px 8px;margin-top:16px;box-shadow:0 2px 14px rgba(0,0,0,.07)}
   h2{margin:0 0 6px;font-size:19px;color:${theme.accent};letter-spacing:.02em}
@@ -252,11 +361,12 @@ export function renderMenuHtml(raw: QrMenuInput): string {
   ${logo}
   <h1>${name}</h1>
   ${menu.tagline ? `<p class="tag">${escapeHtml(menu.tagline)}</p>` : ""}
+  <p class="kind">${shopTypeConfig(menu.shopType).emoji} ${kind}</p>
   ${contact ? `<div class="contact">${contact}</div>` : ""}
 </header>
-<main>${sections || `<section><p class="desc">Menu jald aa raha hai.</p></section>`}</main>
+<main>${sections || `<section><p class="desc">${kind} jald aa raha hai.</p></section>`}</main>
 ${order ? `<a class="order" href="${order}" target="_blank" rel="noopener">WhatsApp par Order Karo</a>` : ""}
-<footer>Menu banaya gaya <a href="https://noquitai.com" target="_blank" rel="noopener">NO QUIT AI</a> se</footer>
+<footer>${kind} banaya gaya <a href="https://noquitai.com" target="_blank" rel="noopener">NO QUIT AI</a> se</footer>
 </body>
 </html>`;
 }

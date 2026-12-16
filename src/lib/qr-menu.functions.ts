@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  isMenuShop,
   MAX_CATEGORIES,
   MAX_ITEMS_PER_CATEGORY,
   MENU_CURRENCIES,
@@ -11,13 +12,17 @@ import {
   menuProblems,
   normalizeMenu,
   renderMenuHtml,
+  SHOP_TYPES,
   type MenuThemeId,
 } from "./qr-menu";
 
 const themeIds = MENU_THEMES.map((t) => t.id) as [string, ...string[]];
 
+const shopTypeIds = SHOP_TYPES.map((t) => t.id) as [string, ...string[]];
+
 /**
- * Publishes a QR menu as a normal website build: rendered HTML goes into
+ * Publishes a QR shop catalog (restaurant menu or any shop's products) as a
+ * normal website build: rendered HTML goes into
  * memories (project_type "website") and publish_build gives it the public
  * /s/<slug> link, exactly like chat/Studio builds. No AI, no new tables.
  * The logo and every item photo must be the caller's own R2 upload
@@ -28,6 +33,8 @@ export const publishQrMenuFn = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z
       .object({
+        // Optional so older clients/blueprints keep working (restaurant).
+        shopType: z.enum(shopTypeIds).optional(),
         name: z.string().trim().min(2).max(80),
         tagline: z.string().max(120).optional(),
         logoUrl: z.string().max(400).optional(),
@@ -60,6 +67,7 @@ export const publishQrMenuFn = createServerFn({ method: "POST" })
     const { ownPhoto } = await import("./site-maker.server");
     const menu = normalizeMenu({
       ...data,
+      shopType: data.shopType as (typeof SHOP_TYPES)[number]["id"] | undefined,
       theme: data.theme as MenuThemeId,
       logoUrl: ownPhoto(data.logoUrl, context.userId) ?? undefined,
       categories: data.categories.map((cat) => ({
@@ -74,12 +82,13 @@ export const publishQrMenuFn = createServerFn({ method: "POST" })
     });
     if (menuProblems(menu).length > 0) return { saved: false as const };
     const html = renderMenuHtml(menu);
-    const summary = `QR menu — ${menu.categories.reduce((n, c) => n + c.items.length, 0)} items`;
+    const kind = isMenuShop(menu.shopType) ? "QR menu" : "QR catalog";
+    const summary = `${kind} — ${menu.categories.reduce((n, c) => n + c.items.length, 0)} items`;
     const { data: memory, error } = await supabase
       .from("memories")
       .insert({
         user_id: context.userId,
-        prompt: `${menu.name}: QR Menu`,
+        prompt: `${menu.name}: ${kind}`,
         project_type: "website",
         code: html,
         summary,

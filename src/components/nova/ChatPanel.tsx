@@ -1061,9 +1061,9 @@ function ChatThread({
                {SUGGESTION_KEYS.map((key) => {
                  const suggestion = t(key);
                  const chipClass = "rounded-full border border-border bg-secondary px-3 py-1.5 text-xs text-secondary-foreground transition-colors hover:border-primary";
-                 // The QR menu chip opens the tool itself instead of asking the AI.
+                 // The QR shop chip opens the tool itself instead of asking the AI.
                  if (key === "chatSuggestionQrMenu") return (
-                   <Link key={key} to="/qr-menu-maker" className={chipClass}>{suggestion}</Link>
+                   <Link key={key} to="/qr-shop-maker" className={chipClass}>{suggestion}</Link>
                  );
                  if (key === "chatSuggestionWhatsappOrder") return (
                    <Link key={key} to="/whatsapp-order-maker" className={chipClass}>{suggestion}</Link>

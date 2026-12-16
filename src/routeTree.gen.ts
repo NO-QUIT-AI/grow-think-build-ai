@@ -42,6 +42,7 @@ import { Route as AuthenticatedGithubConnectRouteImport } from './routes/_authen
 import { Route as AuthenticatedInvoiceMakerRouteImport } from './routes/_authenticated/invoice-maker'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedQrMenuMakerRouteImport } from './routes/_authenticated/qr-menu-maker'
+import { Route as AuthenticatedQrShopMakerRouteImport } from './routes/_authenticated/qr-shop-maker'
 import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/scout'
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
@@ -254,6 +255,12 @@ const AuthenticatedQrMenuMakerRoute =
   AuthenticatedQrMenuMakerRouteImport.update({
     id: '/qr-menu-maker',
     path: '/qr-menu-maker',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedQrShopMakerRoute =
+  AuthenticatedQrShopMakerRouteImport.update({
+    id: '/qr-shop-maker',
+    path: '/qr-shop-maker',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedScoutRoute = AuthenticatedScoutRouteImport.update({
@@ -523,6 +530,7 @@ export interface FileRoutesByFullPath {
   '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
+  '/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
@@ -602,6 +610,7 @@ export interface FileRoutesByTo {
   '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
+  '/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
@@ -683,6 +692,7 @@ export interface FileRoutesById {
   '/_authenticated/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
+  '/_authenticated/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/_authenticated/scout': typeof AuthenticatedScoutRoute
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
@@ -764,6 +774,7 @@ export interface FileRouteTypes {
     | '/invoice-maker'
     | '/messages'
     | '/qr-menu-maker'
+    | '/qr-shop-maker'
     | '/scout'
     | '/security-center'
     | '/studio'
@@ -843,6 +854,7 @@ export interface FileRouteTypes {
     | '/invoice-maker'
     | '/messages'
     | '/qr-menu-maker'
+    | '/qr-shop-maker'
     | '/scout'
     | '/security-center'
     | '/studio'
@@ -923,6 +935,7 @@ export interface FileRouteTypes {
     | '/_authenticated/invoice-maker'
     | '/_authenticated/messages'
     | '/_authenticated/qr-menu-maker'
+    | '/_authenticated/qr-shop-maker'
     | '/_authenticated/scout'
     | '/_authenticated/security-center'
     | '/_authenticated/studio'
@@ -1263,6 +1276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedQrMenuMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/qr-shop-maker': {
+      id: '/_authenticated/qr-shop-maker'
+      path: '/qr-shop-maker'
+      fullPath: '/qr-shop-maker'
+      preLoaderRoute: typeof AuthenticatedQrShopMakerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/scout': {
       id: '/_authenticated/scout'
       path: '/scout'
@@ -1592,6 +1612,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInvoiceMakerRoute: typeof AuthenticatedInvoiceMakerRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedQrMenuMakerRoute: typeof AuthenticatedQrMenuMakerRoute
+  AuthenticatedQrShopMakerRoute: typeof AuthenticatedQrShopMakerRoute
   AuthenticatedScoutRoute: typeof AuthenticatedScoutRoute
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
@@ -1615,6 +1636,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInvoiceMakerRoute: AuthenticatedInvoiceMakerRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedQrMenuMakerRoute: AuthenticatedQrMenuMakerRoute,
+  AuthenticatedQrShopMakerRoute: AuthenticatedQrShopMakerRoute,
   AuthenticatedScoutRoute: AuthenticatedScoutRoute,
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
