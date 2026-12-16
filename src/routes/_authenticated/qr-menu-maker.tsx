@@ -60,11 +60,19 @@ export const Route = createFileRoute("/_authenticated/qr-menu-maker")({
   component: QrMenuMakerPage,
 });
 
-type ItemRow = { id: number; name: string; price: string; description: string };
+type ItemRow = {
+  id: number;
+  name: string;
+  price: string;
+  description: string;
+  photoUrl?: string | undefined;
+  photoBusy?: boolean | undefined;
+};
 type CategoryRow = { id: number; name: string; items: ItemRow[] };
 
-async function uploadLogo(file: File): Promise<string> {
-  const dataUrl = await compressToJpeg(file, 600);
+/** User's own photo -> compressed -> own R2 folder. No AI, no cost. */
+async function uploadImage(file: File, maxSide: number): Promise<string> {
+  const dataUrl = await compressToJpeg(file, maxSide);
   const blob = await (await fetch(dataUrl)).blob();
   const { data } = await supabase.auth.getSession();
   const response = await fetch("/api/r2-upload", {
@@ -86,9 +94,11 @@ function QrMenuMakerPage() {
   const ids = useId();
   const nextId = useRef(100);
   const logoInput = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoTarget = useRef<{ catId: number; itemId: number } | null>(null);
   const publishMenu = useServerFn(publishQrMenuFn);
 
-  const [form, setForm] = useState({ name: "", tagline: "", whatsapp: "" });
+  const [form, setForm] = useState({ name: "", tagline: "", whatsapp: "", email: "" });
   const [currency, setCurrency] = useState<MenuCurrency>("AED");
   const [theme, setTheme] = useState<MenuThemeId>("classic");
   const [logo, setLogo] = useState<{ state: "empty" | "busy" } | { state: "own"; url: string }>({
@@ -116,10 +126,19 @@ function QrMenuMakerPage() {
         name: form.name,
         tagline: form.tagline,
         whatsapp: form.whatsapp,
+        email: form.email,
         currency,
         theme,
         ...(logo.state === "own" ? { logoUrl: logo.url } : {}),
-        categories: categories.map((c) => ({ name: c.name, items: c.items })),
+        categories: categories.map((c) => ({
+          name: c.name,
+          items: c.items.map((i) => ({
+            name: i.name,
+            price: i.price,
+            description: i.description,
+            photoUrl: i.photoUrl,
+          })),
+        })),
       }),
     [form, currency, theme, logo, categories],
   );
@@ -159,10 +178,23 @@ function QrMenuMakerPage() {
     if (!file) return;
     setLogo({ state: "busy" });
     try {
-      setLogo({ state: "own", url: await uploadLogo(file) });
+      setLogo({ state: "own", url: await uploadImage(file, 600) });
     } catch {
       setLogo({ state: "empty" });
       toast.error(text.logoFailed);
+    }
+  };
+
+  const pickPhoto = async (file: File | undefined) => {
+    const target = photoTarget.current;
+    if (!file || !target) return;
+    setItem(target.catId, target.itemId, { photoBusy: true });
+    try {
+      const url = await uploadImage(file, 800);
+      setItem(target.catId, target.itemId, { photoUrl: url, photoBusy: false });
+    } catch {
+      setItem(target.catId, target.itemId, { photoBusy: false });
+      toast.error(text.photoFailed);
     }
   };
 
@@ -173,6 +205,7 @@ function QrMenuMakerPage() {
           name: menu.name,
           tagline: menu.tagline ?? "",
           whatsapp: menu.whatsapp ?? "",
+          email: menu.email ?? "",
           currency: menu.currency,
           theme: menu.theme,
           ...(menu.logoUrl ? { logoUrl: menu.logoUrl } : {}),
@@ -319,6 +352,18 @@ function QrMenuMakerPage() {
               />
             </div>
             <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-email`}>{text.emailLabel}</Label>
+              <Input
+                id={`${ids}-email`}
+                type="email"
+                dir="ltr"
+                maxLength={120}
+                placeholder={text.emailPlaceholder}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
               <Label htmlFor={`${ids}-currency`}>{text.currencyLabel}</Label>
               <select
                 id={`${ids}-currency`}
@@ -402,6 +447,18 @@ function QrMenuMakerPage() {
           </fieldset>
         </section>
 
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label={text.itemPhoto}
+          onChange={(e) => {
+            void pickPhoto(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+
         <section className={card}>
           <h2 className="font-display text-base font-semibold">{text.menuTitle}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{text.menuHint}</p>
@@ -484,6 +541,53 @@ function QrMenuMakerPage() {
                         value={item.description}
                         onChange={(e) => setItem(cat.id, item.id, { description: e.target.value })}
                       />
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background text-muted-foreground">
+                          {item.photoUrl ? (
+                            <img
+                              src={item.photoUrl}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : item.photoBusy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <ImagePlus className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">{text.itemPhoto}</p>
+                          <div className="mt-0.5 flex flex-wrap gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={item.photoBusy}
+                              onClick={() => {
+                                photoTarget.current = { catId: cat.id, itemId: item.id };
+                                photoInput.current?.click();
+                              }}
+                            >
+                              {item.photoBusy
+                                ? text.uploading
+                                : item.photoUrl
+                                  ? text.changePhoto
+                                  : text.addPhoto}
+                            </Button>
+                            {item.photoUrl ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`${text.removePhoto} ${itemIndex + 1}`}
+                                onClick={() => setItem(cat.id, item.id, { photoUrl: undefined })}
+                              >
+                                {text.removePhoto}
+                              </Button>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -543,7 +647,11 @@ function QrMenuMakerPage() {
         <Button
           size="lg"
           className="w-full"
-          disabled={publishing.isPending || logo.state === "busy"}
+          disabled={
+            publishing.isPending ||
+            logo.state === "busy" ||
+            categories.some((c) => c.items.some((i) => i.photoBusy))
+          }
           onClick={submit}
         >
           {publishing.isPending ? (

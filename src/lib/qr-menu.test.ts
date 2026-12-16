@@ -66,3 +66,82 @@ test("renderMenuHtml only embeds https logo urls", () => {
   const bad = renderMenuHtml({ ...sample, logoUrl: "javascript:alert(1)" });
   assert.equal(bad.includes("javascript:"), false);
 });
+
+test("normalizeMenu keeps item photos and a valid email, drops invalid email", () => {
+  const menu = normalizeMenu({
+    ...sample,
+    email: "  Bella.Roma@Gmail.com ",
+    categories: [
+      {
+        name: "Pizza",
+        items: [
+          {
+            name: "Chicken Tikka Pizza",
+            price: "35",
+            photoUrl: "https://cdn.example.com/images/u1/pizza.jpg",
+          },
+          { name: "Fries", price: "12" },
+        ],
+      },
+    ],
+  });
+  assert.equal(menu.email, "bella.roma@gmail.com");
+  assert.equal(
+    menu.categories[0]?.items[0]?.photoUrl,
+    "https://cdn.example.com/images/u1/pizza.jpg",
+  );
+  assert.equal(menu.categories[0]?.items[1]?.photoUrl, undefined);
+  assert.equal(normalizeMenu({ ...sample, email: "not-an-email" }).email, undefined);
+  assert.equal(normalizeMenu({ ...sample, email: "a@b" }).email, undefined);
+});
+
+test("renderMenuHtml shows dish photo layout, phone and mailto contact", () => {
+  const html = renderMenuHtml({
+    ...sample,
+    email: "bella.roma@gmail.com",
+    categories: [
+      {
+        name: "Pizza",
+        items: [
+          {
+            name: "Chicken Tikka Pizza",
+            price: "35",
+            description: "Spicy",
+            photoUrl: "https://cdn.example.com/images/u1/pizza.jpg",
+          },
+          { name: "Fries", price: "12" },
+        ],
+      },
+    ],
+  });
+  assert.match(
+    html,
+    /<li class="with-photo"><img class="dish" src="https:\/\/cdn\.example\.com\/images\/u1\/pizza\.jpg"/,
+  );
+  assert.match(html, /href="mailto:bella\.roma@gmail\.com"/);
+  assert.match(html, /href="tel:\+971501234567"/);
+  assert.match(html, /\+971 50 123 4567/);
+  // item without photo keeps plain layout
+  assert.match(html, /<li><div class="row"><span class="item">Fries<\/span>/);
+});
+
+test("renderMenuHtml rejects unsafe item photo urls and bad emails", () => {
+  const html = renderMenuHtml({
+    ...sample,
+    email: 'x@y.com"><script>alert(1)</script>',
+    categories: [
+      {
+        name: "Pizza",
+        items: [
+          { name: "Pizza", price: "35", photoUrl: "javascript:alert(1)" },
+          { name: "Burger", price: "20", photoUrl: "http://cdn.example.com/b.jpg" },
+        ],
+      },
+    ],
+  });
+  assert.equal(html.includes("javascript:"), false);
+  assert.equal(html.includes("http://cdn.example.com"), false);
+  assert.equal(html.includes("mailto:"), false);
+  assert.equal(/<script/i.test(html), false);
+  assert.equal(html.includes('class="dish" src'), false);
+});

@@ -20,7 +20,8 @@ const themeIds = MENU_THEMES.map((t) => t.id) as [string, ...string[]];
  * Publishes a QR menu as a normal website build: rendered HTML goes into
  * memories (project_type "website") and publish_build gives it the public
  * /s/<slug> link, exactly like chat/Studio builds. No AI, no new tables.
- * The logo must be the caller's own R2 upload (same rule as Website Maker).
+ * The logo and every item photo must be the caller's own R2 upload
+ * (same ownPhoto rule as Website Maker) — user photos, zero AI cost.
  */
 export const publishQrMenuFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -33,6 +34,7 @@ export const publishQrMenuFn = createServerFn({ method: "POST" })
         currency: z.enum(MENU_CURRENCIES),
         theme: z.enum(themeIds),
         whatsapp: z.string().max(24).optional(),
+        email: z.string().max(120).optional(),
         categories: z
           .array(
             z.object({
@@ -43,6 +45,7 @@ export const publishQrMenuFn = createServerFn({ method: "POST" })
                     name: z.string().max(80),
                     price: z.string().max(30),
                     description: z.string().max(160).optional(),
+                    photoUrl: z.string().max(400).optional(),
                   }),
                 )
                 .max(MAX_ITEMS_PER_CATEGORY),
@@ -59,6 +62,15 @@ export const publishQrMenuFn = createServerFn({ method: "POST" })
       ...data,
       theme: data.theme as MenuThemeId,
       logoUrl: ownPhoto(data.logoUrl, context.userId) ?? undefined,
+      categories: data.categories.map((cat) => ({
+        name: cat.name,
+        items: cat.items.map((item) => ({
+          name: item.name,
+          price: item.price,
+          description: item.description,
+          photoUrl: ownPhoto(item.photoUrl, context.userId) ?? undefined,
+        })),
+      })),
     });
     if (menuProblems(menu).length > 0) return { saved: false as const };
     const html = renderMenuHtml(menu);

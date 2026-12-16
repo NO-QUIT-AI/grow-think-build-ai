@@ -64,7 +64,13 @@ export const MENU_THEMES = [
 ] as const;
 export type MenuThemeId = (typeof MENU_THEMES)[number]["id"];
 
-export type MenuItem = { name: string; price: string; description?: string | undefined };
+export type MenuItem = {
+  name: string;
+  price: string;
+  description?: string | undefined;
+  /** User-uploaded dish photo (own R2 upload, validated server-side). */
+  photoUrl?: string | undefined;
+};
 export type MenuCategory = { name: string; items: MenuItem[] };
 export type QrMenu = {
   name: string;
@@ -73,6 +79,7 @@ export type QrMenu = {
   currency: MenuCurrency;
   theme: MenuThemeId;
   whatsapp?: string | undefined;
+  email?: string | undefined;
   categories: MenuCategory[];
 };
 
@@ -102,11 +109,14 @@ export function normalizeMenu(input: QrMenuInput | null | undefined): QrMenu {
           name: clean(item?.name, 80),
           price: clean(item?.price, 30),
           ...(clean(item?.description, 160) ? { description: clean(item?.description, 160) } : {}),
+          ...(clean(item?.photoUrl, 400) ? { photoUrl: clean(item?.photoUrl, 400) } : {}),
         }))
         .filter((item) => item.name),
     }))
     .filter((cat) => cat.items.length > 0);
   const whatsapp = clean(input?.whatsapp, 24);
+  const emailRaw = clean(input?.email, 120).toLowerCase();
+  const email = isValidEmail(emailRaw) ? emailRaw : "";
   const logoUrl = clean(input?.logoUrl, 400);
   return {
     name: clean(input?.name, 80),
@@ -115,6 +125,7 @@ export function normalizeMenu(input: QrMenuInput | null | undefined): QrMenu {
     currency,
     theme,
     ...(whatsapp ? { whatsapp } : {}),
+    ...(email ? { email } : {}),
     categories,
   };
 }
@@ -143,6 +154,16 @@ export function formatPrice(price: string, currency: MenuCurrency): string {
   return /^[\d][\d.,\s]*$/.test(p) ? `${currency} ${p}` : p;
 }
 
+/** Light email check: one @, a dot in the domain, no spaces. */
+export function isValidEmail(value: string | undefined): boolean {
+  return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test((value ?? "").trim());
+}
+
+/** Only plain https image URLs get embedded (logo + item photos). */
+export function safeImageUrl(url: string | undefined): string | null {
+  return url && /^https:\/\/[\w.-]+(?::\d+)?\/[\w\-./%~]*$/.test(url) ? url : null;
+}
+
 /** wa.me link from a typed number, or null when it cannot be one. */
 export function whatsappLink(number: string | undefined, restaurant: string): string | null {
   const digits = (number ?? "").replace(/\D/g, "");
@@ -159,10 +180,19 @@ export function renderMenuHtml(raw: QrMenuInput): string {
   const theme = MENU_THEMES.find((t) => t.id === menu.theme) ?? MENU_THEMES[0];
   const name = escapeHtml(menu.name || "Menu");
   const order = whatsappLink(menu.whatsapp, menu.name || "restaurant");
-  const logo =
-    menu.logoUrl && /^https:\/\/[\w.-]+(?::\d+)?\/[\w\-./%~]*$/.test(menu.logoUrl)
-      ? `<img class="logo" src="${escapeHtml(menu.logoUrl)}" alt="${name} logo">`
-      : "";
+  const logoUrl = safeImageUrl(menu.logoUrl);
+  const logo = logoUrl ? `<img class="logo" src="${escapeHtml(logoUrl)}" alt="${name} logo">` : "";
+  const phoneDigits = (menu.whatsapp ?? "").replace(/\D/g, "");
+  const contact = [
+    phoneDigits.length >= 7
+      ? `<a class="contact-link" href="tel:+${phoneDigits}">📞 ${escapeHtml(menu.whatsapp ?? "")}</a>`
+      : "",
+    menu.email
+      ? `<a class="contact-link" href="mailto:${escapeHtml(menu.email)}">✉️ ${escapeHtml(menu.email)}</a>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("");
   const sections = menu.categories
     .map(
       (cat) => `
@@ -170,12 +200,14 @@ export function renderMenuHtml(raw: QrMenuInput): string {
       <h2>${escapeHtml(cat.name)}</h2>
       <ul>
         ${cat.items
-          .map(
-            (item) => `<li>
-          <div class="row"><span class="item">${escapeHtml(item.name)}</span><span class="dots"></span><span class="price">${escapeHtml(formatPrice(item.price, menu.currency))}</span></div>
-          ${item.description ? `<p class="desc">${escapeHtml(item.description)}</p>` : ""}
-        </li>`,
-          )
+          .map((item) => {
+            const photo = safeImageUrl(item.photoUrl);
+            const body = `<div class="row"><span class="item">${escapeHtml(item.name)}</span><span class="dots"></span><span class="price">${escapeHtml(formatPrice(item.price, menu.currency))}</span></div>
+          ${item.description ? `<p class="desc">${escapeHtml(item.description)}</p>` : ""}`;
+            return photo
+              ? `<li class="with-photo"><img class="dish" src="${escapeHtml(photo)}" alt="${escapeHtml(item.name)}" loading="lazy"><div class="dish-body">${body}</div></li>`
+              : `<li>${body}</li>`;
+          })
           .join("")}
       </ul>
     </section>`,
@@ -201,6 +233,12 @@ export function renderMenuHtml(raw: QrMenuInput): string {
   .row{display:flex;align-items:baseline;gap:8px} .item{font-weight:600;font-size:16px}
   .dots{flex:1;border-bottom:2px dotted ${theme.muted}88;transform:translateY(-3px)}
   .price{font-weight:700;color:${theme.accent};white-space:nowrap}
+  .with-photo{display:flex;gap:12px;align-items:center}
+  .dish{width:64px;height:64px;flex:0 0 64px;object-fit:cover;border-radius:14px;background:${theme.bg}}
+  .dish-body{flex:1;min-width:0}
+  .contact{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .contact-link{color:${theme.headerText};text-decoration:none;font-size:14px;font-weight:600;
+    border:1.5px solid ${theme.accent};border-radius:999px;padding:7px 14px;word-break:break-all}
   .desc{margin:3px 0 0;color:${theme.muted};font-size:13.5px;line-height:1.45}
   .order{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;display:block;text-align:center;
     background:#25d366;color:#06351a;font-weight:800;font-size:17px;text-decoration:none;padding:15px;border-radius:999px;
@@ -214,6 +252,7 @@ export function renderMenuHtml(raw: QrMenuInput): string {
   ${logo}
   <h1>${name}</h1>
   ${menu.tagline ? `<p class="tag">${escapeHtml(menu.tagline)}</p>` : ""}
+  ${contact ? `<div class="contact">${contact}</div>` : ""}
 </header>
 <main>${sections || `<section><p class="desc">Menu jald aa raha hai.</p></section>`}</main>
 ${order ? `<a class="order" href="${order}" target="_blank" rel="noopener">WhatsApp par Order Karo</a>` : ""}
