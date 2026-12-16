@@ -38,6 +38,7 @@ import { Route as AuthenticatedCommunityRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCvRouteImport } from './routes/_authenticated/cv'
 import { Route as AuthenticatedEarnRouteImport } from './routes/_authenticated/earn'
 import { Route as AuthenticatedGithubConnectRouteImport } from './routes/_authenticated/github-connect'
+import { Route as AuthenticatedInvoiceMakerRouteImport } from './routes/_authenticated/invoice-maker'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedQrMenuMakerRouteImport } from './routes/_authenticated/qr-menu-maker'
 import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/scout'
@@ -229,6 +230,12 @@ const AuthenticatedGithubConnectRoute =
   AuthenticatedGithubConnectRouteImport.update({
     id: '/github-connect',
     path: '/github-connect',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedInvoiceMakerRoute =
+  AuthenticatedInvoiceMakerRouteImport.update({
+    id: '/invoice-maker',
+    path: '/invoice-maker',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
@@ -505,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/cv': typeof AuthenticatedCvRoute
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
+  '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
@@ -582,6 +590,7 @@ export interface FileRoutesByTo {
   '/cv': typeof AuthenticatedCvRoute
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
+  '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
@@ -661,6 +670,7 @@ export interface FileRoutesById {
   '/_authenticated/cv': typeof AuthenticatedCvRoute
   '/_authenticated/earn': typeof AuthenticatedEarnRoute
   '/_authenticated/github-connect': typeof AuthenticatedGithubConnectRoute
+  '/_authenticated/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/_authenticated/scout': typeof AuthenticatedScoutRoute
@@ -740,6 +750,7 @@ export interface FileRouteTypes {
     | '/cv'
     | '/earn'
     | '/github-connect'
+    | '/invoice-maker'
     | '/messages'
     | '/qr-menu-maker'
     | '/scout'
@@ -817,6 +828,7 @@ export interface FileRouteTypes {
     | '/cv'
     | '/earn'
     | '/github-connect'
+    | '/invoice-maker'
     | '/messages'
     | '/qr-menu-maker'
     | '/scout'
@@ -895,6 +907,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cv'
     | '/_authenticated/earn'
     | '/_authenticated/github-connect'
+    | '/_authenticated/invoice-maker'
     | '/_authenticated/messages'
     | '/_authenticated/qr-menu-maker'
     | '/_authenticated/scout'
@@ -1207,6 +1220,13 @@ declare module '@tanstack/react-router' {
       path: '/github-connect'
       fullPath: '/github-connect'
       preLoaderRoute: typeof AuthenticatedGithubConnectRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/invoice-maker': {
+      id: '/_authenticated/invoice-maker'
+      path: '/invoice-maker'
+      fullPath: '/invoice-maker'
+      preLoaderRoute: typeof AuthenticatedInvoiceMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/messages': {
@@ -1548,6 +1568,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCvRoute: typeof AuthenticatedCvRoute
   AuthenticatedEarnRoute: typeof AuthenticatedEarnRoute
   AuthenticatedGithubConnectRoute: typeof AuthenticatedGithubConnectRoute
+  AuthenticatedInvoiceMakerRoute: typeof AuthenticatedInvoiceMakerRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedQrMenuMakerRoute: typeof AuthenticatedQrMenuMakerRoute
   AuthenticatedScoutRoute: typeof AuthenticatedScoutRoute
@@ -1569,6 +1590,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCvRoute: AuthenticatedCvRoute,
   AuthenticatedEarnRoute: AuthenticatedEarnRoute,
   AuthenticatedGithubConnectRoute: AuthenticatedGithubConnectRoute,
+  AuthenticatedInvoiceMakerRoute: AuthenticatedInvoiceMakerRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedQrMenuMakerRoute: AuthenticatedQrMenuMakerRoute,
   AuthenticatedScoutRoute: AuthenticatedScoutRoute,

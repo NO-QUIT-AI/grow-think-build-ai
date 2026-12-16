@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera, ChevronRight, LayoutTemplate, FileText, Flashlight, Globe, Hammer, History, ImageIcon, Instagram,
-  Link2, MessageCircle, Mic, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github,
+  Link2, MessageCircle, Mic, ReceiptText, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,6 +23,7 @@ const TOOLS: Tool[] = [
   { id: "website-maker", name: "Website Maker", icon: Globe, section: "MY CREATIONS" },
   { id: "qr-menu", name: "QR Menu Maker", icon: QrCode, section: "MY CREATIONS" },
   { id: "whatsapp-order", name: "WhatsApp Order Link", icon: MessageCircle, section: "MY CREATIONS" },
+  { id: "invoice", name: "Invoice / Bill Maker", icon: ReceiptText, section: "MY CREATIONS" },
   { id: "websites", name: "My Websites", icon: Globe, section: "MY CREATIONS" },
   { id: "domains", name: "My Domains", icon: Link2, section: "MY CREATIONS" },
   { id: "whatsapp", name: "WhatsApp Sender", icon: MessageCircle, section: "PHONE TOOLS" },
@@ -89,6 +90,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "website-maker": onClose(); void navigate({ to: "/website-maker" }); return;
       case "qr-menu": onClose(); void navigate({ to: "/qr-menu-maker" }); return;
       case "whatsapp-order": onClose(); void navigate({ to: "/whatsapp-order-maker" }); return;
+      case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
       case "space": onClose(); void navigate({ to: "/space" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;

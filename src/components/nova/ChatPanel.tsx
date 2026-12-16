@@ -92,7 +92,7 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-website_finish": "toolWebsite",
 };
 
-const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionWhatsappOrder", "chatSuggestionQrMenu", "chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
+const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionInvoice", "chatSuggestionWhatsappOrder", "chatSuggestionQrMenu", "chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
 
 // Guide Agent quick actions: hover tooltip + click par Genesis guide message.
 // Naya guided button = bas yahan ek entry add karo.
@@ -1061,6 +1061,9 @@ function ChatThread({
                  );
                  if (key === "chatSuggestionWhatsappOrder") return (
                    <Link key={key} to="/whatsapp-order-maker" className={chipClass}>{suggestion}</Link>
+                 );
+                 if (key === "chatSuggestionInvoice") return (
+                   <Link key={key} to="/invoice-maker" className={chipClass}>{suggestion}</Link>
                  );
                   return (
                 <button
