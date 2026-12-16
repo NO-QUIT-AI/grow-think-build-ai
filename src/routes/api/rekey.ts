@@ -45,7 +45,15 @@ export const Route = createFileRoute("/api/rekey")({
           },
         );
         const { data: owner } = await sb.rpc("is_owner", { _uid: user.id });
-        if (!owner) return new Response("Owner only", { status: 403 });
+        // TEMPORARY (Imran approved 2026-12-17): owner Google account browser me
+        // switch nahi ho raha, is liye sirf rekey ke liye noquitai1 session +
+        // valid REKEY_TOKEN (neeche check hota hai) allowed hai. Owner panel /
+        // points / backups par koi asar nahi. Rekey mukammal hote hi ye
+        // allowance + ye route + /admin/rekey page delete karne hain.
+        const temporaryRekeyAccount =
+          (user.email ?? "").trim().toLowerCase() === "noquitai1@gmail.com";
+        if (!owner && !temporaryRekeyAccount)
+          return new Response("Owner only", { status: 403 });
         const body = (await request.json().catch(() => ({}))) as {
           token?: string;
           mode?: string;
