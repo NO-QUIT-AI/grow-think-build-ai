@@ -91,7 +91,7 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-website_finish": "toolWebsite",
 };
 
-const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv"];
+const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
 
 // Guide Agent quick actions: hover tooltip + click par Genesis guide message.
 // Naya guided button = bas yahan ek entry add karo.
@@ -620,12 +620,22 @@ function ChatThread({
       toast.error(t("imageOnly"));
       return;
     }
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 1_400_000) {
-      toast.error("Use a JPEG, PNG or WebP image under 1.4 MB to preserve the original logo.");
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      toast.error("Use a JPEG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      toast.error(t("imageTooLarge"));
       return;
     }
     try {
-      setAttached(await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("Image read failed")); reader.readAsDataURL(file); }));
+      // Small files (e.g. logos) keep their original bytes/transparency;
+      // big phone photos are compressed in the browser so they fit.
+      setAttached(
+        file.size <= 1_400_000
+          ? await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("Image read failed")); reader.readAsDataURL(file); })
+          : await compressImage(file),
+      );
     } catch {
       toast.error(t("imageLoadFailed"));
     }
@@ -643,9 +653,13 @@ function ChatThread({
         const { freeImageEdit } = await import("@/lib/free-image-edit");
         after = await freeImageEdit(before, editPrompt);
       } catch (freeErr) {
+        const { data: sessionData } = await supabase.auth.getSession();
         const res = await fetch("/api/edit-image", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionData.session?.access_token ?? ""}`,
+          },
           body: JSON.stringify({ image: before, prompt: instruction, lang }),
         });
         if (!res.ok) throw freeErr;

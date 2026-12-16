@@ -18,7 +18,7 @@ describe("chat auto-resume", () => {
   });
   it("does not retry what only the user can fix", () => {
     expect(canAutoResume("Unauthorized", 0)).toBe(false);
-    expect(canAutoResume("AI providers are out of balance or quota. Check your provider keys.", 0)).toBe(false);
+    expect(canAutoResume("AI credits abhi khatam hain (quota) — thori dair baad dobara try karein.", 0)).toBe(false);
     expect(canAutoResume("Save your Studio draft before editing through Chat.", 0)).toBe(false);
   });
   it("waits longer after each attempt", () => {

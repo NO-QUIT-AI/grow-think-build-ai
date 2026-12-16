@@ -7,9 +7,9 @@ it("launches the full site at the requested Start URL", () => {
   expect(config.server?.url).toBe("https://noquitai.com/");
 });
 
-it("uses the requested Android versionCode 4", () => {
+it("uses the requested Android versionCode 5", () => {
   const gradle = readFileSync(new URL("../../android/app/build.gradle", import.meta.url), "utf8");
-  expect(gradle.match(/versionCode\s+(\d+)/)?.[1]).toBe("4");
+  expect(gradle.match(/versionCode\s+(\d+)/)?.[1]).toBe("5");
 });
 
 it("preserves the Play Console package identity", () => {

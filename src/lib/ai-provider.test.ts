@@ -20,7 +20,7 @@ test("general order is OpenRouter → Gemini → Groq → DeepSeek; coding leads
 test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
   expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Groq", "DeepSeek"]);
-  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini", "Groq"]);
+  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini"]);
 });
 test("missing keys are skipped rather than stopping the chain", () => {
   delete process.env.GROQ_API_KEY; delete process.env.DEEPSEEK_API_KEY; process.env.GEMINI_API_KEY = "test";
@@ -84,7 +84,7 @@ test("cancellation stops without using the next provider", async () => {
 });
 test("all providers unavailable reports a safe final error", async () => {
   const calls = [];
-  await expect(fallbackModel([mock("Groq", calls, [], true), mock("DeepSeek", calls, [], true), mock("Gemini", calls, [], true)]).doStream(options)).rejects.toThrow("AI providers");
+  await expect(fallbackModel([mock("Groq", calls, [], true), mock("DeepSeek", calls, [], true), mock("Gemini", calls, [], true)]).doStream(options)).rejects.toThrow("AI abhi jawab nahi de raha");
   expect(calls).toEqual(["Groq", "DeepSeek", "Gemini"]);
 });test("a long build stream keeps running after the first-output wait has passed", async () => {
   let streamSignal;

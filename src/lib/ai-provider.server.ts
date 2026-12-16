@@ -34,7 +34,7 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
 /** Fail over at the model boundary, never replay already emitted text/tool calls. */
 export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model {
   const first = candidates[0];
-  if (!first) throw new Error("AI keys configured nahi hain (OpenRouter / Gemini / Groq / DeepSeek).");
+  if (!first) throw new Error("AI abhi available nahi hai — thori dair baad dobara try karein.");
   let active = 0;
   const stopped = (signal?: AbortSignal) => { if (signal?.aborted) throw signal.reason ?? new Error("Request cancelled"); };
   const bounded = async <T>(work: PromiseLike<T>, signal: AbortSignal): Promise<T> => {
@@ -73,7 +73,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
           console.warn(`[AI] ${candidate.name} unavailable; trying next provider`);
         }
       }
-      throw new Error("AI providers (OpenRouter, Gemini, Groq, DeepSeek) are not responding right now; check keys, balance or quota.");
+      throw new Error("AI abhi jawab nahi de raha — thori dair baad dobara try karein.");
     },
     async doStream(options) {
       for (let i = active; i < candidates.length; i++) {
@@ -112,7 +112,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
           console.warn(`[AI] ${candidate.name} stream unavailable; trying next provider`);
         }
       }
-      throw new Error("AI providers (OpenRouter, Gemini, Groq, DeepSeek) are not responding right now; check keys, balance or quota.");
+      throw new Error("AI abhi jawab nahi de raha — thori dair baad dobara try karein.");
     },
   };
 }
