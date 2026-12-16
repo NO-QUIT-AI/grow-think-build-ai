@@ -108,3 +108,59 @@ test('generated placeholder logo URL is replaced, other images untouched', () =>
   assert.ok(!result.includes('sk-placeholder'));
   assert.ok(result.includes('https://example.com/product.jpg'));
 });
+
+test('brand placeholder imgs without the word logo are repaired in header and footer, no duplicate injected', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  // ShopKart v3 evidence: real logo injected above the header while the
+  // header/footer brand imgs (alt="ShopKart", no "logo" anywhere) stayed broken.
+  const html = '<html><head></head><body><header><img src="" alt="ShopKart"><h1>ShopKart</h1><button>Cart</button></header><main>Products</main><footer><img src="shopkart.png" alt="ShopKart"></footer></body></html>';
+  const result = applyProjectLogo(html, logo);
+  assert.equal(result.split(`src="${logo}"`).length, 3); // header + footer, nothing injected
+  assert.ok(!result.includes('alt="Project logo"'));
+  assert.ok(!result.includes('src=""'));
+  assert.ok(!result.includes('shopkart.png'));
+});
+
+test('fake data URI placeholder logo is replaced, not skipped', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const html = '<body><header><img src="data:image/png;base64,AAAA" alt="ShopKart logo"><h1>ShopKart</h1></header></body>';
+  const result = applyProjectLogo(html, logo);
+  assert.ok(result.includes(`src="${logo}"`));
+  assert.ok(!result.includes('base64,AAAA'));
+  assert.ok(!result.includes('alt="Project logo"'));
+});
+
+test('unquoted src and placeholder srcset do not keep the logo broken', () => {
+  const logo = 'data:image/webp;base64,aGVsbG8=';
+  const html = '<body><header><img class="brand" src=logo.png srcset="logo.png 1x, logo@2x.png 2x" alt="Shop"></header></body>';
+  const result = applyProjectLogo(html, logo);
+  assert.ok(result.includes(`src="${logo}"`));
+  assert.ok(!result.includes('srcset'));
+  assert.ok(!result.includes('logo@2x'));
+});
+
+test('previously injected logo is removed once the header placeholder is repaired', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const html = `<body><header><img src="${logo}" alt="Project logo" width="48" height="48"><img src="" alt="ShopKart"><h1>ShopKart</h1></header></body>`;
+  const result = applyProjectLogo(html, logo);
+  assert.equal(result.split(`src="${logo}"`).length, 2); // exactly one logo img
+  assert.ok(!result.includes('alt="Project logo"'));
+  // And re-applying stays at one.
+  assert.equal(applyProjectLogo(result, logo).split(`src="${logo}"`).length, 2);
+});
+
+test('large uploaded logo is embedded intact into the header placeholder', () => {
+  const logo = `data:image/png;base64,${'A'.repeat(200_000)}`;
+  const html = '<body><header><img src="" alt="ShopKart"></header></body>';
+  const result = applyProjectLogo(html, logo);
+  assert.ok(result.includes(`src="${logo}"`));
+  assert.ok(!result.includes('alt="Project logo"'));
+});
+
+test('valid remote header image is kept and the logo is injected alongside it', () => {
+  const logo = 'data:image/png;base64,aGVsbG8=';
+  const html = '<body><header><img src="https://example.com/banner.jpg" alt="Sale banner"><h1>Shop</h1></header></body>';
+  const result = applyProjectLogo(html, logo);
+  assert.ok(result.includes('https://example.com/banner.jpg'));
+  assert.ok(result.includes(`src="${logo}"`));
+});
