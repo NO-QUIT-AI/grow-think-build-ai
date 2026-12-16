@@ -88,8 +88,92 @@ const en: Texts = {
   savedNote: "The order page is also saved in My Builds, where you can change its link.",
 };
 
-// Roman Urdu for ur (the app's chat/tools voice), English elsewhere for now —
-// labels stay short and familiar either way.
-const all: Record<Lang, Texts> = { en, ur, hi: en, ar: en };
+// Roman Urdu for ur (the app's chat/tools voice); full Hindi and Arabic below.
+const hi: Texts = {
+  title: "WhatsApp Order Link Maker",
+  subtitle: "दुकान का ऑर्डर लिंक और QR कोड — बिना कोडिंग",
+  detailsTitle: "दुकान की जानकारी",
+  nameLabel: "दुकान / व्यवसाय का नाम",
+  namePlaceholder: "जैसे Al Noor Mart",
+  countryLabel: "देश",
+  phoneLabel: "WhatsApp नंबर",
+  phonePlaceholder: "जैसे 050 123 4567",
+  phoneHint: "अपना नंबर लिखें, देश का कोड हम खुद लगा देंगे।",
+  messageLabel: "ग्राहक का पहला संदेश",
+  currencyLabel: "मुद्रा",
+  themeLabel: "ऑर्डर पेज का रंग / थीम",
+  linkTitle: "आपका WhatsApp ऑर्डर लिंक",
+  linkHint:
+    "यह लिंक Instagram बायो, स्टेटस या दुकान के बोर्ड पर लगाएं। ग्राहक टैप करेगा, सीधे आपके WhatsApp पर ऑर्डर का संदेश आएगा।",
+  copyLink: "लिंक कॉपी करें",
+  copied: "लिंक कॉपी हो गया",
+  downloadQr: "QR कोड डाउनलोड करें (PNG)",
+  phoneNeeded: "सही WhatsApp नंबर लिखें, फिर लिंक बनेगा।",
+  productsTitle: "उत्पाद (वैकल्पिक)",
+  productsHint:
+    "उत्पाद लिखें तो एक ऑर्डर पेज भी बनेगा: ग्राहक चीजें चुने, कुल देखे, और पूरा ऑर्डर WhatsApp पर भेज दे।",
+  productName: "उत्पाद का नाम",
+  productPrice: "कीमत",
+  productDesc: "छोटा विवरण (वैकल्पिक)",
+  addProduct: "एक और उत्पाद",
+  removeProduct: "उत्पाद हटाएं",
+  previewTitle: "ऑर्डर पेज प्रीव्यू — ग्राहक को ऐसा दिखेगा",
+  publish: "ऑर्डर पेज पब्लिश करें",
+  publishing: "पब्लिश हो रहा है…",
+  nameNeeded: "पहले दुकान का नाम लिखें।",
+  productsNeeded: "ऑर्डर पेज के लिए कम से कम एक उत्पाद लिखें।",
+  failed: "ऑर्डर पेज पब्लिश नहीं हुआ। दोबारा कोशिश करें।",
+  readyTitle: "आपका ऑर्डर पेज तैयार है!",
+  readyText: "यह लिंक और QR कोड ग्राहकों को भेजें। वे चीजें चुनकर पूरा ऑर्डर आपके WhatsApp पर भेज देंगे।",
+  yourLink: "ऑर्डर पेज लिंक",
+  openPage: "ऑर्डर पेज खोलें",
+  again: "नया ऑर्डर पेज बनाएं",
+  savedNote: "ऑर्डर पेज My Builds में भी सेव है, वहां से लिंक बदल सकते हैं।",
+};
+
+const ar: Texts = {
+  title: "WhatsApp Order Link Maker",
+  subtitle: "رابط طلب متجرك ورمز QR — بدون برمجة",
+  detailsTitle: "تفاصيل المتجر",
+  nameLabel: "اسم المتجر / النشاط التجاري",
+  namePlaceholder: "مثال: Al Noor Mart",
+  countryLabel: "الدولة",
+  phoneLabel: "رقم WhatsApp",
+  phonePlaceholder: "مثال: 050 123 4567",
+  phoneHint: "اكتب رقمك، وسنضيف رمز الدولة لك.",
+  messageLabel: "أول رسالة من العميل",
+  currencyLabel: "العملة",
+  themeLabel: "لون / مظهر صفحة الطلب",
+  linkTitle: "رابط طلب WhatsApp الخاص بك",
+  linkHint:
+    "ضع هذا الرابط في بايو Instagram أو الحالة أو لوحة المتجر. سينقر العميل ويصل إليك رسالة طلب على WhatsApp مباشرة.",
+  copyLink: "نسخ الرابط",
+  copied: "تم نسخ الرابط",
+  downloadQr: "تنزيل رمز QR (PNG)",
+  phoneNeeded: "اكتب رقم WhatsApp صحيحاً وسيظهر الرابط.",
+  productsTitle: "المنتجات (اختياري)",
+  productsHint:
+    "أضف منتجات لتحصل أيضاً على صفحة طلب: يختار العميل الأصناف، يرى المجموع، ويرسل الطلب الكامل إلى WhatsApp الخاص بك.",
+  productName: "اسم المنتج",
+  productPrice: "السعر",
+  productDesc: "تفاصيل قصيرة (اختياري)",
+  addProduct: "إضافة منتج آخر",
+  removeProduct: "حذف المنتج",
+  previewTitle: "معاينة صفحة الطلب — هكذا يراها العميل",
+  publish: "انشر صفحة الطلب",
+  publishing: "جارٍ النشر…",
+  nameNeeded: "اكتب اسم متجرك أولاً.",
+  productsNeeded: "اكتب منتجاً واحداً على الأقل لصفحة الطلب.",
+  failed: "تعذر نشر صفحة الطلب. حاول مجدداً.",
+  readyTitle: "صفحة الطلب الخاصة بك جاهزة!",
+  readyText:
+    "أرسل هذا الرابط ورمز QR إلى العملاء. سيختارون الأصناف ويرسلون الطلب الكامل إلى WhatsApp الخاص بك.",
+  yourLink: "رابط صفحة الطلب",
+  openPage: "فتح صفحة الطلب",
+  again: "إنشاء صفحة طلب جديدة",
+  savedNote: "صفحة الطلب محفوظة أيضاً في My Builds، حيث يمكنك تغيير رابطها.",
+};
+
+const all: Record<Lang, Texts> = { en, ur, hi, ar };
 
 export const whatsappOrderTexts = (lang: Lang): Texts => all[lang];

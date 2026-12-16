@@ -10,7 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import logoAsset from "@/assets/logo.jpg.asset.json";
 import { useAuth } from "@/hooks/useAuth";
-import { useT } from "@/i18n/LanguageContext";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { homeAuthTexts } from "@/i18n/home-auth";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { chromeIntentUrl, isInAppBrowser } from "@/lib/in-app-browser";
 
@@ -37,7 +38,8 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const t = useT();
+  const { lang, t } = useLanguage();
+  const tx = homeAuthTexts(lang);
   const { user, loading } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -61,9 +63,9 @@ function AuthPage() {
   async function copyLink() {
     try {
       await navigator.clipboard.writeText("https://noquitai.com/auth");
-      toast.success("Link copied — paste it in Chrome or Safari.");
+      toast.success(tx.authLinkCopied);
     } catch {
-      toast.error("Couldn't copy. Type noquitai.com/auth in your browser.");
+      toast.error(tx.authCopyFailed);
     }
   }
 
@@ -93,14 +95,12 @@ function AuthPage() {
               return;
             }
             setMode("signin");
-            throw new Error(
-              "This email is already registered. If you created the account with Google, press 'Continue with Google' below.",
-            );
+            throw new Error(tx.authAlreadyRegistered);
           }
           throw error;
         }
         if (!data.session) {
-          toast.success("Confirmation email sent — check your inbox (and spam), click the link, then sign in.", { duration: 10000 });
+          toast.success(tx.authConfirmSent, { duration: 10000 });
           setNeedsConfirm(true);
           setMode("signin");
           return;
@@ -111,12 +111,10 @@ function AuthPage() {
         if (error) {
           if (/not confirmed/i.test(error.message)) {
             setNeedsConfirm(true);
-            throw new Error("Please confirm your email first — a link was sent to your inbox.");
+            throw new Error(tx.authConfirmFirst);
           }
           if (/invalid login credentials/i.test(error.message)) {
-            throw new Error(
-              "Incorrect email or password. If you signed up with Google, press 'Continue with Google'. New here? Press 'Sign up'.",
-            );
+            throw new Error(tx.authWrongCredentials);
           }
           throw error;
         }
@@ -131,7 +129,7 @@ function AuthPage() {
 
   async function resendConfirmation() {
     if (!email) {
-      toast.error("Enter your email first.");
+      toast.error(tx.authEnterEmail);
       return;
     }
     const { error } = await supabase.auth.resend({
@@ -140,19 +138,19 @@ function AuthPage() {
       options: { emailRedirectTo: window.location.origin },
     });
     if (error) toast.error(error.message);
-    else toast.success("Confirmation email sent again.");
+    else toast.success(tx.authConfirmResent);
   }
 
   async function google() {
     if (inApp) {
-      toast.error("Google sign-in is blocked in this in-app browser. Press 'Open in Chrome' below.", { duration: 9000 });
+      toast.error(tx.authGoogleBlocked, { duration: 9000 });
       return;
     }
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
     if (result.error) {
-      toast.error(`Google sign-in failed: ${result.error.message}`, { duration: 9000 });
+      toast.error(`${tx.authGoogleFailed}: ${result.error.message}`, { duration: 9000 });
       return;
     }
     if (result.redirected) return;
@@ -180,18 +178,18 @@ function AuthPage() {
         </Button>
         {inApp ? (
           <div role="alert" className="mt-3 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs text-foreground">
-            <p className="font-medium">This page is open inside WhatsApp/Instagram or another app.</p>
+            <p className="font-medium">{tx.authInApp}</p>
             <p className="mt-1 text-muted-foreground">
-              Google doesn't allow sign-in here. Open in Chrome or Safari, or sign in with email and password below.
+              {tx.authGoogleNoAllow}
             </p>
             <div className="mt-3 flex gap-2">
-              <Button type="button" size="sm" onClick={openInBrowser}>Open in Chrome</Button>
-              <Button type="button" size="sm" variant="outline" onClick={copyLink}>Copy link</Button>
+              <Button type="button" size="sm" onClick={openInBrowser}>{tx.authOpenChrome}</Button>
+              <Button type="button" size="sm" variant="outline" onClick={copyLink}>{tx.authCopyLink}</Button>
             </div>
           </div>
         ) : (
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            Easiest: create an account with Google in one click.
+            {tx.authEasiest}
           </p>
         )}
 
@@ -204,7 +202,7 @@ function AuthPage() {
           {mode === "signup" && (
             <div className="space-y-2">
               <Label htmlFor="name">{t("auth_name")}</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={tx.authYourName} />
             </div>
           )}
           <div className="space-y-2">
@@ -234,7 +232,7 @@ function AuthPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Password chhupayein" : "Password dikhayein"}
+                aria-label={showPassword ? tx.authHidePassword : tx.authShowPassword}
                 className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -249,9 +247,9 @@ function AuthPage() {
 
         {needsConfirm && (
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            You need to confirm your email to activate your account. Didn't get the email?{" "}
+            {tx.authConfirmNeeded}{" "}
             <button type="button" onClick={resendConfirmation} className="font-medium text-primary underline-offset-4 hover:underline">
-              Dobara bhejein
+              {tx.authResend}
             </button>
           </div>
         )}

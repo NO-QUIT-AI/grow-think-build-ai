@@ -21,7 +21,7 @@ import { androidTools, ANDROID_SYSTEM_PROMPT, refuseAndroidFinancialRequest } fr
 import { timeContext, validateRegistry } from "@/lib/genesis-super";
 import { USER_FIRST_BUILDER_PROMPT, manualBuildTools } from "@/lib/project-card";
 
-const LANGUAGE_NAMES: Record<Lang, string> = { en: "English", ur: "Urdu", hi: "Hindi", ar: "Arabic" };
+const LANGUAGE_NAMES: Record<Lang, string> = { en: "English", ur: "Roman Urdu (Urdu written in Latin letters, as the app UI uses)", hi: "Hindi", ar: "Arabic" };
 
 function validLang(value: unknown): Lang {
   return typeof value === "string" && LANGUAGES.some((item) => item.code === value) ? (value as Lang) : "en";

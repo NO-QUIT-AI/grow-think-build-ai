@@ -15,7 +15,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { redeemReferral } from "@/lib/referral";
 import { LegalFooter } from "@/components/legal/LegalPage";
 import { LanguageSelector } from "@/components/LanguageSelector";
-import { useT } from "@/i18n/LanguageContext";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { homeAuthTexts } from "@/i18n/home-auth";
 import { useJalsaMode } from "@/hooks/useJalsaMode";
 import type { StudioContext } from "@/lib/studio-edit";
 import type { BuildActivity } from "@/lib/build-activity";
@@ -45,7 +46,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const t = useT();
+  const { lang, t } = useLanguage();
+  const tx = homeAuthTexts(lang);
   const { user, signOut } = useAuth();
   const { enabled: jalsa } = useJalsaMode();
   const [refreshKey, setRefreshKey] = useState(0);
@@ -95,9 +97,9 @@ function Home() {
               </h1>
               <p className="truncate text-xs text-muted-foreground">{t("homeTagline")}</p>
             </div>
-            <Button asChild variant="ghost" size="sm"><Link to="/my-story">My Story</Link></Button>
+            <Button asChild variant="ghost" size="sm"><Link to="/my-story">{tx.myStory}</Link></Button>
             <Button asChild size="sm" className="btn-green">
-              <Link to="/auth">Sign in</Link>
+              <Link to="/auth">{tx.signIn}</Link>
             </Button>
           </header>
           <SeoContent />
@@ -130,7 +132,7 @@ function Home() {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-0.5 pr-12 md:gap-1">
-          <Button asChild variant="ghost" size="sm"><Link to="/my-story">My Story</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/my-story">{tx.myStory}</Link></Button>
           <Button
             variant="ghost"
             asChild
@@ -177,7 +179,7 @@ function Home() {
       </header>
 
       <div className="mb-3 flex items-center justify-end">
-        {jalsa && <Button asChild variant="outline" size="sm" className="mr-auto"><Link to="/jalsa-chat"><Radio /> Go to Jalsa Chat</Link></Button>}
+        {jalsa && <Button asChild variant="outline" size="sm" className="mr-auto"><Link to="/jalsa-chat"><Radio /> {tx.goJalsaChat}</Link></Button>}
         <LanguageSelector />
       </div>
 
@@ -227,28 +229,30 @@ function Home() {
 }
 
 const PROJECT_CARDS = [
-  { id: "website-builder", title: "Build a website", text: "Turn your idea into a live website and improve it through chat." },
-  { id: "cv-maker", title: "CV Maker", text: "Make a professional resume, preview it and download it in minutes." },
-  { id: "photo-editor", title: "Photo Editor", text: "Upload your own photo in Chat, request an edit and compare the original with your edited image." },
-  { id: "expense-tracker", title: "Expense Tracker", text: "Ask the website builder for your personal expense tracker with income, spending categories, totals and a monthly overview." },
-  { id: "domain-search", title: "Find a domain", text: "Search for a memorable name and learn how to connect it." },
-  { id: "phone-tools", title: "Voice & phone tools", text: "Dictate messages, chat locally and use practical phone shortcuts." },
-  { id: "ai-tools", title: "Explore AI tools", text: "Create images, videos, research and written content with AI." },
-  { id: "community-rewards", title: "Community & rewards", text: "Share your projects, help other builders and collect NQAI points." },
-];
+  { id: "website-builder", titleKey: "cardWebsiteTitle", textKey: "cardWebsiteText" },
+  { id: "cv-maker", titleKey: "cardCvTitle", textKey: "cardCvText" },
+  { id: "photo-editor", titleKey: "cardPhotoTitle", textKey: "cardPhotoText" },
+  { id: "expense-tracker", titleKey: "cardExpenseTitle", textKey: "cardExpenseText" },
+  { id: "domain-search", titleKey: "cardDomainTitle", textKey: "cardDomainText" },
+  { id: "phone-tools", titleKey: "cardPhoneTitle", textKey: "cardPhoneText" },
+  { id: "ai-tools", titleKey: "cardAiTitle", textKey: "cardAiText" },
+  { id: "community-rewards", titleKey: "cardCommunityTitle", textKey: "cardCommunityText" },
+] as const;
 
 /** Compact navigation replaces the long article; the full guide has its own page. */
 function SeoContent() {
+  const { lang } = useLanguage();
+  const tx = homeAuthTexts(lang);
   return (
-    <section aria-label="Explore NO QUIT AI Build Studio" className="mt-8 border-t border-border pt-6">
+    <section aria-label={tx.exploreKicker} className="mt-8 border-t border-border pt-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">Explore NO QUIT AI</p>
-          <h2 className="mt-1 text-lg font-semibold">What would you like to do?</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">NO QUIT AI brings website building, professional CVs and everyday creative tools together. Create a portfolio, edit your own photos, or build a personal expense tracker from Chat. Your saved projects stay available for review and improvement.</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">{tx.exploreKicker}</p>
+          <h2 className="mt-1 text-lg font-semibold">{tx.exploreHeading}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{tx.exploreText}</p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to="/about-project">About Project <ArrowRight className="h-3.5 w-3.5" /></Link>
+          <Link to="/about-project">{tx.aboutProject} <ArrowRight className="h-3.5 w-3.5" /></Link>
         </Button>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -260,10 +264,10 @@ function SeoContent() {
             className="group rounded-2xl border border-border bg-card/60 p-4 transition-colors hover:border-primary/60 hover:bg-card"
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-foreground">{card.title}</h3>
+              <h3 className="text-sm font-semibold text-foreground">{tx[card.titleKey]}</h3>
               <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
             </div>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">{card.text}</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">{tx[card.textKey]}</p>
           </Link>
         ))}
       </div>

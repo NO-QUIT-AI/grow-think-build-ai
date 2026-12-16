@@ -49,6 +49,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { composeVoiceText, finalTranscript, getSpeechRecognition, SILENCE_MS, type SpeechRecognitionLike } from "@/lib/voice-turn";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { homeAuthTexts } from "@/i18n/home-auth";
 import type { TranslationKey } from "@/i18n/translations";
 import { paintingFromPollinations, paintingFromSpace } from "@/lib/free-painting";
 import { ButtonWithGuide } from "@/components/nova/ButtonWithGuide";
@@ -116,6 +117,8 @@ const GUIDE_ACTIONS = [
 type Thread = { id: string; title: string; updated_at: string };
 
 function PhotoQueueWait({ waitSeconds }: { waitSeconds: number }) {
+  const { lang } = useLanguage();
+  const tx = homeAuthTexts(lang);
   const [left, setLeft] = useState(waitSeconds);
   useEffect(() => {
     setLeft(waitSeconds);
@@ -125,8 +128,8 @@ function PhotoQueueWait({ waitSeconds }: { waitSeconds: number }) {
   return (
     <p className="mb-2 rounded-xl border border-border bg-secondary px-3 py-2 text-xs text-primary">
       {left > 0
-        ? `Photo queue: ek user ko har 45 second mein ek photo milti hai. ${left} second wait karein...`
-        : "Ab dobara photo maang sakte hain. 📸"}
+        ? tx.chatPhotoWaitSecs.replace("{seconds}", String(left))
+        : tx.chatPhotoWait}
     </p>
   );
 }
@@ -149,6 +152,8 @@ function FreeImage({ urls, prompt }: { urls: string[]; prompt: string }) {
 }
 
 function FreeImageView({ urls, prompt, waiting }: { urls: string[]; prompt: string; waiting?: boolean }) {
+  const { lang } = useLanguage();
+  const tx = homeAuthTexts(lang);
   const [idx, setIdx] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -170,7 +175,7 @@ function FreeImageView({ urls, prompt, waiting }: { urls: string[]; prompt: stri
   if (waiting) {
     return (
       <div className="mb-3 flex aspect-square w-full max-w-sm animate-pulse items-center justify-center rounded-xl border border-border bg-secondary text-xs text-primary">
-        No Quit AI is creating your image...
+        {tx.chatImageCreating}
       </div>
     );
   }
@@ -193,11 +198,11 @@ function FreeImageView({ urls, prompt, waiting }: { urls: string[]; prompt: stri
     <div className="mb-3 space-y-2">
       {!loaded && !failed && (
         <div className="flex aspect-square w-full max-w-sm animate-pulse items-center justify-center rounded-xl border border-border bg-secondary text-xs text-primary">
-          {retrying ? "Taking a bit longer, trying another model..." : "No Quit AI is creating your image..."}
+          {retrying ? tx.chatImageRetry : tx.chatImageCreating}
         </div>
       )}
       {failed ? (
-        <p className="text-xs text-destructive">Image could not be created — please try again shortly.</p>
+        <p className="text-xs text-destructive">{tx.chatImageFailed}</p>
       ) : (
         <img
           key={url}
@@ -260,7 +265,7 @@ async function compressImage(file: File, maxSide = 1600, quality = 0.85) {
   return canvas.toDataURL("image/jpeg", quality);
 }
 
-async function downloadDataUrl(dataUrl: string, filename: string) {
+async function downloadDataUrl(dataUrl: string, filename: string, failMessage: string) {
   try {
     // data: URLs are blocked/ignored by many mobile browsers; a Blob URL downloads reliably.
     const res = await fetch(dataUrl);
@@ -274,7 +279,7 @@ async function downloadDataUrl(dataUrl: string, filename: string) {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   } catch {
-    toast.error("Download failed");
+    toast.error(failMessage);
   }
 }
 
@@ -523,6 +528,7 @@ function ChatThread({
   onBuildActivity?: ((activity: BuildActivity) => void) | undefined;
 }) {
   const { lang, t } = useLanguage();
+  const tx = homeAuthTexts(lang);
   const mirrorHeavy = useHeavyMirror();
   const [input, setInput] = useState("");
   const [buildRequest, setBuildRequest] = useState<{ id: string; prompt: string; start: number } | null>(null);
@@ -585,7 +591,7 @@ function ChatThread({
   // AI jawab ko awaaz me sunao (browser ka speechSynthesis).
   function speak(id: string, text: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      toast.error("Voice not supported in this browser");
+      toast.error(t("voiceTypingUnsupported"));
       return;
     }
     if (speakingId === id) {
@@ -622,7 +628,7 @@ function ChatThread({
       return;
     }
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      toast.error("Use a JPEG, PNG or WebP image.");
+      toast.error(tx.chatImageType);
       return;
     }
     if (file.size > 30 * 1024 * 1024) {
@@ -1011,7 +1017,7 @@ function ChatThread({
     };
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition) return;
-      if (event?.error === "not-allowed") toast.error("Microphone permission blocked");
+      if (event?.error === "not-allowed") toast.error(tx.chatMicBlocked);
       completeVoiceTyping(event?.error === "no-speech");
     };
     recognition.onend = () => {
@@ -1145,7 +1151,7 @@ function ChatThread({
                       if (!out?.url)
                         return (
                           <p key={`img-${i}`} className="mb-2 animate-pulse text-xs text-primary">
-                            No Quit AI is creating your image...
+                            {tx.chatImageCreating}
                           </p>
                         );
                       return <FreeImage key={`img-${i}`} urls={out.urls?.length ? out.urls : [out.url]} prompt={out.prompt ?? ""} />;
@@ -1179,8 +1185,8 @@ function ChatThread({
                             onClick={() => {
                               void navigator.clipboard
                                 ?.writeText(text)
-                                .then(() => toast.success("Guide copied"))
-                                .catch(() => toast.error("Copy failed"));
+                                .then(() => toast.success(tx.chatGuideCopied))
+                                .catch(() => toast.error(tx.chatCopyFailed));
                             }}
                             className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary"
                           >
@@ -1237,7 +1243,7 @@ function ChatThread({
             </div>
             <button
               type="button"
-              onClick={() => void downloadDataUrl(edit.after, `noquit-ai-image-${edit.id.slice(0, 8)}.png`)}
+              onClick={() => void downloadDataUrl(edit.after, `noquit-ai-image-${edit.id.slice(0, 8)}.png`, t("downloadFailed"))}
               className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1.5 text-xs text-secondary-foreground transition-colors hover:border-primary"
             >
                <Download className="h-3.5 w-3.5" /> {t("download")}
@@ -1280,8 +1286,8 @@ function ChatThread({
             <p className="flex-1 text-xs text-muted-foreground">
                {t("imageAttached")}
             </p>
-            <Button type="button" variant={imageMode==="analyze"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("analyze")}>Analyze</Button>
-            <Button type="button" variant={imageMode==="edit"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("edit")}>Edit</Button>
+            <Button type="button" variant={imageMode==="analyze"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("analyze")}>{tx.chatAnalyze}</Button>
+            <Button type="button" variant={imageMode==="edit"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("edit")}>{tx.chatEdit}</Button>
             <Button
               type="button"
               size="icon"

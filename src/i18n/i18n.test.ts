@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { LANGUAGES, translations, type Lang } from "./translations";
+import { qrMenuTexts } from "./qr-menu";
+import { whatsappOrderTexts } from "./whatsapp-order";
+import { invoiceTexts } from "./invoice";
+import { businessCardTexts } from "./business-card";
+import { templateStudioTexts } from "./template-studio";
+import { websiteMakerTexts } from "./website-maker";
+import { toolsMenuTexts } from "./tools-menu";
+import { homeAuthTexts } from "./home-auth";
+
+const LANGS = LANGUAGES.map((l) => l.code) as Lang[];
+
+function flatten(value: unknown, prefix = ""): string[] {
+  if (typeof value === "string") return [prefix];
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k));
+  }
+  return [prefix];
+}
+
+function assertParity(name: string, byLang: Record<Lang, unknown>) {
+  const base = flatten(byLang.en).sort();
+  for (const lang of LANGS) {
+    assert.deepEqual(flatten(byLang[lang]).sort(), base, `${name}: ${lang} keys differ from en`);
+    for (const key of base) {
+      const value = key
+        .split(".")
+        .reduce<unknown>((acc, part) => (acc as Record<string, unknown>)?.[part], byLang[lang]);
+      assert.equal(typeof value, "string", `${name}: ${lang}.${key} is not a string`);
+      assert.ok((value as string).trim().length > 0, `${name}: ${lang}.${key} is empty`);
+    }
+  }
+}
+
+test("every language has the same translation keys, none empty", () => {
+  assertParity("translations", translations);
+  assertParity(
+    "qr-menu",
+    Object.fromEntries(LANGS.map((l) => [l, qrMenuTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "whatsapp-order",
+    Object.fromEntries(LANGS.map((l) => [l, whatsappOrderTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "invoice",
+    Object.fromEntries(LANGS.map((l) => [l, invoiceTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "business-card",
+    Object.fromEntries(LANGS.map((l) => [l, businessCardTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "template-studio",
+    Object.fromEntries(LANGS.map((l) => [l, templateStudioTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "website-maker",
+    Object.fromEntries(LANGS.map((l) => [l, websiteMakerTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "tools-menu",
+    Object.fromEntries(LANGS.map((l) => [l, toolsMenuTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "home-auth",
+    Object.fromEntries(LANGS.map((l) => [l, homeAuthTexts(l)])) as Record<Lang, unknown>,
+  );
+});
+
+test("hindi and arabic tool texts are not the english fallback", () => {
+  for (const texts of [qrMenuTexts, whatsappOrderTexts, invoiceTexts, businessCardTexts]) {
+    assert.notEqual(texts("hi").subtitle, texts("en").subtitle);
+    assert.notEqual(texts("ar").subtitle, texts("en").subtitle);
+  }
+});
