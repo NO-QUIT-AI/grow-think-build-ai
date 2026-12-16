@@ -45,6 +45,7 @@ import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authe
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
 import { Route as AuthenticatedWebsiteMakerRouteImport } from './routes/_authenticated/website-maker'
+import { Route as AuthenticatedWhatsappOrderMakerRouteImport } from './routes/_authenticated/whatsapp-order-maker'
 import { Route as ApiAgentsNightlyRouteImport } from './routes/api/agents-nightly'
 import { Route as ApiAgentsStatusRouteImport } from './routes/api/agents-status'
 import { Route as ApiAiVisionRouteImport } from './routes/api/ai-vision'
@@ -267,6 +268,12 @@ const AuthenticatedWebsiteMakerRoute =
   AuthenticatedWebsiteMakerRouteImport.update({
     id: '/website-maker',
     path: '/website-maker',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWhatsappOrderMakerRoute =
+  AuthenticatedWhatsappOrderMakerRouteImport.update({
+    id: '/whatsapp-order-maker',
+    path: '/whatsapp-order-maker',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ApiAgentsNightlyRoute = ApiAgentsNightlyRouteImport.update({
@@ -505,6 +512,7 @@ export interface FileRoutesByFullPath {
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
+  '/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -581,6 +589,7 @@ export interface FileRoutesByTo {
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
+  '/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -659,6 +668,7 @@ export interface FileRoutesById {
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/_authenticated/website-maker': typeof AuthenticatedWebsiteMakerRoute
+  '/_authenticated/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
@@ -737,6 +747,7 @@ export interface FileRouteTypes {
     | '/studio'
     | '/template-studio'
     | '/website-maker'
+    | '/whatsapp-order-maker'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -813,6 +824,7 @@ export interface FileRouteTypes {
     | '/studio'
     | '/template-studio'
     | '/website-maker'
+    | '/whatsapp-order-maker'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -890,6 +902,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio'
     | '/_authenticated/template-studio'
     | '/_authenticated/website-maker'
+    | '/_authenticated/whatsapp-order-maker'
     | '/api/agents-nightly'
     | '/api/agents-status'
     | '/api/ai-vision'
@@ -1245,6 +1258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebsiteMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/whatsapp-order-maker': {
+      id: '/_authenticated/whatsapp-order-maker'
+      path: '/whatsapp-order-maker'
+      fullPath: '/whatsapp-order-maker'
+      preLoaderRoute: typeof AuthenticatedWhatsappOrderMakerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/agents-nightly': {
       id: '/api/agents-nightly'
       path: '/api/agents-nightly'
@@ -1535,6 +1555,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
   AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
+  AuthenticatedWhatsappOrderMakerRoute: typeof AuthenticatedWhatsappOrderMakerRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
   AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
@@ -1555,6 +1576,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
   AuthenticatedWebsiteMakerRoute: AuthenticatedWebsiteMakerRoute,
+  AuthenticatedWhatsappOrderMakerRoute: AuthenticatedWhatsappOrderMakerRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
   AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,

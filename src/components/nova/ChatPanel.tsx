@@ -92,7 +92,7 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-website_finish": "toolWebsite",
 };
 
-const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionQrMenu", "chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
+const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionWhatsappOrder", "chatSuggestionQrMenu", "chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
 
 // Guide Agent quick actions: hover tooltip + click par Genesis guide message.
 // Naya guided button = bas yahan ek entry add karo.
@@ -1058,6 +1058,9 @@ function ChatThread({
                  // The QR menu chip opens the tool itself instead of asking the AI.
                  if (key === "chatSuggestionQrMenu") return (
                    <Link key={key} to="/qr-menu-maker" className={chipClass}>{suggestion}</Link>
+                 );
+                 if (key === "chatSuggestionWhatsappOrder") return (
+                   <Link key={key} to="/whatsapp-order-maker" className={chipClass}>{suggestion}</Link>
                  );
                   return (
                 <button
