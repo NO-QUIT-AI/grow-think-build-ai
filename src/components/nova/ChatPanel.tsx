@@ -114,6 +114,22 @@ const GUIDE_ACTIONS = [
 
 type Thread = { id: string; title: string; updated_at: string };
 
+function PhotoQueueWait({ waitSeconds }: { waitSeconds: number }) {
+  const [left, setLeft] = useState(waitSeconds);
+  useEffect(() => {
+    setLeft(waitSeconds);
+    const timer = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [waitSeconds]);
+  return (
+    <p className="mb-2 rounded-xl border border-border bg-secondary px-3 py-2 text-xs text-primary">
+      {left > 0
+        ? `Photo queue: ek user ko har 45 second mein ek photo milti hai. ${left} second wait karein...`
+        : "Ab dobara photo maang sakte hain. 📸"}
+    </p>
+  );
+}
+
 function FreeImage({ urls, prompt }: { urls: string[]; prompt: string }) {
   const [spaceUrl, setSpaceUrl] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(true);
@@ -1093,8 +1109,10 @@ function ChatThread({
                   tools
                     .filter((p) => p.type === "tool-generate_image_free")
                     .map((p, i) => {
-                      const part = p as { state?: string; output?: { url?: string; urls?: string[]; prompt?: string } };
+                      const part = p as { state?: string; output?: { url?: string; urls?: string[]; prompt?: string; queued?: boolean; waitSeconds?: number } };
                       const out = part.output;
+                      if (out?.queued)
+                        return <PhotoQueueWait key={`img-${i}`} waitSeconds={out.waitSeconds ?? 45} />;
                       if (!out?.url)
                         return (
                           <p key={`img-${i}`} className="mb-2 animate-pulse text-xs text-primary">

@@ -265,6 +265,11 @@ export const Route = createFileRoute("/api/chat")({
               "Create a FREE painting/image/photo/picture when requested, including 'Painting bana do'. Supply a detailed English prompt faithful to the user's subject and painting style. Public Hugging Face Space runs first, Pollinations is backup. Never use paid image tools. Do not repeat the image in markdown; Chat displays it.",
             inputSchema: z.object({ prompt: z.string() }),
             execute: async ({ prompt }) => {
+              const { claimPhotoSlot } = await import("@/lib/photo-cooldown.server");
+              const slot = await claimPhotoSlot(userId, "free_photo");
+              if (!slot.ok) {
+                return { queued: true, waitSeconds: slot.waitSeconds, message: slot.message, prompt: prompt.slice(0, 1000) };
+              }
               const { generateImageFree } = await import("@/lib/free-image.server");
               return await generateImageFree(prompt.slice(0, 1000));
             },
