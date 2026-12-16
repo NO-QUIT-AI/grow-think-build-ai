@@ -6,6 +6,7 @@ import { qrMenuTexts } from "./qr-menu";
 import { whatsappOrderTexts } from "./whatsapp-order";
 import { invoiceTexts } from "./invoice";
 import { businessCardTexts } from "./business-card";
+import { backgroundRemoverTexts } from "./background-remover";
 import { templateStudioTexts } from "./template-studio";
 import { websiteMakerTexts } from "./website-maker";
 import { toolsMenuTexts } from "./tools-menu";
@@ -52,6 +53,10 @@ test("every language has the same translation keys, none empty", () => {
   assertParity(
     "business-card",
     Object.fromEntries(LANGS.map((l) => [l, businessCardTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "background-remover",
+    Object.fromEntries(LANGS.map((l) => [l, backgroundRemoverTexts(l)])) as Record<Lang, unknown>,
   );
   assertParity(
     "template-studio",

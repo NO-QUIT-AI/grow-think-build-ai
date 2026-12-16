@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera, ChevronRight, LayoutTemplate, FileText, Flashlight, Globe, Hammer, History, ImageIcon, Instagram,
-  Link2, MessageCircle, Mic, ReceiptText, IdCard, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github,
+  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,6 +27,7 @@ const TOOLS: Tool[] = [
   { id: "whatsapp-order", icon: MessageCircle, section: "creations" },
   { id: "invoice", icon: ReceiptText, section: "creations" },
   { id: "business-card", icon: IdCard, section: "creations" },
+  { id: "background-remover", icon: Eraser, section: "creations" },
   { id: "websites", icon: Globe, section: "creations" },
   { id: "domains", icon: Link2, section: "creations" },
   { id: "whatsapp", icon: MessageCircle, section: "phone" },
@@ -98,6 +99,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "whatsapp-order": onClose(); void navigate({ to: "/whatsapp-order-maker" }); return;
       case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "business-card": onClose(); void navigate({ to: "/business-card-maker" }); return;
+      case "background-remover": onClose(); void navigate({ to: "/background-remover" }); return;
       case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
       case "space": onClose(); void navigate({ to: "/space" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;
