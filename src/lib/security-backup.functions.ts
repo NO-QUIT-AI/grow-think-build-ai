@@ -4,6 +4,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { encryptBackup, decryptBackup } from "./security-crypto";
 import { backupDue } from "./security-safety";
 
+/** Rekey transition: SECURITY_BACKUP_KEY_NEW set ho to naye backups usi se (version 2),
+ * download pehle nayi phir purani key try karta hai. NEW na ho to behavior pehle jaisa. */
+function backupSecrets(): { secrets: string[]; hasNew: boolean } {
+  const next = process.env["SECURITY_BACKUP_KEY_NEW"];
+  const old = process.env["SECURITY_BACKUP_KEY"];
+  return { secrets: [next, old].filter((v): v is string => !!v), hasNew: !!next };
+}
+
 export const getSecurityBackup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.from("security_backup_settings").select("auto_enabled,last_backup_at,row_count").eq("user_id", context.userId).maybeSingle();
   if (error) throw new Error("Backup status load nahi hua.");
@@ -25,8 +33,8 @@ export const runSecurityBackup = createServerFn({ method: "POST" }).middleware([
   const { data: setting, error: settingError } = await supabase.from("security_backup_settings").select("*").eq("user_id", userId).maybeSingle();
   if (settingError) throw new Error("Backup status unavailable.");
   if (data.automatic && (!setting?.auto_enabled || !backupDue(setting.last_backup_at, Date.now()))) return { saved: false };
-  const secret = process.env["SECURITY_BACKUP_KEY"];
-  if (!secret || !process.env["R2_ACCOUNT_ID"] || !process.env["R2_SECRET_ACCESS_KEY"] || !process.env["R2_ACCESS_KEY_ID"] || !process.env["R2_BUCKET_NAME"]) throw new Error("Encrypted cloud backup abhi configured nahi hai.");
+  const { secrets, hasNew } = backupSecrets();
+  if (!secrets.length || !process.env["R2_ACCOUNT_ID"] || !process.env["R2_SECRET_ACCESS_KEY"] || !process.env["R2_ACCESS_KEY_ID"] || !process.env["R2_BUCKET_NAME"]) throw new Error("Encrypted cloud backup abhi configured nahi hai.");
   type Page = PromiseLike<{ data: unknown[] | null; error: unknown }>;
   const queries: Record<string, (start: number, end: number) => Page> = {
     conversations: (a,b) => supabase.from("conversations").select("*").eq("user_id", userId).order("id").range(a,b),
@@ -53,7 +61,7 @@ export const runSecurityBackup = createServerFn({ method: "POST" }).middleware([
   const timestamp = new Date().toISOString();
   const text = JSON.stringify({ version: 1, userId, createdAt: timestamp, scope: "Saved chat text, build code and domain settings; uploaded media and unsynced local chats excluded", records });
   if (new TextEncoder().encode(text).length > 25 * 1024 * 1024) throw new Error("Backup 25 MB se bara hai; smaller export ke liye support contact karein. Purana backup safe hai.");
-  const envelope = await encryptBackup(text, secret, userId);
+  const envelope = await encryptBackup(text, secrets[0]!, userId, hasNew ? 2 : 1);
   const objectId = crypto.randomUUID();
   const { r2 } = await import("./r2.server");
   const { client, base } = r2();
@@ -73,11 +81,11 @@ export const runSecurityBackup = createServerFn({ method: "POST" }).middleware([
 export const downloadSecurityBackup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.from("security_backup_settings").select("object_id").eq("user_id", context.userId).maybeSingle();
   if (error || !data?.object_id) throw new Error("Pehle Backup Now karein.");
-  const secret = process.env["SECURITY_BACKUP_KEY"];
-  if (!secret) throw new Error("Backup key unavailable.");
+  const { secrets } = backupSecrets();
+  if (!secrets.length) throw new Error("Backup key unavailable.");
   const { r2 } = await import("./r2.server");
   const { client, base } = r2();
   const response = await client.fetch(`${base}/security-backups/${context.userId}/${data.object_id}.enc`);
   if (!response.ok) throw new Error("Backup download nahi hua.");
-  return { text: await decryptBackup(await response.text(), secret, context.userId) };
+  return { text: await decryptBackup(await response.text(), secrets, context.userId) };
 });

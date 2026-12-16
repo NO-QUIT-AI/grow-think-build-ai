@@ -66,6 +66,7 @@ import { Route as ApiMindRouteImport } from './routes/api/mind'
 import { Route as ApiNasaApodRouteImport } from './routes/api/nasa-apod'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiR2UploadRouteImport } from './routes/api/r2-upload'
+import { Route as ApiRekeyRouteImport } from './routes/api/rekey'
 import { Route as ApiRunwayVideoRouteImport } from './routes/api/runway-video'
 import { Route as ApiScoutRouteImport } from './routes/api/scout'
 import { Route as ApiStudioRouteImport } from './routes/api/studio'
@@ -384,6 +385,11 @@ const ApiR2UploadRoute = ApiR2UploadRouteImport.update({
   path: '/api/r2-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRekeyRoute = ApiRekeyRouteImport.update({
+  id: '/api/rekey',
+  path: '/api/rekey',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRunwayVideoRoute = ApiRunwayVideoRouteImport.update({
   id: '/api/runway-video',
   path: '/api/runway-video',
@@ -561,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
+  '/api/rekey': typeof ApiRekeyRoute
   '/api/runway-video': typeof ApiRunwayVideoRoute
   '/api/scout': typeof ApiScoutRoute
   '/api/studio': typeof ApiStudioRoute
@@ -642,6 +649,7 @@ export interface FileRoutesByTo {
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
+  '/api/rekey': typeof ApiRekeyRoute
   '/api/runway-video': typeof ApiRunwayVideoRoute
   '/api/scout': typeof ApiScoutRoute
   '/api/studio': typeof ApiStudioRoute
@@ -725,6 +733,7 @@ export interface FileRoutesById {
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
+  '/api/rekey': typeof ApiRekeyRoute
   '/api/runway-video': typeof ApiRunwayVideoRoute
   '/api/scout': typeof ApiScoutRoute
   '/api/studio': typeof ApiStudioRoute
@@ -808,6 +817,7 @@ export interface FileRouteTypes {
     | '/api/nasa-apod'
     | '/api/owner'
     | '/api/r2-upload'
+    | '/api/rekey'
     | '/api/runway-video'
     | '/api/scout'
     | '/api/studio'
@@ -889,6 +899,7 @@ export interface FileRouteTypes {
     | '/api/nasa-apod'
     | '/api/owner'
     | '/api/r2-upload'
+    | '/api/rekey'
     | '/api/runway-video'
     | '/api/scout'
     | '/api/studio'
@@ -971,6 +982,7 @@ export interface FileRouteTypes {
     | '/api/nasa-apod'
     | '/api/owner'
     | '/api/r2-upload'
+    | '/api/rekey'
     | '/api/runway-video'
     | '/api/scout'
     | '/api/studio'
@@ -1036,6 +1048,7 @@ export interface RootRouteChildren {
   ApiNasaApodRoute: typeof ApiNasaApodRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiR2UploadRoute: typeof ApiR2UploadRoute
+  ApiRekeyRoute: typeof ApiRekeyRoute
   ApiRunwayVideoRoute: typeof ApiRunwayVideoRoute
   ApiScoutRoute: typeof ApiScoutRoute
   ApiStudioRoute: typeof ApiStudioRoute
@@ -1457,6 +1470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiR2UploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/rekey': {
+      id: '/api/rekey'
+      path: '/api/rekey'
+      fullPath: '/api/rekey'
+      preLoaderRoute: typeof ApiRekeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/runway-video': {
       id: '/api/runway-video'
       path: '/api/runway-video'
@@ -1725,6 +1745,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNasaApodRoute: ApiNasaApodRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiR2UploadRoute: ApiR2UploadRoute,
+  ApiRekeyRoute: ApiRekeyRoute,
   ApiRunwayVideoRoute: ApiRunwayVideoRoute,
   ApiScoutRoute: ApiScoutRoute,
   ApiStudioRoute: ApiStudioRoute,
