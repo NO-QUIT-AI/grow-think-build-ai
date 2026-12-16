@@ -1,11 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { userFromRequest } from "@/lib/auth-user.server";
+import { serverImage } from "@/lib/free-image.server";
 
-/** Final fallback image source for chat (loaded via <img>). */
+/** Authenticated image fallback; the Pollinations secret stays on the server. */
 export const Route = createFileRoute("/api/free-image")({
   server: {
     handlers: {
-      // Retire the anonymous owner-key endpoint. Free images now use the public Space.
-      GET: () => new Response("Use free image generation in Chat.", { status: 410 }),
+      POST: async ({ request }) => {
+        const user = await userFromRequest(request);
+        if (!user) return new Response("Unauthorized", { status: 401 });
+        const body = await request.json().catch(() => null) as { prompt?: unknown } | null;
+        const prompt = typeof body?.prompt === "string" ? body.prompt.trim().slice(0, 1000) : "";
+        if (!prompt) return new Response("An image prompt is required", { status: 400 });
+        const result = await serverImage(prompt);
+        const headers = new Headers(result.headers);
+        headers.set("cache-control", "private, no-store");
+        return new Response(result.body, { status: result.status, headers });
+      },
     },
   },
 });

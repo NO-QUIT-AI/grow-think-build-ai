@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { userFromRequest } from "@/lib/auth-user.server";
 
 type Body = { image?: string; prompt?: string; lang?: string };
 
@@ -16,6 +17,8 @@ export const Route = createFileRoute("/api/edit-image")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const user = await userFromRequest(request);
+        if (!user) return new Response("Unauthorized", { status: 401 });
         const { image, prompt, lang } = (await request.json()) as Body;
         const m = image?.match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
         if (!m) return new Response("Image is required", { status: 400 });
@@ -37,9 +40,8 @@ export const Route = createFileRoute("/api/edit-image")({
             const key = `tmp/edit/${crypto.randomUUID()}.${m[1]!.split("/")[1]?.replace("jpeg", "jpg") ?? "png"}`;
             const put = await client.fetch(`${base}/${key}`, { method: "PUT", body: bytes, headers: { "content-type": m[1]! } });
             if (put.ok) {
-              const token = process.env["POLLINATIONS_TOKEN"];
-              const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(instruction)}?model=kontext&nologo=true&image=${encodeURIComponent(`${publicUrl}/${key}`)}&seed=${Math.floor(Math.random() * 1e9)}`;
-              const r = await fetch(url, { headers: token ? { authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(90_000) });
+              const { fetchPollinationsImage } = await import("@/lib/pollinations.server");
+              const r = await fetchPollinationsImage({ prompt: instruction, model: "kontext", imageUrl: `${publicUrl}/${key}` });
               if (isImage(r)) return Response.json({ image: await toDataUrl(r), provider: "pollinations" });
               console.error("[edit-image] pollinations", r.status, (await r.text()).slice(0, 200));
             }

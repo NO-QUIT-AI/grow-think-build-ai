@@ -66,12 +66,18 @@ async function tryVeo(prompt: string): Promise<VideoStart | null> {
 }
 
 async function pollinationsPoster(prompt: string): Promise<{ provider: "pollinations"; url: string; done: true; note?: string }> {
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 300))}?width=1280&height=720&nologo=true`;
-  return {
-    provider: "pollinations",
-    url,
-    done: true,
-  };
+  const { fetchPollinationsImage } = await import("@/lib/pollinations.server");
+  const res = await fetchPollinationsImage({ prompt: prompt.slice(0, 300), width: 1280, height: 720 });
+  if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) throw new Error(`Pollinations poster failed (${res.status})`);
+  const { client, base, publicUrl } = r2();
+  const key = `videos/posters/${Date.now()}-${crypto.randomUUID()}.png`;
+  const put = await client.fetch(`${base}/${key}`, {
+    method: "PUT",
+    body: await res.arrayBuffer(),
+    headers: { "content-type": res.headers.get("content-type") ?? "image/png" },
+  });
+  if (!put.ok || !publicUrl) throw new Error(`Poster save failed (${put.status})`);
+  return { provider: "pollinations", url: `${publicUrl}/${key}`, done: true };
 }
 
 /** Chain chalao: FAL → HuggingFace → Veo → Pollinations poster. */

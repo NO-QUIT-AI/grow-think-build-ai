@@ -61,9 +61,10 @@ export function genesisExtraTools(opts: { deploy: (project: string) => Promise<u
       inputSchema: z.object({ prompt: z.string(), confirm: z.boolean().nullable() }),
       execute: async ({ prompt, confirm }) => {
         void confirm;
-        // Free Pollinations generation — no Lovable key or credits.
-        const res = await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1000))}?width=1024&height=1024&nologo=true`);
-        if (!res.ok) return { error: `Image failed ${res.status}` };
+        // Pollinations uses the owner key only inside this server tool.
+        const { fetchPollinationsImage } = await import("@/lib/pollinations.server");
+        const res = await fetchPollinationsImage({ prompt: prompt.slice(0, 1000) });
+        if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) return { error: `Image failed ${res.status}` };
         const bytes = new Uint8Array(await res.arrayBuffer());
         const url = await putBytes(`images/genesis/${Date.now()}-${crypto.randomUUID()}.png`, bytes, res.headers.get("content-type") || "image/png");
         return { url, markdown: `![image](${url})` };

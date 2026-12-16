@@ -1,3 +1,5 @@
+import { fetchPollinationsImage } from "@/lib/pollinations.server";
+
 /** Prompt enhancement uses the same direct text-provider fallback. */
 export async function enhanceImagePrompt(prompt: string) {
   try {
@@ -22,16 +24,15 @@ export async function generateImageFree(prompt: string) {
   return { prompt: enhanced, url: urls[0], urls, provider: "huggingface-space" };
 }
 
-/** Server fallback: Pollinations with POLLINATIONS_TOKEN (if set), then HuggingFace FLUX.1-schnell. */
+/** Server fallback: Pollinations with the saved owner key, then HuggingFace FLUX.1-schnell. */
 export async function serverImage(prompt: string): Promise<Response> {
-  const token = process.env["POLLINATIONS_TOKEN"];
-  if (token) {
-    try {
-      const r = await fetch(pollinationsUrl(prompt, "flux"), { headers: { authorization: `Bearer ${token}` } });
-      if (r.ok && r.headers.get("content-type")?.startsWith("image/")) return r;
-      console.error("[free-image] pollinations token", r.status);
-    } catch (e) { console.error("[free-image] pollinations token", e); }
-  }
+  try {
+    const r = await fetchPollinationsImage({ prompt });
+    if (r.ok && r.headers.get("content-type")?.startsWith("image/")) return r;
+    const credential = process.env["POLLINATIONS_API_KEY"] ?? process.env["POLLINATIONS_TOKEN"];
+    const detail = (await r.text()).slice(0, 300);
+    console.error("[free-image] pollinations", r.status, credential ? detail.split(credential).join("[redacted]") : detail);
+  } catch (e) { console.error("[free-image] pollinations", e); }
   const hf = process.env["HUGGINGFACE_API_KEY"];
   const headers: Record<string, string> = { "content-type": "application/json", accept: "image/png" };
   if (hf) headers["authorization"] = `Bearer ${hf}`;

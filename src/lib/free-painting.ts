@@ -1,3 +1,5 @@
+import { supabase } from "@/integrations/supabase/client";
+
 /** Public ZeroGPU Space: no owner token or paid inference API. */
 export const PAINTING_SPACE = "https://black-forest-labs-flux-1-schnell.hf.space";
 export const SPACE_TIMEOUT_MS = 25_000;
@@ -6,6 +8,22 @@ export function freePaintingSources(prompt: string) {
   return ["flux", "turbo"].map(model =>
     `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&model=${model}&nologo=true`,
   );
+}
+
+/** Signed-in server fallback: only the generated image blob reaches the browser. */
+export async function paintingFromPollinations(prompt: string, signal?: AbortSignal): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Sign in to create this image");
+  const bounded = AbortSignal.any([AbortSignal.timeout(120_000), ...(signal ? [signal] : [])]);
+  const res = await fetch("/api/free-image", {
+    method: "POST",
+    signal: bounded,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ prompt: prompt.slice(0, 1000) }),
+  });
+  if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) throw new Error(`Pollinations image: ${res.status}`);
+  return URL.createObjectURL(await res.blob());
 }
 
 export async function paintingFromSpace(prompt: string, signal?: AbortSignal): Promise<string> {

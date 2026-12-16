@@ -49,7 +49,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { composeVoiceText, finalTranscript, getSpeechRecognition, SILENCE_MS, type SpeechRecognitionLike } from "@/lib/voice-turn";
 import { useLanguage } from "@/i18n/LanguageContext";
 import type { TranslationKey } from "@/i18n/translations";
-import { paintingFromSpace } from "@/lib/free-painting";
+import { paintingFromPollinations, paintingFromSpace } from "@/lib/free-painting";
 import { ButtonWithGuide } from "@/components/nova/ButtonWithGuide";
 import { GUIDE_EVT, GUIDE_ID_PREFIX, isGuideMessageId, saveGuideFeedback } from "@/lib/guide-agent";
 import { GenesisUsage, GenesisToolApproval } from "@/components/nova/GenesisUpgrade";
@@ -122,6 +122,7 @@ function FreeImage({ urls, prompt }: { urls: string[]; prompt: string }) {
     setWaiting(true);
     setSpaceUrl(null);
     void paintingFromSpace(prompt, controller.signal)
+      .catch(() => paintingFromPollinations(prompt, controller.signal))
       .then(url => { if (!controller.signal.aborted) setSpaceUrl(url); })
       .catch(() => undefined)
       .finally(() => { if (!controller.signal.aborted) setWaiting(false); });

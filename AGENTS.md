@@ -28,7 +28,7 @@
 - Keep the Android Firebase registration configuration in android/app/google-services.json and validate its package against applicationId; this file registers the app but does not authorize server-side push sending.
 - Background friend calls use authenticated invite-validated FCM data messages plus a native Capacitor notification bridge; native Accept/Reject must revalidate the recipient and fresh invite before entering the existing ZEGOCLOUD room. Notification taps carry no credentials or room-access tokens.
 - Scott coaching uses authenticated server functions and user-scoped persistent conversation rows; replay only user/assistant roles to the AI and preserve Scout research as a separate mode.
-- Main-chat images use the public Hugging Face ZeroGPU Space from the browser with bounded waiting and anonymous Pollinations fallback; disable the paid image tool and anonymous owner-key proxy to avoid image inference charges.
+- Main-chat images try public Hugging Face first, then authenticated server-side Pollinations using POLLINATIONS_API_KEY; keep the key out of browsers/URLs and disable the paid image tool.
 - Voice capture and sphere feedback share a phase-gated input volume source; stop recognition during assistant playback and only submit final transcripts, avoiding echo-triggered turns.
 - App-shell offline support uses generated Workbox with one preview-guarded registration module; never cache API/auth traffic or register in editor previews.
 - Genesis self-patches affect allowlisted persisted runtime configuration only; authenticated user clicks apply version-checked backups, never model-provided confirmation or compiled security code.
