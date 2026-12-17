@@ -173,6 +173,11 @@ function AuthPage() {
           <LanguageSelector />
         </div>
 
+        <Button type="button" size="lg" variant="outline" className="mb-3 w-full" onClick={() => navigate({ to: "/passport-photo" })}>
+          {tx.guest}
+        </Button>
+        <p className="mb-4 text-center text-xs text-muted-foreground">{tx.guestNote}</p>
+
         <Button type="button" size="lg" className="w-full" onClick={google}>
           {t("auth_google")}
         </Button>

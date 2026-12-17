@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { GUEST_USER_ID, isGuestUserId } from "@/lib/guest-tools";
 import { showRewardAd } from "@/components/ads/RewardAd";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -63,14 +64,15 @@ function CvPage() {
   const { user, loading } = useAuth();
 
 
-  if (loading || !user) {
+  if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </main>
     );
   }
-  return <CvBuilder userId={user.id} />;
+  // Guests can build + download a CV; saving/AI polish need an account.
+  return <CvBuilder userId={user?.id ?? GUEST_USER_ID} />;
 }
 
 function Field({
@@ -107,6 +109,7 @@ function CvBuilder({ userId }: { userId: string }) {
   const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (isGuestUserId(userId)) return;
     void listCvs(userId).then((rows) => {
       setSaved(rows);
       if (rows[0]) {
@@ -140,6 +143,7 @@ function CvBuilder({ userId }: { userId: string }) {
   }
 
   async function handleSave() {
+    if (isGuestUserId(userId)) { toast.error("Save karne ke liye login karo — download guest mein bhi ho jata hai"); return; }
     setBusy("save");
     try {
       const id = await saveCv(userId, activeId, data);
@@ -154,6 +158,7 @@ function CvBuilder({ userId }: { userId: string }) {
   }
 
   async function handlePolish() {
+    if (isGuestUserId(userId)) { toast.error("AI polish ke liye login karo"); return; }
     setBusy("ai");
     try {
       const result = await polishCv(data, lang);

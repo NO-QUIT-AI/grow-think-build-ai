@@ -1,0 +1,24 @@
+// Guest access: free on-device tools work without an account.
+// Login stays optional — only needed to save/sync, publish, use AI
+// features, chat/community and NQAI points. Server APIs keep their own
+// auth checks, so a guest can never spend AI credits or write cloud data.
+export const GUEST_USER_ID = "guest";
+
+/** Routes (without leading slash) a guest may open without signing in. */
+export const GUEST_TOOL_PATHS = [
+  "passport-photo",
+  "background-remover",
+  "template-studio",
+  "cv",
+  "qr-shop-maker",
+  "qr-menu-maker",
+] as const;
+
+export function isGuestToolPath(pathname: string): boolean {
+  const clean = pathname.replace(/^\/+|\/+$/g, "").split("?")[0] ?? "";
+  return (GUEST_TOOL_PATHS as readonly string[]).includes(clean);
+}
+
+export function isGuestUserId(userId: string | null | undefined): boolean {
+  return userId === GUEST_USER_ID;
+}

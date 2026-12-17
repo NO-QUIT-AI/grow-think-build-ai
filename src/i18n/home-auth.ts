@@ -4,6 +4,9 @@ import type { Lang } from "./translations";
 // hardcoded English. Roman Urdu for ur, matching the rest of the app.
 const en = {
   signIn: "Sign in",
+  guest: "Continue as Guest",
+  guestNote: "Free tools — no account needed. Login only to save, sync and earn points.",
+  freeTools: "Free tools, no login",
   myStory: "My Story",
   goJalsaChat: "Go to Jalsa Chat",
   exploreKicker: "Explore NO QUIT AI",
@@ -72,6 +75,9 @@ type Texts = typeof en;
 
 const ur: Texts = {
   signIn: "Sign in karo",
+  guest: "Guest ban kar chalo",
+  guestNote: "Free tools — account ki zaroorat nahi. Login sirf save, sync aur points ke liye.",
+  freeTools: "Free tools, bina login",
   myStory: "My Story",
   goJalsaChat: "Jalsa Chat par jao",
   exploreKicker: "NO QUIT AI dekho",
@@ -138,6 +144,9 @@ const ur: Texts = {
 
 const hi: Texts = {
   signIn: "साइन इन करें",
+  guest: "गेस्ट के रूप में जारी रखें",
+  guestNote: "मुफ़्त टूल — खाता ज़रूरी नहीं। लॉगिन सिर्फ़ सेव, सिंक और पॉइंट्स के लिए।",
+  freeTools: "मुफ़्त टूल, बिना लॉगिन",
   myStory: "मेरी कहानी",
   goJalsaChat: "Jalsa Chat पर जाएं",
   exploreKicker: "NO QUIT AI देखें",
@@ -199,6 +208,9 @@ const hi: Texts = {
 
 const ar: Texts = {
   signIn: "تسجيل الدخول",
+  guest: "المتابعة كضيف",
+  guestNote: "أدوات مجانية — بدون حساب. تسجيل الدخول فقط للحفظ والمزامنة والنقاط.",
+  freeTools: "أدوات مجانية بدون تسجيل",
   myStory: "قصتي",
   goJalsaChat: "الذهاب إلى Jalsa Chat",
   exploreKicker: "استكشف NO QUIT AI",

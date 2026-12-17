@@ -2,6 +2,7 @@
  * /qr-menu-maker route): any shop owner picks their shop type, adds items
  * with photos and rates, publishes, and gets a QR code + link customers
  * scan to order on WhatsApp. */
+import { isGuestUserId } from "@/lib/guest-tools";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -278,6 +279,7 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
   };
 
   const submit = () => {
+    if (isGuestUserId(userId)) { toast.error("Publish karne ke liye login karo — design guest mein ban jata hai"); return; }
     const problems = menuProblems(menu);
     if (problems.includes("name")) {
       toast.error(words.nameNeeded);

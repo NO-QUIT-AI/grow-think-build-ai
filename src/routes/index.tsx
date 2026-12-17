@@ -102,6 +102,36 @@ function Home() {
               <Link to="/auth">{tx.signIn}</Link>
             </Button>
           </header>
+          <section className="mb-6 grid gap-3 sm:grid-cols-2">
+            <Button asChild size="lg" variant="outline" className="h-auto flex-col gap-1 py-4">
+              <Link to="/passport-photo">
+                <span className="text-base font-semibold">{tx.guest}</span>
+                <span className="text-xs font-normal text-muted-foreground">{tx.guestNote}</span>
+              </Link>
+            </Button>
+            <Button asChild size="lg" className="btn-green h-auto flex-col gap-1 py-4">
+              <Link to="/auth">
+                <span className="text-base font-semibold">{tx.signIn}</span>
+                <span className="text-xs font-normal opacity-80">Google / Email</span>
+              </Link>
+            </Button>
+          </section>
+          <section className="mb-6">
+            <h2 className="mb-3 text-sm font-semibold">{tx.freeTools}</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {([
+                ["/passport-photo", "Passport Photo"],
+                ["/background-remover", "Background Remover"],
+                ["/cv", "CV Maker"],
+                ["/qr-shop-maker", "QR Shop Maker"],
+                ["/template-studio", "Template Studio"],
+              ] as const).map(([to, label]) => (
+                <Link key={to} to={to} className="rounded-2xl border border-border bg-card/60 p-4 text-sm font-medium transition-colors hover:border-primary/60">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
           <SeoContent />
           <LegalFooter />
         </main>

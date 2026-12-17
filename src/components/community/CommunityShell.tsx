@@ -18,6 +18,7 @@ import {
 } from "@/lib/friends";
 import { useT } from "@/i18n/LanguageContext";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { isGuestUserId } from "@/lib/guest-tools";
 
 type Notification = {
   id: string;
@@ -192,9 +193,11 @@ export function CommunityShell({
   const t = useT();
   const [me, setMe] = useState<CommunityProfile | null>(null);
 
+  const guest = isGuestUserId(userId);
   useEffect(() => {
+    if (guest) return;
     void fetchProfiles([userId]).then((map) => setMe(map[userId] ?? null));
-  }, [userId]);
+  }, [userId, guest]);
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-3 pb-24 pt-4">
@@ -204,17 +207,25 @@ export function CommunityShell({
           {subtitle && <p className="break-words text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         <LanguageSelector />
-        <NotificationBell userId={userId} />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("profile")}
-          onClick={() =>
-            me?.username && navigate({ to: "/u/$username", params: { username: me.username } })
-          }
-        >
-          <Users className="h-4 w-4" />
-        </Button>
+        {guest ? (
+          <Button asChild size="sm" className="btn-green">
+            <Link to="/auth">{t("login")}</Link>
+          </Button>
+        ) : (
+          <>
+            <NotificationBell userId={userId} />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("profile")}
+              onClick={() =>
+                me?.username && navigate({ to: "/u/$username", params: { username: me.username } })
+              }
+            >
+              <Users className="h-4 w-4" />
+            </Button>
+          </>
+        )}
       </header>
 
       {children}
