@@ -28,6 +28,7 @@ const TOOLS: Tool[] = [
   { id: "invoice", icon: ReceiptText, section: "creations" },
   { id: "business-card", icon: IdCard, section: "creations" },
   { id: "background-remover", icon: Eraser, section: "creations" },
+  { id: "passport-photo", icon: IdCard, section: "creations" },
   { id: "websites", icon: Globe, section: "creations" },
   { id: "domains", icon: Link2, section: "creations" },
   { id: "whatsapp", icon: MessageCircle, section: "phone" },
@@ -100,6 +101,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "business-card": onClose(); void navigate({ to: "/business-card-maker" }); return;
       case "background-remover": onClose(); void navigate({ to: "/background-remover" }); return;
+      case "passport-photo": onClose(); void navigate({ to: "/passport-photo" }); return;
       case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
       case "space": onClose(); void navigate({ to: "/space" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;
