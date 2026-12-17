@@ -13,12 +13,23 @@ import { removeBackground, type CutoutResult } from "@/lib/background-remover-cl
 import {
   PASSPORT_BACKGROUNDS,
   PASSPORT_PRESETS,
-  personPlacement,
+  autoFitCrop,
   presetPixels,
   printSheetLayout,
+  straightenAngle,
+  type Box,
   type PassportBackgroundId,
   type PassportPreset,
 } from "@/lib/passport-photo";
+
+// Shape Detection API (Chrome/Android); absent elsewhere -> fallback crop.
+type DetectedFace = {
+  boundingBox: { x: number; y: number; width: number; height: number };
+  landmarks?: { type: string; locations: { x: number; y: number }[] }[];
+};
+type FaceDetectorCtor = new (opts?: object) => {
+  detect: (source: ImageBitmap) => Promise<DetectedFace[]>;
+};
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/passport-photo")({
@@ -82,6 +93,7 @@ function PassportPhotoPage() {
   const [status, setStatus] = useState<Status>("idle");
   const [modelPercent, setModelPercent] = useState<number | null>(null);
   const [cutout, setCutout] = useState<CutoutResult | null>(null);
+  const [faceBox, setFaceBox] = useState<Box | null>(null);
   const [preset, setPreset] = useState<PassportPreset>(PASSPORT_PRESETS[0]!);
   const [bg, setBg] = useState<PassportBackgroundId>("white");
   const [zoom, setZoom] = useState(1);
@@ -115,18 +127,33 @@ function PassportPhotoPage() {
     if (!ctx) return null;
     ctx.fillStyle = PASSPORT_BACKGROUNDS.find((b) => b.id === bg)?.hex ?? "#ffffff";
     ctx.fillRect(0, 0, frame.width, frame.height);
-    // Source rectangle = visible person only.
-    const sx = bounds.left * cutout.width;
-    const sy = bounds.top * cutout.height;
-    const sw = (bounds.right - bounds.left) * cutout.width;
-    const sh = (bounds.bottom - bounds.top) * cutout.height;
-    if (sw <= 0 || sh <= 0) return null;
-    const place = personPlacement(frame, sw / sh, zoom, offset);
+    // Auto-fit: face (or person bounds) -> head/shoulders passport crop,
+    // whatever the original photo (full/half body, person anywhere).
+    const person: Box = {
+      x: bounds.left * cutout.width,
+      y: bounds.top * cutout.height,
+      width: (bounds.right - bounds.left) * cutout.width,
+      height: (bounds.bottom - bounds.top) * cutout.height,
+    };
+    if (person.width <= 0 || person.height <= 0) return null;
+    const crop = autoFitCrop({ width: cutout.width, height: cutout.height }, frame, person, faceBox);
+    const dw = frame.width * zoom;
+    const dh = frame.height * zoom;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(cutout.canvas, sx, sy, sw, sh, place.x, place.y, place.width, place.height);
+    ctx.drawImage(
+      cutout.canvas,
+      crop.x,
+      crop.y,
+      crop.width,
+      crop.height,
+      (frame.width - dw) / 2 + offset.x * frame.width,
+      (frame.height - dh) / 2 + offset.y * frame.height,
+      dw,
+      dh,
+    );
     return out;
-  }, [cutout, bounds, preset, bg, zoom, offset]);
+  }, [cutout, bounds, preset, bg, zoom, offset, faceBox]);
 
   useEffect(() => {
     const canvas = buildPhoto();
@@ -147,6 +174,62 @@ function PassportPhotoPage() {
         if (runRef.current === run) setModelPercent(percent);
       });
       if (runRef.current !== run) return;
+      // Face detection on the EXIF-oriented original, on-device.
+      // Coordinates are scaled into cut-out canvas pixels.
+      let face: Box | null = null;
+      let angle = 0;
+      try {
+        const Ctor = (window as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
+        if (Ctor) {
+          const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+          const faces = await new Ctor({ fastMode: true, maxDetectedFaces: 5 }).detect(bitmap);
+          const best = faces.sort(
+            (a, b) => b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height,
+          )[0];
+          if (best) {
+            const kx = result.width / bitmap.width;
+            const ky = result.height / bitmap.height;
+            face = {
+              x: best.boundingBox.x * kx,
+              y: best.boundingBox.y * ky,
+              width: best.boundingBox.width * kx,
+              height: best.boundingBox.height * ky,
+            };
+            const eye = (t: string) =>
+              best.landmarks?.find((l) => l.type === t)?.locations[0] ?? null;
+            angle = straightenAngle(eye("eye"), eye("eye"));
+            const eyes = best.landmarks?.filter((l) => l.type === "eye") ?? [];
+            if (eyes.length >= 2) {
+              const [a, b] = [eyes[0]!.locations[0]!, eyes[1]!.locations[0]!];
+              angle = straightenAngle(
+                a.x < b.x ? a : b,
+                a.x < b.x ? b : a,
+              );
+            }
+          }
+          bitmap.close();
+        }
+      } catch {
+        face = null; // fallback: person-bounds crop
+      }
+      if (runRef.current !== run) return;
+      if (angle !== 0 && face) {
+        // Straighten a gentle tilt around the face centre.
+        const rad = (angle * Math.PI) / 180;
+        const cx = face.x + face.width / 2;
+        const cy = face.y + face.height / 2;
+        const out = document.createElement("canvas");
+        out.width = result.width;
+        out.height = result.height;
+        const octx = out.getContext("2d");
+        if (octx) {
+          octx.translate(cx, cy);
+          octx.rotate(rad);
+          octx.drawImage(result.canvas, -cx, -cy);
+          result.canvas = out;
+        }
+      }
+      setFaceBox(face);
       setCutout(result);
       setZoom(1);
       setOffset({ x: 0, y: 0 });

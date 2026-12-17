@@ -98,3 +98,62 @@ export function personPlacement(
     height,
   };
 }
+
+export type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * Auto-fit crop (source pixels) so any photo — full body, half body,
+ * person anywhere in frame — becomes a straight passport framing:
+ * face centred, head height ~75% of frame, small top margin.
+ * With a detected face box we anchor on it; without one we estimate
+ * the head from the cut-out person bounds (shoulder width ~2.2 head
+ * widths, head height ~1.35 head widths; full-body height/7.5 as a
+ * cross-check, taking the smaller estimate so we never over-crop).
+ */
+export function autoFitCrop(
+  image: { width: number; height: number },
+  frame: { width: number; height: number },
+  person: Box,
+  face?: Box | null,
+): Box {
+  const aspect = frame.width / frame.height;
+  let headHeight: number;
+  let headTop: number;
+  let centreX: number;
+  if (face && face.width > 0 && face.height > 0) {
+    headHeight = face.height * 1.35; // hair/forehead above + chin below the face box
+    headTop = face.y - face.height * 0.28;
+    centreX = face.x + face.width / 2;
+  } else {
+    const byShoulders = (person.width / 2.2) * 1.35;
+    const byBody = person.height / 4.2; // half-body: head ~1/4.2 of visible height
+    headHeight = Math.min(byShoulders, Math.max(byBody, person.height / 7.5));
+    headTop = person.y;
+    centreX = person.x + person.width / 2;
+  }
+  let cropHeight = headHeight / 0.75;
+  let cropWidth = cropHeight * aspect;
+  // Never crop larger than the image; shrink keeping aspect.
+  const scale = Math.min(1, image.width / cropWidth, image.height / cropHeight);
+  cropWidth *= scale;
+  cropHeight *= scale;
+  const x = Math.min(Math.max(centreX - cropWidth / 2, 0), Math.max(image.width - cropWidth, 0));
+  const y = Math.min(
+    Math.max(headTop - cropHeight * 0.08, 0),
+    Math.max(image.height - cropHeight, 0),
+  );
+  return { x, y, width: cropWidth, height: cropHeight };
+}
+
+/** Safe straighten angle (degrees) from eye landmarks; 0 if unsure. */
+export function straightenAngle(
+  leftEye?: { x: number; y: number } | null,
+  rightEye?: { x: number; y: number } | null,
+): number {
+  if (!leftEye || !rightEye) return 0;
+  const dx = rightEye.x - leftEye.x;
+  if (Math.abs(dx) < 8) return 0;
+  const deg = (Math.atan2(rightEye.y - leftEye.y, dx) * 180) / Math.PI;
+  // Only correct a gentle tilt; a big angle means landmarks are wrong.
+  return Math.abs(deg) >= 2 && Math.abs(deg) <= 20 ? -deg : 0;
+}

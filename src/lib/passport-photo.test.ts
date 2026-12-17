@@ -40,3 +40,41 @@ test("person placement centres and anchors to bottom", () => {
   assert.ok(zoomed.height > p.height);
   assert.ok(zoomed.x > p.x - (zoomed.width - p.width) / 2);
 });
+
+import { autoFitCrop, straightenAngle } from "./passport-photo";
+
+test("auto-fit centres detected face, head ~75% of frame", () => {
+  const frame = { width: 413, height: 531 };
+  // Full-body photo 1000x2000, face small near top-left.
+  const crop = autoFitCrop(
+    { width: 1000, height: 2000 },
+    frame,
+    { x: 200, y: 100, width: 400, height: 1800 },
+    { x: 350, y: 150, width: 100, height: 130 },
+  );
+  assert.ok(Math.abs(crop.width / crop.height - frame.width / frame.height) < 0.01);
+  const headFraction = (130 * 1.35) / crop.height;
+  assert.ok(headFraction > 0.68 && headFraction < 0.82, `head ${headFraction}`);
+  assert.ok(Math.abs(crop.x + crop.width / 2 - 400) < 2);
+  assert.ok(crop.y >= 0 && crop.y + crop.height <= 2000);
+});
+
+test("auto-fit fallback from person bounds (half body, off-centre)", () => {
+  const crop = autoFitCrop(
+    { width: 1200, height: 900 },
+    { width: 413, height: 531 },
+    { x: 700, y: 80, width: 420, height: 700 },
+    null,
+  );
+  assert.ok(crop.x >= 0 && crop.x + crop.width <= 1200.01);
+  assert.ok(crop.y >= 0 && crop.y + crop.height <= 900.01);
+  assert.ok(crop.height < 700, "crops tighter than half-body bounds");
+});
+
+test("straighten only gentle eye tilt", () => {
+  assert.equal(straightenAngle(null, null), 0);
+  assert.equal(straightenAngle({ x: 0, y: 0 }, { x: 100, y: 2 }), 0);
+  const a = straightenAngle({ x: 0, y: 0 }, { x: 100, y: 12 });
+  assert.ok(a < -5 && a > -9);
+  assert.equal(straightenAngle({ x: 0, y: 0 }, { x: 100, y: 80 }), 0);
+});

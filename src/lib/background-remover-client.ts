@@ -139,7 +139,9 @@ export async function removeBackground(
   file: Blob,
   onModelProgress?: (percent: number) => void,
 ): Promise<CutoutResult> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() =>
+    createImageBitmap(file),
+  );
   try {
     const { width, height } = capDimensions(bitmap.width, bitmap.height);
     const work = document.createElement("canvas");
