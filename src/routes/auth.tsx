@@ -14,6 +14,7 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { homeAuthTexts } from "@/i18n/home-auth";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { chromeIntentUrl, isInAppBrowser } from "@/lib/in-app-browser";
+import { classifyAuthError, isValidEmail, resetRedirectUrl } from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -41,7 +42,7 @@ function AuthPage() {
   const { lang, t } = useLanguage();
   const tx = homeAuthTexts(lang);
   const { user, loading } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -72,6 +73,39 @@ function AuthPage() {
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
   }, [user, loading, navigate]);
+
+
+  function friendly(error: unknown): string {
+    const msg = error instanceof Error ? error.message : "";
+    switch (classifyAuthError(msg)) {
+      case "wrongCredentials": return tx.authWrongCredentials;
+      case "notConfirmed": return tx.authConfirmFirst;
+      case "alreadyRegistered": return tx.authAlreadyRegistered;
+      case "rateLimited": return tx.authRateLimited;
+      case "weakPassword": return tx.authWeakPassword;
+      case "invalidEmail": return tx.authInvalidEmail;
+      case "expiredLink": return tx.authLinkExpired;
+      case "network": return tx.authNetwork;
+      default: return msg || t("requestFailed");
+    }
+  }
+
+  async function onForgot(event: React.FormEvent) {
+    event.preventDefault();
+    if (!isValidEmail(email)) { toast.error(tx.authInvalidEmail); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: resetRedirectUrl(window.location.origin),
+      });
+      if (error) throw error;
+      // Always same message (no account enumeration)
+      toast.success(tx.authResetSent, { duration: 12000 });
+      setMode("signin");
+    } catch (error) {
+      toast.error(friendly(error), { duration: 9000 });
+    } finally { setBusy(false); }
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -121,7 +155,7 @@ function AuthPage() {
       }
       navigate({ to: "/" });
     } catch (error) {
-       toast.error(error instanceof Error ? error.message : t("requestFailed"), { duration: 9000 });
+       toast.error(friendly(error), { duration: 9000 });
     } finally {
       setBusy(false);
     }
@@ -203,6 +237,22 @@ function AuthPage() {
           <span className="h-px flex-1 bg-border" />
         </div>
 
+        {mode === "forgot" ? (
+          <form onSubmit={onForgot} className="space-y-4">
+            <div>
+              <h2 className="text-base font-semibold">{tx.authForgotTitle}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{tx.authForgotText}</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">{t("auth_email")}</Label>
+              <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" autoComplete="email" inputMode="email" />
+            </div>
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{tx.authSendReset}
+            </Button>
+            <button type="button" className="w-full text-center text-sm font-medium text-primary underline-offset-4 hover:underline" onClick={() => setMode("signin")}>{tx.authBackToLogin}</button>
+          </form>
+        ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           {mode === "signup" && (
             <div className="space-y-2">
@@ -218,7 +268,7 @@ function AuthPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@email.com"
+              placeholder="you@email.com" autoComplete="email" inputMode="email"
             />
           </div>
           <div className="space-y-2">
@@ -232,7 +282,7 @@ function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="pr-11"
+                className="pr-11" autoComplete={mode === "signup" ? "new-password" : "current-password"}
               />
               <button
                 type="button"
@@ -249,8 +299,15 @@ function AuthPage() {
             {mode === "signin" ? t("login") : t("signup")}
           </Button>
         </form>
+        )}
 
-        {needsConfirm && (
+        {mode === "signin" && (
+          <p className="mt-3 text-center">
+            <button type="button" className="text-sm font-medium text-primary underline-offset-4 hover:underline" onClick={() => setMode("forgot")}>{tx.authForgot}</button>
+          </p>
+        )}
+
+        {needsConfirm && mode !== "forgot" && (
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
             {tx.authConfirmNeeded}{" "}
             <button type="button" onClick={resendConfirmation} className="font-medium text-primary underline-offset-4 hover:underline">
@@ -260,7 +317,7 @@ function AuthPage() {
         )}
 
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        {mode !== "forgot" && (<p className="mt-6 text-center text-sm text-muted-foreground">
           {mode === "signin" ? t("auth_needAccount") : t("auth_haveAccount")}{" "}
           <button
             type="button"
@@ -269,7 +326,7 @@ function AuthPage() {
           >
             {mode === "signin" ? t("signup") : t("login")}
           </button>
-        </p>
+        </p>)}
       </div>
     </main>
   );

@@ -28,6 +28,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyStoryRouteImport } from './routes/my-story'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScottRouteImport } from './routes/scott'
 import { Route as SpaceRouteImport } from './routes/space'
 import { Route as SurvivalGameRouteImport } from './routes/survival-game'
@@ -183,6 +184,11 @@ const PlayerRoute = PlayerRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScottRoute = ScottRouteImport.update({
@@ -530,6 +536,7 @@ export interface FileRoutesByFullPath {
   '/my-story': typeof MyStoryRoute
   '/player': typeof PlayerRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
   '/survival-game': typeof SurvivalGameRoute
@@ -612,6 +619,7 @@ export interface FileRoutesByTo {
   '/my-story': typeof MyStoryRoute
   '/player': typeof PlayerRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
   '/survival-game': typeof SurvivalGameRoute
@@ -696,6 +704,7 @@ export interface FileRoutesById {
   '/my-story': typeof MyStoryRoute
   '/player': typeof PlayerRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
   '/survival-game': typeof SurvivalGameRoute
@@ -780,6 +789,7 @@ export interface FileRouteTypes {
     | '/my-story'
     | '/player'
     | '/privacy'
+    | '/reset-password'
     | '/scott'
     | '/space'
     | '/survival-game'
@@ -862,6 +872,7 @@ export interface FileRouteTypes {
     | '/my-story'
     | '/player'
     | '/privacy'
+    | '/reset-password'
     | '/scott'
     | '/space'
     | '/survival-game'
@@ -945,6 +956,7 @@ export interface FileRouteTypes {
     | '/my-story'
     | '/player'
     | '/privacy'
+    | '/reset-password'
     | '/scott'
     | '/space'
     | '/survival-game'
@@ -1029,6 +1041,7 @@ export interface RootRouteChildren {
   MyStoryRoute: typeof MyStoryRoute
   PlayerRoute: typeof PlayerRoute
   PrivacyRoute: typeof PrivacyRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ScottRoute: typeof ScottRoute
   SpaceRoute: typeof SpaceRoute
   SurvivalGameRoute: typeof SurvivalGameRoute
@@ -1202,6 +1215,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scott': {
@@ -1727,6 +1747,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyStoryRoute: MyStoryRoute,
   PlayerRoute: PlayerRoute,
   PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ScottRoute: ScottRoute,
   SpaceRoute: SpaceRoute,
   SurvivalGameRoute: SurvivalGameRoute,
