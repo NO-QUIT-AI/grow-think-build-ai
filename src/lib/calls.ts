@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { CALL_RING_TIMEOUT_MS, expectedCallStatus } from "./call-rules";
 import { dispatchCallPush } from "./call-push.functions";
+import { fetchBlockedByMe } from "./blocks";
 export { CALL_RING_TIMEOUT_MS, isFreshRingingCall } from "./call-rules";
 
 export type CallType = "audio" | "video";
@@ -39,6 +40,7 @@ export async function createCallInvite(
   toUser: string,
   callType: CallType,
 ): Promise<CallInvite | null> {
+  if (await fetchBlockedByMe(fromUser, toUser).catch(() => false)) return null;
   const { data, error } = await supabase
     .from("call_invites")
     .insert({

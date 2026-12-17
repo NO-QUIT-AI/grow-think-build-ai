@@ -19,6 +19,10 @@ import {
 } from "@/lib/community";
 import { fetchFriendState, sendFriendRequest, type FriendState } from "@/lib/friends";
 import { FriendButton } from "@/routes/leaderboard";
+import { BlockReportMenu } from "@/components/community/BlockReportMenu";
+import { fetchBlockedByMe, fetchMyBlockedIds, unblockUser } from "@/lib/blocks";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { blockReportTexts } from "@/i18n/block-report";
 
 export const Route = createFileRoute("/u/$username")({
   head: ({ params }) => ({
@@ -69,6 +73,8 @@ function ProfilePage() {
 }
 
 function ProfileView({ meId }: { meId: string }) {
+  const { lang } = useLanguage();
+  const bx = blockReportTexts(lang);
   const { username } = Route.useParams();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<CommunityProfile | null | undefined>(undefined);
@@ -79,6 +85,8 @@ function ProfileView({ meId }: { meId: string }) {
   const [busy, setBusy] = useState(false);
   const [friendState, setFriendState] = useState<FriendState>("none");
   const [myName, setMyName] = useState("Ek member");
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [blockedList, setBlockedList] = useState<{ id: string; name: string }[]>([]);
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -115,12 +123,18 @@ function ProfileView({ meId }: { meId: string }) {
     setIsFollowing(Boolean(mineRes.data));
 
     if (row.id !== meId) {
-      const [{ state }, mine] = await Promise.all([
+      const [{ state }, mine, blocked] = await Promise.all([
         fetchFriendState(meId, row.id),
         fetchProfiles([meId]),
+        fetchBlockedByMe(meId, row.id).catch(() => false),
       ]);
       setFriendState(state);
       setMyName(nameOf(mine[meId]));
+      setBlockedByMe(blocked);
+    } else {
+      const ids = await fetchMyBlockedIds(meId).catch(() => [] as string[]);
+      const profs = await fetchProfiles(ids);
+      setBlockedList(ids.map((id) => ({ id, name: nameOf(profs[id]) })));
     }
   }, [username, meId]);
 
@@ -219,7 +233,20 @@ function ProfileView({ meId }: { meId: string }) {
           <Stat label="Following" value={followingCount} />
         </div>
 
-        {!isMe && (
+        {!isMe && blockedByMe && (
+          <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="flex-1">{bx.youBlocked}</span>
+            <BlockReportMenu
+              meId={meId}
+              otherId={profile.id}
+              otherName={nameOf(profile)}
+              context="profile"
+              blockedByMe
+              onUnblocked={() => setBlockedByMe(false)}
+            />
+          </div>
+        )}
+        {!isMe && !blockedByMe && (
           <div className="mt-3 flex gap-2">
             <Button
               size="sm"
@@ -238,9 +265,47 @@ function ProfileView({ meId }: { meId: string }) {
               onAdd={() => void addFriend()}
               onMessage={() => void openChat()}
             />
+            <BlockReportMenu
+              meId={meId}
+              otherId={profile.id}
+              otherName={nameOf(profile)}
+              context="profile"
+              onBlocked={() => { setBlockedByMe(true); setFriendState("none"); setIsFollowing(false); }}
+            />
           </div>
         )}
       </section>
+
+      {isMe && (
+        <section className="panel mb-4 p-4">
+          <h3 className="mb-2 text-sm font-medium">{bx.blockedUsers}</h3>
+          {blockedList.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{bx.noBlocked}</p>
+          ) : (
+            <div className="space-y-2">
+              {blockedList.map((b) => (
+                <div key={b.id} className="flex items-center gap-2 text-sm">
+                  <span className="flex-1">{b.name}</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="text-xs"
+                    onClick={() => void (async () => {
+                      try {
+                        await unblockUser(meId, b.id);
+                        setBlockedList((prev) => prev.filter((x) => x.id !== b.id));
+                        toast.success(bx.unblockedDone);
+                      } catch { toast.error(bx.failed); }
+                    })()}
+                  >
+                    {bx.unblock}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <h3 className="mb-2 inline-flex items-center gap-1 text-sm font-medium">
         <Sparkles className="h-4 w-4 text-primary" /> Posts &amp; Apps

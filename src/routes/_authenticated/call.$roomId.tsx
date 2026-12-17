@@ -9,6 +9,7 @@ import { getZegoCallAccess } from "@/lib/zego-calls.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { fetchCallInvite, sendCallSystemMessage, updateCallStatus } from "@/lib/calls";
 import { supabase } from "@/integrations/supabase/client";
+import { BlockReportMenu } from "@/components/community/BlockReportMenu";
 
 type CallSearch = {
   type?: "audio" | "video" | undefined;
@@ -173,6 +174,16 @@ function CallPage() {
           onClick={() => { speakerRef.current = !speakerRef.current; setSpeakerOn(speakerRef.current); }}>
           {speakerOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </Button>
+        {friendId && (
+          <BlockReportMenu
+            meId={user.id}
+            otherId={friendId}
+            otherName="NO QUIT AI member"
+            context="call"
+            variant="secondary"
+            onBlocked={() => void endCall()}
+          />
+        )}
         <Button variant="destructive"
           onClick={() => void endCall()}
           className="flex items-center gap-2 rounded-full bg-destructive px-6 py-3 text-sm font-semibold text-destructive-foreground transition-transform hover:scale-105"

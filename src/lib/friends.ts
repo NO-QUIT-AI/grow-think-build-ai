@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchBlockedByMe } from "./blocks";
 
 export type FriendStatus = "pending" | "accepted" | "rejected";
 
@@ -56,6 +57,7 @@ export async function areFriends(meId: string, otherId: string) {
 }
 
 export async function sendFriendRequest(meId: string, otherId: string, myName: string) {
+  if (await fetchBlockedByMe(meId, otherId).catch(() => false)) throw new Error("blocked");
   const { error } = await supabase
     .from("friend_requests")
     .upsert(

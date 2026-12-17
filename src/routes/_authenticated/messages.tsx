@@ -29,7 +29,10 @@ import {
   type CallInvite,
   type CallType,
 } from "@/lib/calls";
-import { useT } from "@/i18n/LanguageContext";
+import { useT, useLanguage } from "@/i18n/LanguageContext";
+import { BlockReportMenu } from "@/components/community/BlockReportMenu";
+import { fetchBlockedByMe } from "@/lib/blocks";
+import { blockReportTexts } from "@/i18n/block-report";
 
 type Search = { u?: string | undefined };
 
@@ -90,6 +93,8 @@ function MessagesPage() {
 
 function Inbox({ meId }: { meId: string }) {
   const t = useT();
+  const { lang } = useLanguage();
+  const bx = blockReportTexts(lang);
   const { u } = Route.useSearch();
   const navigate = useNavigate();
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
@@ -98,6 +103,7 @@ function Inbox({ meId }: { meId: string }) {
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [friendState, setFriendState] = useState<FriendState>("none");
+  const [blockedByMe, setBlockedByMe] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [outgoing, setOutgoing] = useState<CallInvite | null>(null);
   const stopRingtone = useRef<(() => void) | null>(null);
@@ -133,7 +139,9 @@ function Inbox({ meId }: { meId: string }) {
     if (!otherId) return;
     let cancelled = false;
     setFriendState("none");
+    setBlockedByMe(false);
     void fetchFriendState(meId, otherId).then(({ state }) => { if (!cancelled) setFriendState(state); });
+    void fetchBlockedByMe(meId, otherId).then((b) => { if (!cancelled) setBlockedByMe(b); }).catch(() => {});
     return () => { cancelled = true; };
   }, [meId, otherId]);
 
@@ -175,6 +183,10 @@ function Inbox({ meId }: { meId: string }) {
   async function send() {
     const value = draft.trim();
     if (!value || !activeId || !otherId) return;
+    if (blockedByMe) {
+      toast.error(bx.youBlocked);
+      return;
+    }
     if (friendState !== "friends") {
        toast.error(t("waitFriend"));
       return;
@@ -249,7 +261,7 @@ function Inbox({ meId }: { meId: string }) {
   }, [outgoing, cleanupOutgoing, navigate]);
 
   async function startCall(callType: CallType) {
-    if (!otherId || friendState !== "friends" || startingCall.current || outgoing) return;
+    if (!otherId || blockedByMe || friendState !== "friends" || startingCall.current || outgoing) return;
     startingCall.current = true;
     try {
     try {
@@ -322,7 +334,7 @@ function Inbox({ meId }: { meId: string }) {
                {t("openProfile")}
             </Button>
           )}
-          {friendState === "friends" && (
+          {friendState === "friends" && !blockedByMe && (
             <span className="ml-auto flex items-center gap-1">
               <Button
                 variant="ghost"
@@ -342,6 +354,19 @@ function Inbox({ meId }: { meId: string }) {
               >
                 <Video className="h-4 w-4" />
               </Button>
+            </span>
+          )}
+          {otherId && (
+            <span className={friendState === "friends" && !blockedByMe ? "" : "ml-auto"}>
+              <BlockReportMenu
+                meId={meId}
+                otherId={otherId}
+                otherName={nameOf(other)}
+                context="chat"
+                blockedByMe={blockedByMe}
+                onBlocked={() => { setBlockedByMe(true); setFriendState("none"); }}
+                onUnblocked={() => setBlockedByMe(false)}
+              />
             </span>
           )}
         </div>
@@ -388,7 +413,12 @@ function Inbox({ meId }: { meId: string }) {
           <div ref={bottomRef} />
         </div>
 
-        {friendState !== "friends" ? (
+        {blockedByMe ? (
+          <div className="panel mt-2 flex items-center gap-2 p-3 text-xs text-muted-foreground">
+            <Lock className="h-4 w-4 shrink-0" />
+            <span>{bx.youBlocked}</span>
+          </div>
+        ) : friendState !== "friends" ? (
           <div className="panel mt-2 flex items-center gap-2 p-3 text-xs text-muted-foreground">
             <Lock className="h-4 w-4 shrink-0" />
             <span>

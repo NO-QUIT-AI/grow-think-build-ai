@@ -23,6 +23,9 @@ import {
   updateCallStatus,
   type CallInvite,
 } from "@/lib/calls";
+import { blockUser, fetchBlockedByMe } from "@/lib/blocks";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { blockReportTexts } from "@/i18n/block-report";
 
 // Global WhatsApp-style incoming call overlay. Mounted once in the root route;
 // listens on call_invites for rows addressed to the signed-in user.
@@ -35,6 +38,8 @@ export function IncomingCallListener() {
   const stopRingtone = useRef<(() => void) | null>(null);
   const [answering, setAnswering] = useState(false);
   const savePush = useServerFn(registerCallPush);
+  const { lang } = useLanguage();
+  const bx = blockReportTexts(lang);
 
   useEffect(() => {
     if (loading || !isAndroidCallPush()) return;
@@ -69,6 +74,10 @@ export function IncomingCallListener() {
       query.delete("incomingCall"); query.delete("callAction");
       window.history.replaceState(null, "", window.location.pathname + (query.size ? `?${query}` : ""));
       if (!row || !isFreshRingingCall(row as CallInvite)) { toast.error("This call is no longer available"); return; }
+      if (await fetchBlockedByMe(user.id, row.from_user).catch(() => false)) {
+        await updateCallStatus(id, "rejected").catch(() => {});
+        return;
+      }
       if (action === "reject") {
         const changed = await updateCallStatus(id, "rejected");
         if (changed) await sendCallSystemMessage(row.from_user, row.to_user, row.to_user, `missed ${row.call_type}`);
@@ -87,7 +96,12 @@ export function IncomingCallListener() {
     let disposed = false;
     const receive = (row: CallInvite) => {
       if (disposed || !isFreshRingingCall(row) || window.location.pathname.startsWith("/call")) return;
-      setInvite(previous => previous?.id === row.id ? previous : row);
+      // Blocked caller: reject silently, never ring.
+      void fetchBlockedByMe(user.id, row.from_user).then((blocked) => {
+        if (disposed) return;
+        if (blocked) { void updateCallStatus(row.id, "rejected").catch(() => {}); return; }
+        setInvite(previous => previous?.id === row.id ? previous : row);
+      }).catch(() => { if (!disposed) setInvite(previous => previous?.id === row.id ? previous : row); });
     };
     const refresh = async () => {
       const { data } = await supabase.from("call_invites").select("*").eq("to_user", user.id).eq("status", "ringing")
@@ -146,7 +160,7 @@ export function IncomingCallListener() {
   }, [invite]);
 
   // Hide the overlay while on the call page itself.
-  if (!invite || pathname.startsWith("/call")) return null;
+  if (!invite || !user || pathname.startsWith("/call")) return null;
 
   const close = () => {
     stopRingtone.current?.();
@@ -240,6 +254,19 @@ export function IncomingCallListener() {
           )}
         </Button>
       </div>
+      <Button variant="ghost" size="sm" disabled={answering} className="text-destructive"
+        onClick={() => void (async () => {
+          setAnswering(true);
+          try {
+            await blockUser(user.id, invite.from_user);
+            await updateCallStatus(invite.id, "rejected").catch(() => {});
+            close();
+            toast.success(bx.blockedDone);
+          } catch { toast.error(bx.failed); }
+          finally { setAnswering(false); }
+        })()}>
+        {bx.block}
+      </Button>
     </div>
   );
 }
