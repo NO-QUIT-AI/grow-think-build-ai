@@ -133,27 +133,30 @@ export function autoFitCrop(
     headTop = person.y;
     centreX = person.x + person.width / 2;
   }
-  let cropHeight = headHeight / 0.68;
+  const personBottom = person.y + person.height;
+  // Frame height must be filled by the person: crop bottom is either
+  // the chest (full/half body, body continues below) or exactly the
+  // cut-out bottom (headshot source). Never leave empty background
+  // under the shoulders. Head top sits ~6% from the top.
+  const visibleHeight = Math.max(personBottom - headTop, headHeight);
+  let cropHeight = visibleHeight <= (headHeight / 0.68) * 1.25
+    ? visibleHeight / 0.94 // headshot: whole visible person fills frame
+    : headHeight / 0.68; // full/half body: crop to head+shoulders
   let cropWidth = cropHeight * aspect;
-  // Never crop larger than the image; shrink keeping aspect.
   const scale = Math.min(1, image.width / cropWidth, image.height / cropHeight);
   cropWidth *= scale;
   cropHeight *= scale;
-  const x = Math.min(Math.max(centreX - cropWidth / 2, 0), Math.max(image.width - cropWidth, 0));
-  let y = headTop - cropHeight * 0.09;
-  // Shoulders must reach the bottom edge: if the crop would extend
-  // below the cut-out person (headshot source, shoulders already
-  // cut), shift it up so its bottom sits on the person's bottom
-  // instead of leaving empty background under a floating head.
-  const personBottom = person.y + person.height;
-  if (y + cropHeight > personBottom) y = personBottom - cropHeight;
-  y = Math.min(Math.max(y, 0), Math.max(image.height - cropHeight, 0));
-  // If clamping to the image top still leaves the crop bottom below
-  // the person, shrink the crop to end at the person's bottom.
-  if (y + cropHeight > personBottom && personBottom > y) {
-    cropHeight = personBottom - y;
+  let y = headTop - cropHeight * 0.06;
+  if (y < 0) y = 0;
+  // Bottom-anchor: if crop would pass the person, end it exactly at
+  // the person bottom and shrink (keeping aspect) instead of shifting
+  // up, so shoulders/chest stay at the bottom edge.
+  if (y + cropHeight > personBottom) {
+    cropHeight = Math.max(personBottom - y, 1);
     cropWidth = cropHeight * aspect;
   }
+  y = Math.min(y, Math.max(image.height - cropHeight, 0));
+  const x = Math.min(Math.max(centreX - cropWidth / 2, 0), Math.max(image.width - cropWidth, 0));
   return { x, y, width: cropWidth, height: cropHeight };
 }
 

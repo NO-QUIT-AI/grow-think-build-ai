@@ -94,3 +94,28 @@ test("auto-fit headshot: shoulders at bottom, no empty space below", () => {
   const headFraction = (190 * 1.35) / crop.height;
   assert.ok(headFraction > 0.6 && headFraction < 0.75, `head ${headFraction}`);
 });
+
+test("auto-fit fills frame height for all presets (headshot + full body)", () => {
+  for (const preset of PASSPORT_PRESETS) {
+    const frame = presetPixels(preset);
+    // Headshot like Imran screenshot: shoulders end mid-source.
+    const person = { x: 150, y: 80, width: 500, height: 520 };
+    const crop = autoFitCrop({ width: 800, height: 1000 }, frame, person,
+      { x: 300, y: 130, width: 200, height: 260 });
+    assert.ok(Math.abs(crop.width / crop.height - frame.width / frame.height) < 0.01, preset.id);
+    // Shoulders/person bottom at frame bottom, no empty bottom.
+    assert.ok(Math.abs(crop.y + crop.height - (person.y + person.height)) < 1,
+      `${preset.id} bottom ${crop.y + crop.height}`);
+    // Head top near top (small margin), person fills >=88% height.
+    const headTopFrac = (person.y - crop.y) / crop.height;
+    assert.ok(headTopFrac >= -0.01 && headTopFrac < 0.15, `${preset.id} headTop ${headTopFrac}`);
+    assert.ok((person.y + person.height - Math.max(crop.y, person.y)) / crop.height >= 0.85, preset.id);
+    // Full body: crop bottom is chest, above person bottom, head ~68%.
+    const full = autoFitCrop({ width: 1000, height: 2000 }, frame,
+      { x: 200, y: 100, width: 400, height: 1800 },
+      { x: 350, y: 150, width: 100, height: 130 });
+    assert.ok(full.y + full.height < 1900, preset.id);
+    const hf = (130 * 1.35) / full.height;
+    assert.ok(hf > 0.6 && hf < 0.76, `${preset.id} head ${hf}`);
+  }
+});

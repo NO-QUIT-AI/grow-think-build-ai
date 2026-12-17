@@ -380,7 +380,7 @@ function PassportPhotoPage() {
                   src={previewUrl}
                   alt={text.title}
                   draggable={false}
-                  className="max-h-96 select-none rounded-xl border border-border"
+                  className="h-auto w-full max-w-sm select-none rounded-xl border border-border"
                   style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
                 />
               ) : null}
