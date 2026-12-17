@@ -104,7 +104,9 @@ export type Box = { x: number; y: number; width: number; height: number };
 /**
  * Auto-fit crop (source pixels) so any photo — full body, half body,
  * person anywhere in frame — becomes a straight passport framing:
- * face centred, head height ~75% of frame, small top margin.
+ * face centred, head height ~68% of frame, shoulders reaching
+ * the bottom edge (crop never extends below the person, so no
+ * floating head over empty background).
  * With a detected face box we anchor on it; without one we estimate
  * the head from the cut-out person bounds (shoulder width ~2.2 head
  * widths, head height ~1.35 head widths; full-body height/7.5 as a
@@ -131,17 +133,27 @@ export function autoFitCrop(
     headTop = person.y;
     centreX = person.x + person.width / 2;
   }
-  let cropHeight = headHeight / 0.75;
+  let cropHeight = headHeight / 0.68;
   let cropWidth = cropHeight * aspect;
   // Never crop larger than the image; shrink keeping aspect.
   const scale = Math.min(1, image.width / cropWidth, image.height / cropHeight);
   cropWidth *= scale;
   cropHeight *= scale;
   const x = Math.min(Math.max(centreX - cropWidth / 2, 0), Math.max(image.width - cropWidth, 0));
-  const y = Math.min(
-    Math.max(headTop - cropHeight * 0.08, 0),
-    Math.max(image.height - cropHeight, 0),
-  );
+  let y = headTop - cropHeight * 0.09;
+  // Shoulders must reach the bottom edge: if the crop would extend
+  // below the cut-out person (headshot source, shoulders already
+  // cut), shift it up so its bottom sits on the person's bottom
+  // instead of leaving empty background under a floating head.
+  const personBottom = person.y + person.height;
+  if (y + cropHeight > personBottom) y = personBottom - cropHeight;
+  y = Math.min(Math.max(y, 0), Math.max(image.height - cropHeight, 0));
+  // If clamping to the image top still leaves the crop bottom below
+  // the person, shrink the crop to end at the person's bottom.
+  if (y + cropHeight > personBottom && personBottom > y) {
+    cropHeight = personBottom - y;
+    cropWidth = cropHeight * aspect;
+  }
   return { x, y, width: cropWidth, height: cropHeight };
 }
 

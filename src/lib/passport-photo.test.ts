@@ -43,7 +43,7 @@ test("person placement centres and anchors to bottom", () => {
 
 import { autoFitCrop, straightenAngle } from "./passport-photo";
 
-test("auto-fit centres detected face, head ~75% of frame", () => {
+test("auto-fit centres detected face, head ~68% of frame", () => {
   const frame = { width: 413, height: 531 };
   // Full-body photo 1000x2000, face small near top-left.
   const crop = autoFitCrop(
@@ -54,7 +54,7 @@ test("auto-fit centres detected face, head ~75% of frame", () => {
   );
   assert.ok(Math.abs(crop.width / crop.height - frame.width / frame.height) < 0.01);
   const headFraction = (130 * 1.35) / crop.height;
-  assert.ok(headFraction > 0.68 && headFraction < 0.82, `head ${headFraction}`);
+  assert.ok(headFraction > 0.63 && headFraction < 0.73, `head ${headFraction}`);
   assert.ok(Math.abs(crop.x + crop.width / 2 - 400) < 2);
   assert.ok(crop.y >= 0 && crop.y + crop.height <= 2000);
 });
@@ -77,4 +77,20 @@ test("straighten only gentle eye tilt", () => {
   const a = straightenAngle({ x: 0, y: 0 }, { x: 100, y: 12 });
   assert.ok(a < -5 && a > -9);
   assert.equal(straightenAngle({ x: 0, y: 0 }, { x: 100, y: 80 }), 0);
+});
+
+test("auto-fit headshot: shoulders at bottom, no empty space below", () => {
+  // Source is already a headshot: person bottom is just below chin/shoulders.
+  const person = { x: 100, y: 50, width: 300, height: 340 };
+  const crop = autoFitCrop(
+    { width: 500, height: 600 },
+    { width: 413, height: 531 },
+    person,
+    { x: 175, y: 90, width: 150, height: 190 },
+  );
+  // Crop bottom must not extend below the person (no floating head).
+  assert.ok(crop.y + crop.height <= person.y + person.height + 0.01,
+    `bottom ${crop.y + crop.height} vs person ${person.y + person.height}`);
+  const headFraction = (190 * 1.35) / crop.height;
+  assert.ok(headFraction > 0.6 && headFraction < 0.75, `head ${headFraction}`);
 });

@@ -230,6 +230,7 @@ function PassportPhotoPage() {
         }
       }
       setFaceBox(face);
+      setBg("white"); // every new photo starts on white, never leftover red/blue
       setCutout(result);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
