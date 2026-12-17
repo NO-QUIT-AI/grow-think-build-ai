@@ -44,6 +44,22 @@ const ur = {
   modelFailed:
     "Tool ki tayyari nahi hui. Internet check karke dobara try karo, ye sirf pehli dafa chahiye hota hai.",
   notImage: "Sirf photo wali file chuno.",
+  step1Title: "Step 1 — Background photo chuno",
+  step1Hint: "Gallery se sunrise, sunset, pahaar, beach ya koi bhi jagah ki photo lagao.",
+  changeBg: "Background photo badlo",
+  step2Title: "Step 2 — Apni photo chuno",
+  step2Hint: "Apni photo lagao, background khud saaf kat jayega — kinare par safed line nahi ayegi.",
+  flip: "Ulta karo (flip)",
+  shadowLabel: "Paon ke neeche halka saaya",
+  mergeHint: "Ungli se ghaseeto, do ungliyon se size bara/chota karo.",
+  lightLabel: "Roshni (light)",
+  lightDin: "Din",
+  lightSunset: "Sunset",
+  lightRaat: "Raat",
+  brightnessLabel: "Brightness",
+  autoFit: "Auto Fit",
+  undo: "Undo (wapas)",
+  tryAnotherPhoto: "Ye photo saaf nahi kati, koi doosri photo try karo.",
 };
 
 type Texts = typeof ur;
@@ -91,6 +107,22 @@ const en: Texts = {
   modelFailed:
     "The tool could not get ready. Check your internet and try again — this is only needed the first time.",
   notImage: "Please choose a photo file.",
+  step1Title: "Step 1 — Choose a background photo",
+  step1Hint: "Pick a sunrise, sunset, mountain, beach or any place photo from your gallery.",
+  changeBg: "Change background photo",
+  step2Title: "Step 2 — Choose your photo",
+  step2Hint: "Add your photo and its background is cut cleanly — no white line on the edge.",
+  flip: "Flip sideways",
+  shadowLabel: "Soft shadow under the feet",
+  mergeHint: "Drag with one finger, pinch with two fingers to resize.",
+  lightLabel: "Light",
+  lightDin: "Day",
+  lightSunset: "Sunset",
+  lightRaat: "Night",
+  brightnessLabel: "Brightness",
+  autoFit: "Auto Fit",
+  undo: "Undo",
+  tryAnotherPhoto: "This photo could not be cut cleanly — try another photo.",
 };
 
 const hi: Texts = {
@@ -136,6 +168,22 @@ const hi: Texts = {
   modelFailed:
     "टूल की तैयारी नहीं हुई। इंटरनेट जांचकर दोबारा कोशिश करो, यह सिर्फ़ पहली बार चाहिए होता है।",
   notImage: "सिर्फ़ फोटो वाली फ़ाइल चुनो।",
+  step1Title: "Step 1 — बैकग्राउंड फोटो चुनो",
+  step1Hint: "गैलरी से सनराइज़, सनसेट, पहाड़, बीच या किसी भी जगह की फोटो लगाओ।",
+  changeBg: "बैकग्राउंड फोटो बदलो",
+  step2Title: "Step 2 — अपनी फोटो चुनो",
+  step2Hint: "अपनी फोटो लगाओ, बैकग्राउंड साफ़ कट जाएगा — किनारे पर सफ़ेद लाइन नहीं आएगी।",
+  flip: "उल्टा करो (flip)",
+  shadowLabel: "पैरों के नीचे हल्की छाया",
+  mergeHint: "एक उंगली से खींचो, दो उंगलियों से आकार बड़ा/छोटा करो।",
+  lightLabel: "रोशनी (light)",
+  lightDin: "दिन",
+  lightSunset: "Sunset",
+  lightRaat: "रात",
+  brightnessLabel: "Brightness",
+  autoFit: "Auto Fit",
+  undo: "Undo (वापस)",
+  tryAnotherPhoto: "यह फोटो साफ़ नहीं कटी, कोई दूसरी फोटो try करो।",
 };
 
 const ar: Texts = {
@@ -180,6 +228,22 @@ const ar: Texts = {
   failed: "تعذر إزالة الخلفية. جرّب صورة أخرى أو حاول مجدداً.",
   modelFailed: "تعذر تحضير الأداة. تحقق من الإنترنت وحاول مجدداً — هذا مطلوب في المرة الأولى فقط.",
   notImage: "يرجى اختيار ملف صورة.",
+  step1Title: "الخطوة 1 — اختر صورة الخلفية",
+  step1Hint: "اختر صورة شروق أو غروب أو جبل أو شاطئ أو أي مكان من معرضك.",
+  changeBg: "غيّر صورة الخلفية",
+  step2Title: "الخطوة 2 — اختر صورتك",
+  step2Hint: "أضف صورتك وستُقص خلفيتها بنظافة — بدون خط أبيض على الحافة.",
+  flip: "اقلب أفقياً",
+  shadowLabel: "ظل خفيف تحت القدمين",
+  mergeHint: "اسحب بإصبع واحد، وقرّب بإصبعين لتغيير الحجم.",
+  lightLabel: "الإضاءة",
+  lightDin: "نهار",
+  lightSunset: "غروب",
+  lightRaat: "ليل",
+  brightnessLabel: "السطوع",
+  autoFit: "ملاءمة تلقائية",
+  undo: "تراجع",
+  tryAnotherPhoto: "لم تُقص هذه الصورة بنظافة — جرّب صورة أخرى.",
 };
 
 const all: Record<Lang, Texts> = { en, ur, hi, ar };

@@ -18,6 +18,7 @@ import {
   resizeMask,
   rgbaToModelInput,
 } from "./background-remover";
+import { cleanCutoutEdges } from "./background-merge";
 
 const ORT_VERSION = "1.31.1";
 const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
@@ -173,7 +174,7 @@ export async function removeBackground(
       height,
     );
     const imageData = workCtx.getImageData(0, 0, width, height);
-    const cutout = applyMaskToRgba(imageData.data, mask);
+    const cutout = cleanCutoutEdges(applyMaskToRgba(imageData.data, mask), width, height);
     workCtx.putImageData(new ImageData(cutout, width, height), 0, 0);
     return { canvas: work, width, height };
   } finally {

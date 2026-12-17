@@ -1,6 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, Eraser, ImagePlus, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
+import {
+  Download,
+  Eraser,
+  FlipHorizontal2,
+  ImagePlus,
+  Loader2,
+  Mountain,
+  RotateCcw,
+  Sun,
+  Sunset,
+  Moon,
+  Undo2,
+  Wand2,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { CommunityShell } from "@/components/community/CommunityShell";
@@ -9,6 +24,14 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { backgroundRemoverTexts } from "@/i18n/background-remover";
 import { BACKGROUND_PRESETS, compositeOver, type BackgroundChoice } from "@/lib/background-remover";
+import {
+  alphaBounds,
+  autoFitTransform,
+  drawSoftShadow,
+  lightFilterCss,
+  shadowEllipse,
+  type LightFilter,
+} from "@/lib/background-merge";
 import { coverRect, drawScene, placedRect, SCENE_IDS, type SceneId } from "@/lib/background-scenes";
 import { removeBackground, type CutoutResult } from "@/lib/background-remover-client";
 import { cn } from "@/lib/utils";
@@ -20,12 +43,12 @@ export const Route = createFileRoute("/_authenticated/background-remover")({
       {
         name: "description",
         content:
-          "Remove a photo background free on your phone: product photos, profile pictures and logos with transparent, white, colour or scene backgrounds. Your photo never leaves your device.",
+          "Remove a photo background free on your phone, or merge your photo onto a sunrise, mountain or beach background. Your photo never leaves your device.",
       },
       { property: "og:title", content: "Background Remover — NO QUIT AI" },
       {
         property: "og:description",
-        content: "Clean product photos in seconds, right on your phone. No upload, no cost.",
+        content: "Clean product photos and photo merges in seconds, right on your phone. No upload, no cost.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -37,7 +60,8 @@ export const Route = createFileRoute("/_authenticated/background-remover")({
 type Status = "idle" | "working" | "done" | "error";
 
 /** What sits behind the cut-out: a plain preset, a drawn scene, or the
- *  user's own uploaded picture. Scene/custom allow drag + resize. */
+ *  user's own uploaded background picture. Scene/custom allow drag,
+ *  pinch-resize, flip and a soft ground shadow. */
 type Backdrop =
   | { kind: "preset"; choice: BackgroundChoice }
   | { kind: "scene"; scene: SceneId }
@@ -64,6 +88,11 @@ const SCENE_LABEL_KEYS = {
   forest: "sceneForest",
   sunset: "sceneSunset",
 } as const;
+
+const MIN_SCALE = 0.3;
+const MAX_SCALE = 1.6;
+const clampScale = (v: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, v));
+const clampOffset = (v: number) => Math.min(0.75, Math.max(-0.75, v));
 
 function presetSwatch(choice: BackgroundChoice): React.CSSProperties {
   if (choice.kind === "transparent") {
@@ -103,22 +132,69 @@ function BackgroundRemoverPage() {
   });
   const [customColor, setCustomColor] = useState("#0ea5e9");
   const [customBg, setCustomBg] = useState<HTMLImageElement | null>(null);
+  const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
   const [scale, setScale] = useState(0.85);
   const [offset, setOffset] = useState({ x: 0, y: 0.04 });
+  const [flipped, setFlipped] = useState(false);
+  const [shadowOn, setShadowOn] = useState(true);
+  const [light, setLight] = useState<LightFilter>("din");
+  const [brightness, setBrightness] = useState(1);
+  type Snapshot = {
+    scale: number;
+    offset: { x: number; y: number };
+    flipped: boolean;
+    shadowOn: boolean;
+    light: LightFilter;
+    brightness: number;
+    backdrop: Backdrop;
+  };
+  const [history, setHistory] = useState<Snapshot[]>([]);
+  const snapshot = (): Snapshot => ({ scale, offset, flipped, shadowOn, light, brightness, backdrop });
+  const pushHistory = () => setHistory((h) => [...h.slice(-19), snapshot()]);
+  function undo() {
+    setHistory((h) => {
+      const prev = h[h.length - 1];
+      if (!prev) return h;
+      setScale(prev.scale);
+      setOffset(prev.offset);
+      setFlipped(prev.flipped);
+      setShadowOn(prev.shadowOn);
+      setLight(prev.light);
+      setBrightness(prev.brightness);
+      setBackdrop(prev.backdrop);
+      return h.slice(0, -1);
+    });
+  }
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const runRef = useRef(0);
-  const dragRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    ox: number;
-    oy: number;
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<{
+    startDist: number;
+    startScale: number;
+    startMid: { x: number; y: number };
+    startOffset: { x: number; y: number };
   } | null>(null);
 
   const movable = backdrop.kind !== "preset";
 
+  // Visible box of the person, for placing the ground shadow at the feet.
+  const bounds = useMemo(() => {
+    if (!cutout) return null;
+    const ctx = cutout.canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    const data = ctx.getImageData(0, 0, cutout.width, cutout.height);
+    return alphaBounds(data.data, cutout.width, cutout.height);
+  }, [cutout]);
+
+  function autoFit() {
+    pushHistory();
+    const t = autoFitTransform(bounds);
+    setScale(t.scale);
+    setOffset(t.offset);
+  }
+
   /** Render the final composite at full cut-out resolution. */
-  const buildComposite = useCallback((): HTMLCanvasElement | null => {
+  const buildBase = useCallback((): HTMLCanvasElement | null => {
     if (!cutout) return null;
     const { canvas, width, height } = cutout;
     const out = document.createElement("canvas");
@@ -127,12 +203,22 @@ function BackgroundRemoverPage() {
     const outCtx = out.getContext("2d");
     if (!outCtx) return null;
 
+    // Source cut-out, flipped horizontally when asked.
+    const source = document.createElement("canvas");
+    source.width = width;
+    source.height = height;
+    const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+    if (!sourceCtx) return null;
+    if (flipped) {
+      sourceCtx.translate(width, 0);
+      sourceCtx.scale(-1, 1);
+    }
+    sourceCtx.drawImage(canvas, 0, 0);
+
     if (backdrop.kind === "preset") {
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return null;
-      const source = ctx.getImageData(0, 0, width, height);
+      const pixels = sourceCtx.getImageData(0, 0, width, height);
       outCtx.putImageData(
-        new ImageData(compositeOver(source.data, width, height, backdrop.choice), width, height),
+        new ImageData(compositeOver(pixels.data, width, height, backdrop.choice), width, height),
         0,
         0,
       );
@@ -148,9 +234,26 @@ function BackgroundRemoverPage() {
       return null;
     }
     const placed = placedRect(width, height, width, height, scale, offset.x, offset.y);
-    outCtx.drawImage(canvas, placed.x, placed.y, placed.width, placed.height);
+    if (shadowOn) drawSoftShadow(outCtx, shadowEllipse(placed, bounds));
+    outCtx.drawImage(source, placed.x, placed.y, placed.width, placed.height);
     return out;
-  }, [cutout, backdrop, customBg, scale, offset]);
+  }, [cutout, backdrop, customBg, scale, offset, flipped, shadowOn, bounds]);
+
+  /** Apply Din/Sunset/Raat light + brightness to the whole composite
+   *  so preview and downloaded PNG always match. */
+  const buildComposite = useCallback((): HTMLCanvasElement | null => {
+    const base = buildBase();
+    if (!base) return null;
+    if (light === "din" && brightness === 1) return base;
+    const out = document.createElement("canvas");
+    out.width = base.width;
+    out.height = base.height;
+    const ctx = out.getContext("2d");
+    if (!ctx) return base;
+    ctx.filter = lightFilterCss(light, brightness);
+    ctx.drawImage(base, 0, 0);
+    return out;
+  }, [buildBase, light, brightness]);
 
   // Re-render the preview whenever anything visual changes.
   useEffect(() => {
@@ -164,12 +267,20 @@ function BackgroundRemoverPage() {
     },
     [originalUrl],
   );
+  useEffect(
+    () => () => {
+      if (customBgUrl) URL.revokeObjectURL(customBgUrl);
+    },
+    [customBgUrl],
+  );
 
   function resetTransform() {
     setScale(0.85);
     setOffset({ x: 0, y: 0.04 });
+    setFlipped(false);
   }
 
+  /** Step 2: the person's photo — background is cut automatically. */
   async function onPick(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -180,7 +291,9 @@ function BackgroundRemoverPage() {
     setStatus("working");
     setModelPercent(null);
     setCutout(null);
-    setBackdrop({ kind: "preset", choice: { kind: "transparent" } });
+    // Keep a background photo chosen in Step 1; otherwise start transparent
+    // so the tool still works as a plain background remover.
+    if (!customBg) setBackdrop({ kind: "preset", choice: { kind: "transparent" } });
     resetTransform();
     setOriginalUrl(URL.createObjectURL(file));
     try {
@@ -193,12 +306,13 @@ function BackgroundRemoverPage() {
     } catch {
       if (runRef.current !== run) return;
       setStatus("error");
-      toast.error(modelPercent !== null && modelPercent < 100 ? text.modelFailed : text.failed);
+      toast.error(modelPercent !== null && modelPercent < 100 ? text.modelFailed : text.tryAnotherPhoto);
     } finally {
       if (runRef.current === run) setModelPercent(null);
     }
   }
 
+  /** Step 1: the background photo (sunrise/sunset/mountain/beach/any place). */
   function onPickBackground(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -209,6 +323,7 @@ function BackgroundRemoverPage() {
     const img = new Image();
     img.onload = () => {
       setCustomBg(img);
+      setCustomBgUrl(url);
       setBackdrop({ kind: "custom" });
       resetTransform();
     };
@@ -230,37 +345,69 @@ function BackgroundRemoverPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "no-quit-ai-background-removed.png";
+      a.download =
+        backdrop.kind === "preset"
+          ? "no-quit-ai-background-removed.png"
+          : "no-quit-ai-photo-merge.png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }, "image/png");
   }
 
-  // Touch/mouse drag to reposition the cut-out on scene/custom backdrops.
+  // Drag with one finger, pinch-resize with two, on scene/custom backdrops.
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (!movable) return;
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      ox: offset.x,
-      oy: offset.y,
-    };
+    if (pointersRef.current.size === 0) pushHistory();
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
+    const pts = [...pointersRef.current.values()];
+    if (pts.length === 1 && pts[0]) {
+      gestureRef.current = {
+        startDist: 0,
+        startScale: scale,
+        startMid: pts[0],
+        startOffset: offset,
+      };
+    } else if (pts.length === 2 && pts[0] && pts[1]) {
+      gestureRef.current = {
+        startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        startScale: scale,
+        startMid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+        startOffset: offset,
+      };
+    }
   }
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
+    const gesture = gestureRef.current;
+    if (!gesture || !pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
-    const clamp = (v: number) => Math.min(0.75, Math.max(-0.75, v));
-    setOffset({
-      x: clamp(drag.ox + (e.clientX - drag.startX) / rect.width),
-      y: clamp(drag.oy + (e.clientY - drag.startY) / rect.height),
-    });
+    const pts = [...pointersRef.current.values()];
+    if (pts.length === 2 && pts[0] && pts[1] && gesture.startDist > 0) {
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      setScale(clampScale(gesture.startScale * (dist / gesture.startDist)));
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      setOffset({
+        x: clampOffset(gesture.startOffset.x + (mid.x - gesture.startMid.x) / rect.width),
+        y: clampOffset(gesture.startOffset.y + (mid.y - gesture.startMid.y) / rect.height),
+      });
+    } else if (pts.length === 1 && pts[0]) {
+      setOffset({
+        x: clampOffset(gesture.startOffset.x + (pts[0].x - gesture.startMid.x) / rect.width),
+        y: clampOffset(gesture.startOffset.y + (pts[0].y - gesture.startMid.y) / rect.height),
+      });
+    }
   }
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null;
+    pointersRef.current.delete(e.pointerId);
+    const pts = [...pointersRef.current.values()];
+    if (pts.length === 1 && pts[0]) {
+      // Pinch ended, one finger remains: restart as a plain drag.
+      gestureRef.current = { startDist: 0, startScale: scale, startMid: pts[0], startOffset: offset };
+    } else if (pts.length === 0) {
+      gestureRef.current = null;
+    }
   }
 
   const card = "rounded-2xl border border-border bg-card p-5";
@@ -278,32 +425,72 @@ function BackgroundRemoverPage() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             {text.privacy}
           </p>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              void onPick(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            className="mt-4 w-full"
-            disabled={status === "working"}
-            onClick={() => fileRef.current?.click()}
-          >
-            {status === "working" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+
+          {/* Step 1: background photo first (merge flow). Optional —
+              skipping it keeps the plain background-remover flow. */}
+          <div className="mt-4 space-y-2">
+            <Label>{text.step1Title}</Label>
+            <input
+              ref={bgFileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                onPickBackground(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant={customBg ? "outline" : "default"}
+              className="w-full"
+              onClick={() => bgFileRef.current?.click()}
+            >
+              <Mountain className="h-4 w-4" />
+              {customBg ? text.changeBg : text.uploadBg}
+            </Button>
+            {customBgUrl ? (
+              <img
+                src={customBgUrl}
+                alt={text.ownBg}
+                className="max-h-40 w-full rounded-xl border border-border object-cover"
+              />
             ) : (
-              <ImagePlus className="h-4 w-4" />
+              <p className="text-center text-xs text-muted-foreground">{text.step1Hint}</p>
             )}
-            {originalUrl ? text.changePhoto : text.pickPhoto}
-          </Button>
-          {!originalUrl ? (
-            <p className="mt-2 text-center text-xs text-muted-foreground">{text.pickHint}</p>
-          ) : null}
+          </div>
+
+          {/* Step 2: the person's photo. */}
+          <div className="mt-5 space-y-2">
+            <Label>{text.step2Title}</Label>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void onPick(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              className="w-full"
+              disabled={status === "working"}
+              onClick={() => fileRef.current?.click()}
+            >
+              {status === "working" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserRound className="h-4 w-4" />
+              )}
+              {originalUrl ? text.changePhoto : text.pickPhoto}
+            </Button>
+            {!originalUrl ? (
+              <p className="text-center text-xs text-muted-foreground">{text.step2Hint}</p>
+            ) : null}
+          </div>
+
           {status === "working" ? (
             <div className="mt-4 space-y-2">
               <p className="flex items-center gap-2 text-sm">
@@ -347,7 +534,7 @@ function BackgroundRemoverPage() {
                 {previewUrl ? (
                   <div
                     role={movable ? "application" : undefined}
-                    aria-label={movable ? text.dragHint : undefined}
+                    aria-label={movable ? text.mergeHint : undefined}
                     onPointerDown={onPointerDown}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
@@ -483,47 +670,112 @@ function BackgroundRemoverPage() {
                       </span>
                     </button>
                   </div>
-                  <input
-                    ref={bgFileRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      onPickBackground(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  {customBg && backdrop.kind !== "custom" ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => bgFileRef.current?.click()}
-                    >
-                      {text.uploadBg}
-                    </Button>
-                  ) : null}
                 </div>
 
                 {movable ? (
-                  <div className="space-y-2">
-                    <Label htmlFor="bg-scale">{text.sizeLabel}</Label>
-                    <input
-                      id="bg-scale"
-                      type="range"
-                      min={0.3}
-                      max={1.6}
-                      step={0.01}
-                      value={scale}
-                      onChange={(e) => setScale(Number(e.target.value))}
-                      className="w-full accent-primary"
-                    />
-                    <p className="text-xs text-muted-foreground">{text.dragHint}</p>
-                    <Button type="button" variant="outline" size="sm" onClick={resetTransform}>
-                      <RotateCcw className="h-4 w-4" /> {text.resetPosition}
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="bg-scale">{text.sizeLabel}</Label>
+                      <input
+                        id="bg-scale"
+                        type="range"
+                        min={MIN_SCALE}
+                        max={MAX_SCALE}
+                        step={0.01}
+                        value={scale}
+                        onPointerDown={pushHistory}
+                        onChange={(e) => setScale(Number(e.target.value))}
+                        className="w-full accent-primary"
+                      />
+                      <p className="text-xs text-muted-foreground">{text.mergeHint}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant={flipped ? "default" : "outline"}
+                        size="sm"
+                        aria-pressed={flipped}
+                        onClick={() => { pushHistory(); setFlipped((v) => !v); }}
+                      >
+                        <FlipHorizontal2 className="h-4 w-4" /> {text.flip}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={resetTransform}>
+                        <RotateCcw className="h-4 w-4" /> {text.resetPosition}
+                      </Button>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={shadowOn}
+                          onChange={(e) => { pushHistory(); setShadowOn(e.target.checked); }}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        {text.shadowLabel}
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant={flipped ? "default" : "outline"}
+                      size="sm"
+                      aria-pressed={flipped}
+                      onClick={() => { pushHistory(); setFlipped((v) => !v); }}
+                    >
+                      <FlipHorizontal2 className="h-4 w-4" /> {text.flip}
                     </Button>
                   </div>
-                ) : null}
+                )}
+
+                <div className="space-y-2">
+                  <Label>{text.lightLabel}</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["din", Sun, text.lightDin],
+                        ["sunset", Sunset, text.lightSunset],
+                        ["raat", Moon, text.lightRaat],
+                      ] as const
+                    ).map(([id, Icon, label]) => (
+                      <Button
+                        key={id}
+                        type="button"
+                        size="sm"
+                        variant={light === id ? "default" : "outline"}
+                        aria-pressed={light === id}
+                        onClick={() => { pushHistory(); setLight(id); }}
+                      >
+                        <Icon className="h-4 w-4" /> {label}
+                      </Button>
+                    ))}
+                    {movable ? (
+                      <Button type="button" size="sm" variant="outline" onClick={autoFit}>
+                        <Wand2 className="h-4 w-4" /> {text.autoFit}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={history.length === 0}
+                      onClick={undo}
+                    >
+                      <Undo2 className="h-4 w-4" /> {text.undo}
+                    </Button>
+                  </div>
+                  <Label htmlFor="bg-brightness">{text.brightnessLabel}</Label>
+                  <input
+                    id="bg-brightness"
+                    type="range"
+                    min={0.6}
+                    max={1.4}
+                    step={0.01}
+                    value={brightness}
+                    onPointerDown={pushHistory}
+                    onChange={(e) => setBrightness(Number(e.target.value))}
+                    className="w-full accent-primary"
+                  />
+                </div>
 
                 <Button type="button" className="w-full" onClick={download}>
                   <Download className="h-4 w-4" /> {text.download}
