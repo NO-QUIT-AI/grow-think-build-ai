@@ -198,10 +198,10 @@ export function CommunityShell({
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-3 pb-24 pt-4">
-      <header className="mb-3 flex items-center gap-2">
-        <div className="flex-1">
-          <h1 className="text-lg font-semibold leading-tight">{title}</h1>
-          {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+      <header className="mb-3 flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words text-base font-semibold leading-tight sm:text-lg">{title}</h1>
+          {subtitle && <p className="break-words text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         <LanguageSelector />
         <NotificationBell userId={userId} />
