@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { applyProjectLogo } from "./project-logo";
 import { applyProjectImage } from "./project-image";
-import { assertEditBase } from "./studio-edit";
+import { assertEditBase, capHistory, validateStudioCode } from "./studio-edit";
 import { BUILD_CHUNK_CHARS, createChunkAssembler } from "./build-chunks";
 
 type Client = SupabaseClient<Database>;
@@ -22,10 +22,12 @@ export async function saveStudioFile(sb: Client, userId: string, id: string, con
   const history = Array.isArray(blueprint["studio_history"]) ? blueprint["studio_history"].filter((v): v is string => typeof v === "string") : [];
   const next = undo ? history.at(-1) : content;
   if (next === undefined) throw new Error("No previous file version.");
+  const invalid = validateStudioCode(next);
+  if (invalid) throw new Error(invalid);
   if (undo) history.pop(); else history.push(memory.code);
   const { data, error } = await sb.from("memories").update({
     code: next, version: memory.version + 1,
-    blueprint: { ...blueprint, html: next, studio_history: history.slice(-10) } as { [key: string]: Json },
+    blueprint: { ...blueprint, html: next, studio_history: capHistory(history) } as { [key: string]: Json },
   }).eq("id", id).eq("user_id", userId).eq("version", memory.version).select("id").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("File changed. Reload before applying.");

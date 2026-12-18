@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Code2,
@@ -17,7 +17,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import type { StudioContext } from "@/lib/studio-edit";
+import { validateStudioCode, type StudioContext } from "@/lib/studio-edit";
 const StudioCodeEditor = lazy(() => import("./StudioCodeEditor"));
 import { supabase } from "@/integrations/supabase/client";
 import { downloadHtmlAsPdf } from "@/lib/html-pdf";
@@ -62,6 +62,17 @@ export function StudioPanel({
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
+  // Unsaved drafts per build — switch/refresh par code gayab nahi hoga.
+  const draftsRef = useRef<Record<string, string>>({});
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mq.matches);
+    update(); mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const readExternal = useExternalRead(userId);
   useEffect(() => {
@@ -69,17 +80,19 @@ export function StudioPanel({
     void (async () => {
       let rows = await readExternal<Memory>("memories");
       if (!rows) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("memories")
           .select("id, prompt, project_type, code, summary, blueprint, version, created_at, subdomain")
           .eq("user_id", userId)
           .order("created_at", { ascending: false });
+        if (error && active) setLoadError("Studio load nahi hua. Dobara try karein.");
         rows = (data as unknown as Memory[]) ?? [];
       }
-      if (active) setMemories(rows);
+      if (active && rows.length) { setLoadError(""); setMemories(rows); }
+      else if (active) setMemories(rows);
     })();
     return () => { active = false; };
-  }, [userId, refreshKey, readExternal]);
+  }, [userId, refreshKey, retryKey, readExternal]);
 
   useEffect(() => {
     if (activeMemoryId) setActiveId(activeMemoryId);
@@ -91,8 +104,28 @@ export function StudioPanel({
   );
 
   useEffect(() => {
-    if (active) setCode(active.code);
-  }, [active?.id, active?.code]);
+    if (active) setCode(draftsRef.current[active.id] ?? active.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id]);
+  useEffect(() => {
+    // Bahar se naya saved code aaye aur draft na ho to editor update karo.
+    if (active && draftsRef.current[active.id] === undefined) setCode(active.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.code]);
+  const dirty = !!active && code !== active.code;
+  function changeCode(next: string) {
+    setCode(next);
+    if (active) {
+      if (next === active.code) delete draftsRef.current[active.id];
+      else draftsRef.current[active.id] = next;
+    }
+  }
+  // Preview debounce: har keystroke par iframe reload/flicker band.
+  const [previewCode, setPreviewCode] = useState("");
+  useEffect(() => {
+    const t = window.setTimeout(() => setPreviewCode(code), 600);
+    return () => window.clearTimeout(t);
+  }, [code]);
 
   useEffect(() => {
     if (active?.project_type === "website") onContextChanged({ memoryId: active.id, code });
@@ -114,20 +147,19 @@ export function StudioPanel({
     setMemories((prev) => prev.map((m) => (m.id === active.id ? { ...m, subdomain: sub } : m)));
     return sub;
   }
-  useEffect(() => {
-    if (active && active.project_type === "website" && !active.subdomain) void ensureSubdomain();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.id]);
+  // Live publish sirf user click par — Studio khulte hi auto-publish nahi.
   const liveLink = active?.subdomain ? liveUrls(active.subdomain).share : "";
 
   async function save() {
-    if (!active) return;
+    if (!active || !dirty) return;
+    const invalid = validateStudioCode(code);
+    if (invalid) { toast.error(invalid); return; }
     setSaving(true);
     try {
       const { data } = await supabase.auth.getSession();
       const response = await fetch("/api/studio", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` }, body: JSON.stringify({ action: "file_edit", memoryId: active.id, code, expected: active.code }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Save failed (${response.status})`);
       savedCode(result.code, result.canUndo);
       toast.success("Code saved");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); }
@@ -136,7 +168,8 @@ export function StudioPanel({
 
   function savedCode(next: string, canUndo: boolean) {
     if (!active) return;
-    setCode(next);
+    delete draftsRef.current[active.id];
+    setCode(next); setPreviewCode(next);
     setMemories((prev) => prev.map((m) => m.id === active.id ? { ...m, code: next, blueprint: { ...m.blueprint, studio_history: canUndo ? ["saved"] : [] } } : m));
     onMemorySaved();
   }
@@ -260,6 +293,14 @@ export function StudioPanel({
   }
 
 
+  if (memories.length === 0 && loadError) {
+    return (
+      <div className="panel mt-2 flex flex-col items-center gap-2 p-8 text-center">
+        <p className="text-sm font-medium">{loadError}</p>
+        <Button size="sm" onClick={() => setRetryKey((k) => k + 1)}>Retry</Button>
+      </div>
+    );
+  }
   if (memories.length === 0) {
     return (
       <div className="panel mt-2 flex flex-col items-center gap-2 p-8 text-center">
@@ -335,9 +376,13 @@ export function StudioPanel({
             onFocus={(e) => e.currentTarget.select()}
             className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-xs text-primary outline-none"
           />
-          <Button size="sm" variant="secondary" className="h-8 gap-1 text-xs" disabled={!liveLink} onClick={() => window.open(liveLink, "_blank", "noopener")}>
+          {liveLink ? (
+          <Button size="sm" variant="secondary" className="h-8 gap-1 text-xs" onClick={() => window.open(liveLink, "_blank", "noopener")}>
             <ExternalLink className="h-3.5 w-3.5" /> Visit
-          </Button>
+          </Button>) : (
+          <Button size="sm" className="h-8 gap-1 text-xs" disabled={publishing} onClick={() => void ensureSubdomain()}>
+            {publishing ? "Publishing…" : "Publish live link"}
+          </Button>)}
           <Button size="sm" variant="ghost" className="h-8 gap-1 text-xs" disabled={!liveLink} onClick={() => void copyLink()}>
             <Copy className="h-3.5 w-3.5" /> Copy
           </Button>
@@ -399,18 +444,18 @@ export function StudioPanel({
             <Code2 className="h-4 w-4 text-primary" /> Blueprint / Data
           </h3>
           <pre className="rounded-xl bg-secondary p-3 text-xs text-muted-foreground">
-            {JSON.stringify(active?.blueprint ?? JSON.parse(active?.code || "{}"), null, 2)}
+            {(() => { try { return JSON.stringify(active?.blueprint ?? JSON.parse(active?.code || "{}"), null, 2); } catch { return active?.code || "{}"; } })()}
           </pre>
         </div>
       ) : (
-        <Group orientation="horizontal" className="panel min-h-0 flex-1 overflow-hidden p-1">
+        <Group orientation={isMobile ? "vertical" : "horizontal"} className="panel min-h-0 flex-1 overflow-hidden p-1">
           <Panel defaultSize="50" minSize="20" className="flex min-h-0 flex-col">
             <div className="mb-2 flex items-center justify-between px-2 pt-1">
-              <span className="text-xs font-medium text-muted-foreground">Code Editor</span>
+              <span className="text-xs font-medium text-muted-foreground">Code Editor{dirty ? " · Unsaved" : ""}</span>
               <Button
                 size="sm"
                 className="h-7 gap-1 text-xs"
-                disabled={saving}
+                disabled={saving || !dirty}
                 onClick={() => void save()}
               >
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
@@ -418,7 +463,7 @@ export function StudioPanel({
               </Button>
             </div>
             {active && <Suspense fallback={<div className="flex h-[440px] items-center justify-center"><Loader2 className="animate-spin" /></div>}>
-              <StudioCodeEditor key={active.id} memoryId={active.id} code={code} baseCode={active.code} onChange={setCode} canUndo={Array.isArray(active.blueprint?.["studio_history"]) && active.blueprint["studio_history"].length > 0} onSaved={savedCode} />
+              <StudioCodeEditor key={active.id} memoryId={active.id} code={code} baseCode={active.code} onChange={changeCode} canUndo={Array.isArray(active.blueprint?.["studio_history"]) && active.blueprint["studio_history"].length > 0} onSaved={savedCode} />
             </Suspense>}
           </Panel>
           <Separator className="mx-1 w-1 rounded-full bg-border transition hover:bg-primary" />
@@ -433,9 +478,9 @@ export function StudioPanel({
             <div className="flex flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
               <div className={device === "mobile" ? "h-full w-full max-w-[390px]" : "h-full w-full"}>
                 <iframe
-                  key={`${active?.id}-${device}-${reloadKey}-${html.length}`}
+                  key={`${active?.id}-${reloadKey}`}
                   title={active?.prompt ?? "Live preview"}
-                  srcDoc={html}
+                  srcDoc={previewCode || html}
                   sandbox="allow-scripts allow-forms allow-popups"
                   className="h-full w-full bg-white"
                 />
