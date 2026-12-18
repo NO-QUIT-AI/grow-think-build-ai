@@ -233,7 +233,7 @@ function Inbox({ meId }: { meId: string }) {
         resolved = true; cleanupOutgoing();
         void navigate({ to: "/call/$roomId", params: { roomId: row.room_id }, search: { type: row.call_type, friendId: row.to_user, inviteId: row.id } });
       } else if (["rejected", "missed", "ended"].includes(row.status)) {
-        resolved = true; cleanupOutgoing(); toast.error("Call wasn't answered");
+        resolved = true; cleanupOutgoing(); toast.error(row.status === "rejected" ? "Call declined or busy" : "Call wasn't answered");
       }
     };
     const refresh = () => { void fetchCallInvite(outgoing.id).then(row => { if (row) receive(row); }).catch(() => {}); };

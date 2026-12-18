@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { CALL_RING_TIMEOUT_MS, expectedCallStatus } from "./call-rules";
+import { isBusyWithOtherCall } from "./webrtc-call";
 import { dispatchCallPush } from "./call-push.functions";
 import { fetchBlockedByMe } from "./blocks";
 export { CALL_RING_TIMEOUT_MS, isFreshRingingCall } from "./call-rules";
@@ -24,15 +25,14 @@ export function makeRoomId(fromUser: string, toUser: string): string {
   return `NOQUIT-PRIVATE-${crypto.randomUUID()}`;
 }
 
-export async function hasActiveCall(userId: string): Promise<boolean> {
+export async function hasActiveCall(userId: string, excludeInviteId = ""): Promise<boolean> {
   const { data, error } = await supabase
     .from("call_invites")
     .select("id, status, created_at")
     .or(`from_user.eq.${userId},to_user.eq.${userId}`)
-    .in("status", ["ringing", "accepted"])
-    ;
+    .in("status", ["ringing", "accepted"]);
   if (error) throw error;
-  return (data ?? []).some(row => row.status === "accepted" || Date.now() - Date.parse(row.created_at) < CALL_RING_TIMEOUT_MS);
+  return isBusyWithOtherCall(data ?? [], excludeInviteId, CALL_RING_TIMEOUT_MS);
 }
 
 export async function createCallInvite(

@@ -17,6 +17,7 @@ import {
 } from "@/lib/community";
 import {
   sendCallSystemMessage,
+  hasActiveCall,
   CALL_RING_TIMEOUT_MS,
   isFreshRingingCall,
   startRingtone,
@@ -95,13 +96,25 @@ export function IncomingCallListener() {
     if (!user) return;
     let disposed = false;
     const receive = (row: CallInvite) => {
-      if (disposed || !isFreshRingingCall(row) || window.location.pathname.startsWith("/call")) return;
-      // Blocked caller: reject silently, never ring.
-      void fetchBlockedByMe(user.id, row.from_user).then((blocked) => {
+      if (disposed || !isFreshRingingCall(row)) return;
+      // Blocked caller: reject silently, never ring. Busy (already in another
+      // call): reject at once so the caller hears busy, not a long ring.
+      void (async () => {
+        if (await fetchBlockedByMe(user.id, row.from_user).catch(() => false)) {
+          await updateCallStatus(row.id, "rejected").catch(() => {});
+          return;
+        }
+        const busy = window.location.pathname.startsWith("/call") ||
+          await hasActiveCall(user.id, row.id).catch(() => false);
         if (disposed) return;
-        if (blocked) { void updateCallStatus(row.id, "rejected").catch(() => {}); return; }
+        if (busy) {
+          if (await updateCallStatus(row.id, "rejected").catch(() => false)) {
+            await sendCallSystemMessage(row.from_user, row.to_user, row.to_user, `busy ${row.call_type}`).catch(() => {});
+          }
+          return;
+        }
         setInvite(previous => previous?.id === row.id ? previous : row);
-      }).catch(() => { if (!disposed) setInvite(previous => previous?.id === row.id ? previous : row); });
+      })();
     };
     const refresh = async () => {
       const { data } = await supabase.from("call_invites").select("*").eq("to_user", user.id).eq("status", "ringing")
