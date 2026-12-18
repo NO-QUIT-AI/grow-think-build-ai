@@ -126,6 +126,7 @@ function Home() {
                 ["/qr-shop-maker", "QR Shop Maker"],
                 ["/template-studio", "Template Studio"],
                 ["/logo-maker", "Logo Maker"],
+                ["/video-voice-cleaner", "Video Voice Cleaner"],
               ] as const).map(([to, label]) => (
                 <Link key={to} to={to} className="rounded-2xl border border-border bg-card/60 p-4 text-sm font-medium transition-colors hover:border-primary/60">
                   {label}

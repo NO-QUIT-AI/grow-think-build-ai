@@ -51,6 +51,7 @@ import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
+import { Route as AuthenticatedVideoVoiceCleanerRouteImport } from './routes/_authenticated/video-voice-cleaner'
 import { Route as AuthenticatedWebsiteMakerRouteImport } from './routes/_authenticated/website-maker'
 import { Route as AuthenticatedWhatsappOrderMakerRouteImport } from './routes/_authenticated/whatsapp-order-maker'
 import { Route as ApiAgentsNightlyRouteImport } from './routes/api/agents-nightly'
@@ -311,6 +312,12 @@ const AuthenticatedTemplateStudioRoute =
     path: '/template-studio',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVideoVoiceCleanerRoute =
+  AuthenticatedVideoVoiceCleanerRouteImport.update({
+    id: '/video-voice-cleaner',
+    path: '/video-voice-cleaner',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedWebsiteMakerRoute =
   AuthenticatedWebsiteMakerRouteImport.update({
     id: '/website-maker',
@@ -565,6 +572,7 @@ export interface FileRoutesByFullPath {
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
@@ -649,6 +657,7 @@ export interface FileRoutesByTo {
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
@@ -735,6 +744,7 @@ export interface FileRoutesById {
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/_authenticated/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/_authenticated/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/_authenticated/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
   '/api/agents-nightly': typeof ApiAgentsNightlyRoute
@@ -821,6 +831,7 @@ export interface FileRouteTypes {
     | '/security-center'
     | '/studio'
     | '/template-studio'
+    | '/video-voice-cleaner'
     | '/website-maker'
     | '/whatsapp-order-maker'
     | '/api/agents-nightly'
@@ -905,6 +916,7 @@ export interface FileRouteTypes {
     | '/security-center'
     | '/studio'
     | '/template-studio'
+    | '/video-voice-cleaner'
     | '/website-maker'
     | '/whatsapp-order-maker'
     | '/api/agents-nightly'
@@ -990,6 +1002,7 @@ export interface FileRouteTypes {
     | '/_authenticated/security-center'
     | '/_authenticated/studio'
     | '/_authenticated/template-studio'
+    | '/_authenticated/video-voice-cleaner'
     | '/_authenticated/website-maker'
     | '/_authenticated/whatsapp-order-maker'
     | '/api/agents-nightly'
@@ -1390,6 +1403,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTemplateStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/video-voice-cleaner': {
+      id: '/_authenticated/video-voice-cleaner'
+      path: '/video-voice-cleaner'
+      fullPath: '/video-voice-cleaner'
+      preLoaderRoute: typeof AuthenticatedVideoVoiceCleanerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/website-maker': {
       id: '/_authenticated/website-maker'
       path: '/website-maker'
@@ -1699,6 +1719,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
+  AuthenticatedVideoVoiceCleanerRoute: typeof AuthenticatedVideoVoiceCleanerRoute
   AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
   AuthenticatedWhatsappOrderMakerRoute: typeof AuthenticatedWhatsappOrderMakerRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
@@ -1726,6 +1747,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
+  AuthenticatedVideoVoiceCleanerRoute: AuthenticatedVideoVoiceCleanerRoute,
   AuthenticatedWebsiteMakerRoute: AuthenticatedWebsiteMakerRoute,
   AuthenticatedWhatsappOrderMakerRoute: AuthenticatedWhatsappOrderMakerRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,

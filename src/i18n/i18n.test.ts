@@ -14,6 +14,7 @@ import { toolsMenuTexts } from "./tools-menu";
 import { homeAuthTexts } from "./home-auth";
 import { blockReportTexts } from "./block-report";
 import { logoMakerTexts } from "./logo-maker";
+import { videoVoiceCleanerTexts } from "./video-voice-cleaner";
 
 const LANGS = LANGUAGES.map((l) => l.code) as Lang[];
 
@@ -84,6 +85,10 @@ test("every language has the same translation keys, none empty", () => {
   assertParity(
     "logo-maker",
     Object.fromEntries(LANGS.map((l) => [l, logoMakerTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "video-voice-cleaner",
+    Object.fromEntries(LANGS.map((l) => [l, videoVoiceCleanerTexts(l)])) as Record<Lang, unknown>,
   );
   assertParity(
     "home-auth",

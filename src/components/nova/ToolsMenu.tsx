@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera, ChevronRight, LayoutTemplate, FileText, Flashlight, Globe, Hammer, History, ImageIcon, Instagram,
-  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette,
+  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,6 +28,7 @@ const TOOLS: Tool[] = [
   { id: "invoice", icon: ReceiptText, section: "creations" },
   { id: "business-card", icon: IdCard, section: "creations" },
   { id: "logo-maker", icon: Palette, section: "creations" },
+  { id: "video-voice-cleaner", icon: AudioLines, section: "creations" },
   { id: "background-remover", icon: Eraser, section: "creations" },
   { id: "passport-photo", icon: IdCard, section: "creations" },
   { id: "websites", icon: Globe, section: "creations" },
@@ -102,6 +103,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "business-card": onClose(); void navigate({ to: "/business-card-maker" }); return;
       case "logo-maker": onClose(); void navigate({ to: "/logo-maker" }); return;
+      case "video-voice-cleaner": onClose(); void navigate({ to: "/video-voice-cleaner" }); return;
       case "background-remover": onClose(); void navigate({ to: "/background-remover" }); return;
       case "passport-photo": onClose(); void navigate({ to: "/passport-photo" }); return;
       case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
