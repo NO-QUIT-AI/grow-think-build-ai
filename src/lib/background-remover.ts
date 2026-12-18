@@ -14,6 +14,15 @@ export const MODEL_INPUT_SIZE = 320;
 export const MODEL_URL =
   "https://huggingface.co/BritishWerewolf/U-2-Netp/resolve/main/onnx/model.onnx";
 export const MAX_WORKING_DIMENSION = 2048;
+/** On-screen preview cap: full resolution is kept for download only,
+ *  so drag/pinch re-renders stay cheap on phones. */
+export const PREVIEW_MAX_DIMENSION = 720;
+/** Reject absurd uploads before decoding them into memory. */
+export const MAX_IMAGE_FILE_BYTES = 30 * 1024 * 1024;
+
+export function isImageFileTooLarge(file: { size: number }): boolean {
+  return file.size > MAX_IMAGE_FILE_BYTES;
+}
 
 const MEAN = [0.485, 0.456, 0.406] as const;
 const STD = [0.229, 0.224, 0.225] as const;

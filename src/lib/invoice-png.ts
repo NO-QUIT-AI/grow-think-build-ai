@@ -55,7 +55,7 @@ export async function renderInvoicePng(invoice: Invoice): Promise<Blob> {
     (totals.discount > 0 ? 1 : 0) +
     (totals.vat > 0 ? 1 : 0) +
     (totals.delivery > 0 ? 1 : 0) +
-    (totals.paid > 0 ? 2 : 0);
+    (totals.paid > 0 || totals.changeDue > 0 ? 2 : 0);
   const itemsHeight = itemLines.reduce((sum, l) => sum + Math.max(l.length, 1) * 44 + 26, 0);
   const billToHeight = invoice.customerName || invoice.customerPhone ? 130 : 0;
   const height =
@@ -192,10 +192,12 @@ export async function renderInvoicePng(invoice: Invoice): Promise<Blob> {
       ? [["Delivery", money(totals.delivery), false] as [string, string, boolean]]
       : []),
     ["Grand Total", money(totals.total), true],
-    ...(totals.paid > 0
+    ...(totals.paid > 0 || totals.changeDue > 0
       ? [
-          ["Paid", money(totals.paid), false] as [string, string, boolean],
-          ["Balance Due", money(totals.balance), true] as [string, string, boolean],
+          ["Paid", money(totals.paid + totals.changeDue), false] as [string, string, boolean],
+          totals.changeDue > 0
+            ? (["Change Due", money(totals.changeDue), true] as [string, string, boolean])
+            : (["Balance Due", money(totals.balance), true] as [string, string, boolean]),
         ]
       : []),
   ];

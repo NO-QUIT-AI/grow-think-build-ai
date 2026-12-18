@@ -22,6 +22,10 @@ import {
   personGrade,
   bgBlurPx,
   contactShadow,
+  maskBlurPx,
+  shouldAbortSegmentation,
+  LIGHT_WRAP_ALPHA,
+  lightWrapGrowPx,
   type BgChoice,
 } from "@/lib/video-background-changer";
 import { extensionForMime, pickExportMime } from "@/lib/video-voice-cleaner";
@@ -121,10 +125,18 @@ function VideoBackgroundChangerPage() {
   const personCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const maskBufRef = useRef<Uint8ClampedArray<ArrayBuffer> | undefined>(undefined);
   const bgCacheRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
+  const exportingRef = useRef(false);
+  const videoUrlRef = useRef<string | null>(null);
+  const customUrlRef = useRef<string | null>(null);
+  const segmentFailuresRef = useRef(0);
+  const segmentFailedRef = useRef(false);
+  const smallCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => () => {
     cancelAnimationFrame(rafRef.current);
     cancelRef.current = true;
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    if (customUrlRef.current) URL.revokeObjectURL(customUrlRef.current);
   }, []);
 
   async function ensureModel() {
@@ -142,6 +154,37 @@ function VideoBackgroundChangerPage() {
     }
   }
 
+  // ctx.filter is silently ignored on some Safari/WebViews: probe once by
+  // setting a filter and reading it back.
+  const filterOkRef = useRef<boolean | null>(null);
+  function canvasFilterOk(ctx: CanvasRenderingContext2D): boolean {
+    if (filterOkRef.current !== null) return filterOkRef.current;
+    try {
+      ctx.save();
+      ctx.filter = "blur(2px)";
+      filterOkRef.current = ctx.filter !== "none" && ctx.filter !== "";
+      ctx.restore();
+    } catch { filterOkRef.current = false; }
+    return filterOkRef.current;
+  }
+  /** Blur by downscaling to a tiny canvas and upscaling (smoothing on) —
+   *  used when ctx.filter is unsupported so we never show the sharp original. */
+  function drawPreblurred(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, w: number, h: number) {
+    const small = smallCanvasRef.current ?? document.createElement("canvas");
+    smallCanvasRef.current = small;
+    small.width = Math.max(8, Math.round(w / 24));
+    small.height = Math.max(8, Math.round(h / 24));
+    const sctx = small.getContext("2d");
+    if (!sctx) { ctx.drawImage(src, 0, 0, w, h); return; }
+    sctx.imageSmoothingEnabled = true;
+    sctx.drawImage(src, 0, 0, sw, sh, 0, 0, small.width, small.height);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(small, 0, 0, w, h);
+    ctx.restore();
+  }
+
   // Photo backgrounds are static: pre-render blur+vignette once per
   // choice/size instead of a full-frame blur filter every frame.
   function photoBgCanvas(choice: BgChoice, img: HTMLImageElement, w: number, h: number) {
@@ -151,11 +194,15 @@ function VideoBackgroundChangerPage() {
     c.width = w; c.height = h;
     const cx = c.getContext("2d");
     if (!cx) return c;
-    const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
-    cx.save();
-    cx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98) contrast(1.0) brightness(0.99)`;
-    cx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
-    cx.restore();
+    if (canvasFilterOk(cx)) {
+      const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
+      cx.save();
+      cx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98) contrast(1.0) brightness(0.99)`;
+      cx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
+      cx.restore();
+    } else {
+      drawPreblurred(cx, img, img.naturalWidth, img.naturalHeight, w, h);
+    }
     const vg = cx.createLinearGradient(0, 0, 0, h);
     vg.addColorStop(0, "rgba(255,255,255,0.04)");
     vg.addColorStop(1, "rgba(0,0,0,0.16)");
@@ -187,11 +234,16 @@ function VideoBackgroundChangerPage() {
       }
     }
     else if (choice === "blur") {
-      ctx.save();
-      ctx.filter = `blur(${Math.max(8, w * 0.02)}px)`;
-      const r = coverRect(video.videoWidth, video.videoHeight, w * 1.08, h * 1.08);
-      ctx.drawImage(video, r.x - w * 0.04, r.y - h * 0.04, r.width, r.height);
-      ctx.restore();
+      if (canvasFilterOk(ctx)) {
+        ctx.save();
+        ctx.filter = `blur(${Math.max(8, w * 0.02)}px)`;
+        const r = coverRect(video.videoWidth, video.videoHeight, w * 1.08, h * 1.08);
+        ctx.drawImage(video, r.x - w * 0.04, r.y - h * 0.04, r.width, r.height);
+        ctx.restore();
+      } else {
+        // No ctx.filter: preblur via tiny canvas, never the sharp original.
+        drawPreblurred(ctx, video, video.videoWidth, video.videoHeight, w, h);
+      }
     } else if (choice === "custom" && customImgRef.current) {
       ctx.drawImage(photoBgCanvas(choice, customImgRef.current, w, h), 0, 0);
     } else if (choice === "custom") {
@@ -237,6 +289,11 @@ function VideoBackgroundChangerPage() {
     else person.getContext("2d")?.clearRect(0, 0, w, h);
     const pctx = person.getContext("2d");
     if (!pctx) return;
+    // CRITICAL: previous frame left destination-in set; without this reset
+    // the person is masked away from frame 2 onward (disappearing person).
+    pctx.globalCompositeOperation = "source-over";
+    pctx.globalAlpha = 1;
+    pctx.filter = "none";
     pctx.imageSmoothingEnabled = true;
     pctx.imageSmoothingQuality = "high";
     // Colour-grade the person into the background light (office = cool daylight).
@@ -247,9 +304,10 @@ function VideoBackgroundChangerPage() {
     pctx.globalCompositeOperation = "destination-in";
     pctx.save();
     // Tighter feather: cut the original-room fringe that made it look pasted.
-    pctx.filter = `blur(${Math.max(0.8, Math.min(w, h) * 0.002)}px)`;
+    pctx.filter = `blur(${maskBlurPx(w, h)}px)`;
     pctx.drawImage(maskCanvas, 0, 0, w, h);
     pctx.restore();
+    pctx.globalCompositeOperation = "source-over";
 
     const photoBg = bgRef.current === "office" || bgRef.current === "desk" || bgRef.current === "custom";
     if (photoBg) {
@@ -267,7 +325,9 @@ function VideoBackgroundChangerPage() {
         ctx.beginPath(); ctx.arc(0, 0, sh.rx, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      // Drop shadow silhouette, offset down, so edges sit in the scene.
+      // Drop shadow + light wrap need ctx.filter; without it they would
+      // draw a sharp ghost of the person, so skip them entirely.
+      if (canvasFilterOk(ctx)) {
       ctx.save();
       ctx.globalAlpha = 0.28;
       ctx.filter = `blur(${Math.max(6, Math.min(w, h) * 0.018)}px) brightness(0)`;
@@ -275,12 +335,13 @@ function VideoBackgroundChangerPage() {
       ctx.restore();
       // Light wrap: faint background light bleeding around the silhouette.
       ctx.save();
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = LIGHT_WRAP_ALPHA;
       ctx.globalCompositeOperation = "screen";
       ctx.filter = `blur(${Math.max(3, Math.min(w, h) * 0.008)}px) brightness(1.6) saturate(0.6)`;
-      const grow = Math.max(2, w * 0.004);
+      const grow = lightWrapGrowPx(w);
       ctx.drawImage(person, -grow, -grow, w + grow * 2, h + grow * 2);
       ctx.restore();
+      }
     }
     ctx.drawImage(person, 0, 0);
     if (photoBg) {
@@ -295,18 +356,35 @@ function VideoBackgroundChangerPage() {
 
   // Render one segmented frame while paused (load / seek / bg change),
   // otherwise preview at 0:00 is just the empty background.
-  async function renderStillFrame() {
+  function noteSegmentFailure() {
+    segmentFailuresRef.current += 1;
+    if (exportingRef.current && shouldAbortSegmentation(segmentFailuresRef.current)) {
+      segmentFailedRef.current = true;
+      cancelRef.current = true; // abort export rather than record empty bg
+    }
+  }
+
+  async function renderStillFrame(): Promise<void> {
     const video = videoRef.current;
     if (!video || video.readyState < 2 || !video.videoWidth) return;
     const seg = await ensureModel();
     if (!seg || videoRef.current !== video) return;
     const ts = Math.max(performance.now(), lastTsRef.current + 1);
     lastTsRef.current = ts;
-    try {
-      seg.segmentForVideo(video, ts, (r) => { composite(r); closeResult(r); });
-    } catch {
-      /* play loop will retry */
-    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 1500);
+      try {
+        seg.segmentForVideo(video, ts, (r) => {
+          clearTimeout(timer);
+          segmentFailuresRef.current = 0;
+          composite(r); closeResult(r); resolve();
+        });
+      } catch {
+        clearTimeout(timer);
+        noteSegmentFailure();
+        resolve();
+      }
+    });
   }
 
   useEffect(() => {
@@ -325,8 +403,11 @@ function VideoBackgroundChangerPage() {
         const ts = Math.max(performance.now(), lastTsRef.current + 1);
         lastTsRef.current = ts;
         try {
-          seg.segmentForVideo(video, ts, (r) => { composite(r); closeResult(r); });
-        } catch { /* next frame retries */ }
+          seg.segmentForVideo(video, ts, (r) => {
+            segmentFailuresRef.current = 0;
+            composite(r); closeResult(r);
+          });
+        } catch { noteSegmentFailure(); }
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -340,24 +421,32 @@ function VideoBackgroundChangerPage() {
   }
 
   function onPick(file: File | undefined) {
-    if (!file) return;
+    if (!file || exportingRef.current) return;
     const verdict = validateVideo(file);
     if (verdict === "not-video") { toast.error(text.notVideo); return; }
     if (verdict === "too-big") { toast.error(text.tooBig); return; }
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-    setVideoUrl(URL.createObjectURL(file));
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    const url = URL.createObjectURL(file);
+    videoUrlRef.current = url;
+    setDuration(0);
+    setProgress(0);
+    lastFrameTimeRef.current = -1;
+    segmentFailuresRef.current = 0;
+    maskBufRef.current = undefined;
+    setVideoUrl(url);
     setFileName(file.name);
     void ensureModel().then((seg) => seg && startPreviewLoop());
   }
 
   function onPickPhoto(file: File | undefined) {
-    if (!file) return;
+    if (!file || exportingRef.current) return;
     const verdict = validatePhoto(file);
     if (verdict !== "ok") { toast.error(verdict === "too-big" ? text.tooBig : text.notVideo); return; }
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      if (customUrl) URL.revokeObjectURL(customUrl);
+      if (customUrlRef.current) URL.revokeObjectURL(customUrlRef.current);
+      customUrlRef.current = url;
       customImgRef.current = img;
       bgCacheRef.current = null;
       setCustomUrl(url);
@@ -368,38 +457,55 @@ function VideoBackgroundChangerPage() {
   }
 
   async function exportVideo() {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || !videoUrl) { toast.error(text.needVideo); return; }
-    if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-      toast.error(text.noRecorder);
-      return;
-    }
-    const mime = pickExportMime((m) => MediaRecorder.isTypeSupported(m));
-    if (!mime) { toast.error(text.noRecorder); return; }
-    const seg = await ensureModel();
-    if (!seg) return;
-    startPreviewLoop();
-
-    const endAt = clampExportEnd(duration || video.duration || MAX_DURATION_S);
-    // Original audio: captureStream track where available.
-    let audioTracks: MediaStreamTrack[] = [];
-    try {
-      const stream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
-      audioTracks = stream?.getAudioTracks() ?? [];
-    } catch {
-      audioTracks = [];
-    }
-    const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audioTracks]);
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: EXPORT_VIDEO_BITRATE, audioBitsPerSecond: EXPORT_AUDIO_BITRATE });
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-
+    // Synchronous guard before any await: double-taps cannot start two exports.
+    if (exportingRef.current) return;
+    exportingRef.current = true;
     setExporting(true);
     setProgress(0);
     cancelRef.current = false;
-    const wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
+    segmentFailedRef.current = false;
+    segmentFailuresRef.current = 0;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    let stream: MediaStream | null = null;
+    let recorder: MediaRecorder | null = null;
+    let wakeLock: WakeLockSentinel | null = null;
+    const prev = video ? { volume: video.volume, muted: video.muted, rate: video.playbackRate } : null;
     try {
+      if (!video || !canvas || !videoUrl) { toast.error(text.needVideo); return; }
+      if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+        toast.error(text.noRecorder);
+        return;
+      }
+      const mime = pickExportMime((m) => MediaRecorder.isTypeSupported(m));
+      if (!mime) { toast.error(text.noRecorder); return; }
+      const seg = await ensureModel();
+      if (!seg) return;
+      const endAt = clampExportEnd(duration || video.duration || MAX_DURATION_S);
+      let audioTracks: MediaStreamTrack[] = [];
+      try {
+        const captured = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
+        // Clone so stopping our tracks in cleanup cannot kill the element's.
+        audioTracks = (captured?.getAudioTracks() ?? []).map((t) => t.clone());
+      } catch {
+        audioTracks = [];
+      }
+      if (!audioTracks.length) toast(text.noAudio);
+      stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audioTracks]);
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: EXPORT_VIDEO_BITRATE, audioBitsPerSecond: EXPORT_AUDIO_BITRATE });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      let recorderError: Error | null = null;
+      const finished = new Promise<void>((resolve, reject) => {
+        recorder!.onstop = () => resolve();
+        recorder!.onerror = () => { recorderError = new Error("recorder"); reject(recorderError); };
+      });
+      finished.catch(() => undefined); // handled below / in finally
+      wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
+      // Force full-volume realtime playback for capture; restored in finally.
+      video.volume = 1;
+      video.muted = false;
+      video.playbackRate = 1;
       video.pause();
       video.currentTime = 0;
       await new Promise<void>((resolve) => {
@@ -407,22 +513,29 @@ function VideoBackgroundChangerPage() {
         video.addEventListener("seeked", onSeeked);
         setTimeout(resolve, 800);
       });
-      const finished = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
+      // Render the first segmented frame before recording starts.
+      await renderStillFrame();
+      startPreviewLoop();
       recorder.start(250);
       await video.play();
-      await new Promise<void>((resolve) => {
+      startPreviewLoop();
+      const deadline = Date.now() + endAt * 1000 + 20_000;
+      await new Promise<void>((resolve, reject) => {
         let lastPct = -1;
         const check = () => {
+          if (recorderError) return reject(recorderError);
           const pct = endAt ? Math.min(100, Math.round((video.currentTime / endAt) * 100)) : 0;
           if (pct !== lastPct) { lastPct = pct; setProgress(pct); }
           if (cancelRef.current || video.ended || video.currentTime >= endAt) return resolve();
+          if (Date.now() > deadline) return reject(new Error("export timeout"));
           requestAnimationFrame(check);
         };
         check();
       });
       video.pause();
-      recorder.stop();
+      if (recorder.state !== "inactive") recorder.stop();
       await finished;
+      if (segmentFailedRef.current) { toast.error(text.failed); return; }
       if (cancelRef.current) return;
       const blob = new Blob(chunks, { type: mime });
       if (!blob.size) throw new Error("empty");
@@ -435,7 +548,16 @@ function VideoBackgroundChangerPage() {
     } catch {
       toast.error(text.failed);
     } finally {
+      try { if (recorder && recorder.state !== "inactive") recorder.stop(); } catch { /* already stopped */ }
+      stream?.getTracks().forEach((t) => t.stop());
+      if (video && prev) {
+        video.pause();
+        video.volume = prev.volume;
+        video.muted = prev.muted;
+        video.playbackRate = prev.rate;
+      }
       void wakeLock?.release().catch(() => undefined);
+      exportingRef.current = false;
       setExporting(false);
       setProgress(0);
     }
@@ -471,8 +593,9 @@ function VideoBackgroundChangerPage() {
               <video
                 ref={videoRef}
                 src={videoUrl}
-                controls
+                controls={!exporting}
                 playsInline
+                onError={() => toast.error(text.failed)}
                 className="h-14 w-full"
                 onLoadedMetadata={(e) => {
                   const v = e.currentTarget;

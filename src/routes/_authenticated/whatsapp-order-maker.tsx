@@ -65,7 +65,7 @@ export const Route = createFileRoute("/_authenticated/whatsapp-order-maker")({
 
 type ProductRow = { id: number; name: string; price: string; description: string };
 
-function useQrPng(link: string | null): string | null {
+function useQrPng(link: string | null, onError: (link: string) => void): string | null {
   const [qrPng, setQrPng] = useState<string | null>(null);
   useEffect(() => {
     if (!link) {
@@ -78,11 +78,16 @@ function useQrPng(link: string | null): string | null {
         if (active) setQrPng(url);
       })
       .catch(() => {
-        if (active) setQrPng(null);
+        if (active) {
+          setQrPng(null);
+          onError(link);
+        }
       });
     return () => {
       active = false;
     };
+    // onError is a stable ref-backed callback in the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link]);
   return qrPng;
 }
@@ -106,6 +111,13 @@ function WhatsappOrderMakerPage() {
   const [published, setPublished] = useState<{ memoryId: string; subdomain: string | null } | null>(
     null,
   );
+  const publishedSnapshot = useRef<string | null>(null);
+  const qrToastedFor = useRef<string | null>(null);
+  const onQrError = (link: string) => {
+    if (qrToastedFor.current === link) return;
+    qrToastedFor.current = link;
+    toast.error(text.qrFailed);
+  };
 
   const order = useMemo(
     () =>
@@ -123,8 +135,19 @@ function WhatsappOrderMakerPage() {
   const simpleLink = orderLink(country, form.phone, form.message);
   const previewHtml = useMemo(() => renderOrderHtml(order), [order]);
   const pageLink = published?.subdomain ? liveUrls(published.subdomain).share : null;
-  const simpleQr = useQrPng(simpleLink);
-  const pageQr = useQrPng(pageLink);
+  const simpleQr = useQrPng(simpleLink, onQrError);
+  const pageQr = useQrPng(pageLink, onQrError);
+
+  useEffect(() => {
+    if (
+      published &&
+      publishedSnapshot.current &&
+      publishedSnapshot.current !== JSON.stringify(order)
+    ) {
+      publishedSnapshot.current = null;
+      setPublished(null);
+    }
+  }, [published, order]);
 
   const setProduct = (id: number, patch: Partial<ProductRow>) =>
     setProducts((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -145,7 +168,10 @@ function WhatsappOrderMakerPage() {
       if (!result.saved) throw new Error("not saved");
       return result;
     },
-    onSuccess: (result) => setPublished({ memoryId: result.memoryId, subdomain: result.subdomain }),
+    onSuccess: (result) => {
+      publishedSnapshot.current = JSON.stringify(order);
+      setPublished({ memoryId: result.memoryId, subdomain: result.subdomain });
+    },
     onError: () => toast.error(text.failed),
   });
 

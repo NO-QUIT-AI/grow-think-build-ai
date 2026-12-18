@@ -23,7 +23,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { backgroundRemoverTexts } from "@/i18n/background-remover";
-import { BACKGROUND_PRESETS, compositeOver, type BackgroundChoice } from "@/lib/background-remover";
+import {
+  BACKGROUND_PRESETS,
+  MAX_WORKING_DIMENSION,
+  PREVIEW_MAX_DIMENSION,
+  capDimensions,
+  compositeOver,
+  isImageFileTooLarge,
+  type BackgroundChoice,
+} from "@/lib/background-remover";
 import {
   alphaBounds,
   autoFitTransform,
@@ -34,7 +42,11 @@ import {
   type LightFilter,
 } from "@/lib/background-merge";
 import { coverRect, drawScene, placedRect, SCENE_IDS, type SceneId } from "@/lib/background-scenes";
-import { removeBackground, type CutoutResult } from "@/lib/background-remover-client";
+import {
+  decodeImageCapped,
+  removeBackground,
+  type CutoutResult,
+} from "@/lib/background-remover-client";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/background-remover")({
@@ -49,7 +61,8 @@ export const Route = createFileRoute("/_authenticated/background-remover")({
       { property: "og:title", content: "Background Remover — NO QUIT AI" },
       {
         property: "og:description",
-        content: "Clean product photos and photo merges in seconds, right on your phone. No upload, no cost.",
+        content:
+          "Clean product photos and photo merges in seconds, right on your phone. No upload, no cost.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -89,6 +102,13 @@ const SCENE_LABEL_KEYS = {
   forest: "sceneForest",
   sunset: "sceneSunset",
 } as const;
+
+const TOO_LARGE_TEXT: Record<string, string> = {
+  ur: "Photo bohat bari hai (30 MB se zyada). Choti photo chuno.",
+  en: "This photo is too large (over 30 MB). Choose a smaller photo.",
+  hi: "यह फ़ोटो बहुत बड़ी है (30 MB से अधिक)। छोटी फ़ोटो चुनें।",
+  ar: "هذه الصورة كبيرة جداً (أكثر من 30 MB). اختر صورة أصغر.",
+};
 
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 1.6;
@@ -139,7 +159,8 @@ function BackgroundRemoverPage() {
     choice: { kind: "transparent" },
   });
   const [customColor, setCustomColor] = useState("#0ea5e9");
-  const [customBg, setCustomBg] = useState<HTMLImageElement | null>(null);
+  // Downscaled (<=2048px) canvas, never the full-res original.
+  const [customBg, setCustomBg] = useState<HTMLCanvasElement | null>(null);
   const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
   const [scale, setScale] = useState(0.85);
   const [offset, setOffset] = useState({ x: 0, y: 0.04 });
@@ -157,7 +178,15 @@ function BackgroundRemoverPage() {
     backdrop: Backdrop;
   };
   const [history, setHistory] = useState<Snapshot[]>([]);
-  const snapshot = (): Snapshot => ({ scale, offset, flipped, shadowOn, light, brightness, backdrop });
+  const snapshot = (): Snapshot => ({
+    scale,
+    offset,
+    flipped,
+    shadowOn,
+    light,
+    brightness,
+    backdrop,
+  });
   const pushHistory = () => setHistory((h) => [...h.slice(-19), snapshot()]);
   function undo() {
     const prev = history[history.length - 1];
@@ -173,6 +202,7 @@ function BackgroundRemoverPage() {
   }
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const runRef = useRef(0);
+  const bgRunRef = useRef(0);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const gestureRef = useRef<{
     startDist: number;
@@ -199,72 +229,95 @@ function BackgroundRemoverPage() {
     setOffset(t.offset);
   }
 
-  /** Render the final composite at full cut-out resolution. */
-  const buildBase = useCallback((): HTMLCanvasElement | null => {
-    if (!cutout) return null;
-    const { canvas, width, height } = cutout;
-    const out = document.createElement("canvas");
-    out.width = width;
-    out.height = height;
-    const outCtx = out.getContext("2d");
-    if (!outCtx) return null;
+  /**
+   * Render the composite. With no cap this is full cut-out
+   * resolution (download); the on-screen preview passes
+   * PREVIEW_MAX_DIMENSION so drag/pinch/slider re-renders work on a
+   * ~720px canvas instead of a 2048px one. All placement math is
+   * fractional, so preview and download framing match exactly.
+   */
+  const buildBase = useCallback(
+    (maxDimension?: number): HTMLCanvasElement | null => {
+      if (!cutout) return null;
+      const { canvas } = cutout;
+      const { width, height } = maxDimension
+        ? capDimensions(cutout.width, cutout.height, maxDimension)
+        : cutout;
+      const out = document.createElement("canvas");
+      out.width = width;
+      out.height = height;
+      const outCtx = out.getContext("2d");
+      if (!outCtx) return null;
 
-    // Source cut-out, flipped horizontally when asked.
-    const source = document.createElement("canvas");
-    source.width = width;
-    source.height = height;
-    const sourceCtx = source.getContext("2d", { willReadFrequently: true });
-    if (!sourceCtx) return null;
-    if (flipped) {
-      sourceCtx.translate(width, 0);
-      sourceCtx.scale(-1, 1);
-    }
-    sourceCtx.drawImage(canvas, 0, 0);
+      // Source cut-out at output size, flipped horizontally when asked.
+      const source = document.createElement("canvas");
+      source.width = width;
+      source.height = height;
+      const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+      if (!sourceCtx) return null;
+      if (flipped) {
+        sourceCtx.translate(width, 0);
+        sourceCtx.scale(-1, 1);
+      }
+      sourceCtx.drawImage(canvas, 0, 0, width, height);
 
-    if (backdrop.kind === "preset") {
-      const pixels = sourceCtx.getImageData(0, 0, width, height);
-      outCtx.putImageData(
-        new ImageData(compositeOver(pixels.data, width, height, backdrop.choice), width, height),
-        0,
-        0,
-      );
+      if (backdrop.kind === "preset") {
+        const pixels = sourceCtx.getImageData(0, 0, width, height);
+        outCtx.putImageData(
+          new ImageData(compositeOver(pixels.data, width, height, backdrop.choice), width, height),
+          0,
+          0,
+        );
+        return out;
+      }
+
+      if (backdrop.kind === "scene") {
+        drawScene(outCtx, width, height, backdrop.scene);
+      } else if (customBg) {
+        const r = coverRect(customBg.width, customBg.height, width, height);
+        outCtx.drawImage(customBg, r.x, r.y, r.width, r.height);
+      } else {
+        return null;
+      }
+      const placed = placedRect(width, height, width, height, scale, offset.x, offset.y);
+      if (shadowOn)
+        drawSoftShadow(outCtx, shadowEllipse(placed, flipped ? mirroredBounds(bounds) : bounds));
+      outCtx.drawImage(source, placed.x, placed.y, placed.width, placed.height);
       return out;
-    }
-
-    if (backdrop.kind === "scene") {
-      drawScene(outCtx, width, height, backdrop.scene);
-    } else if (customBg) {
-      const r = coverRect(customBg.naturalWidth, customBg.naturalHeight, width, height);
-      outCtx.drawImage(customBg, r.x, r.y, r.width, r.height);
-    } else {
-      return null;
-    }
-    const placed = placedRect(width, height, width, height, scale, offset.x, offset.y);
-    if (shadowOn) drawSoftShadow(outCtx, shadowEllipse(placed, flipped ? mirroredBounds(bounds) : bounds));
-    outCtx.drawImage(source, placed.x, placed.y, placed.width, placed.height);
-    return out;
-  }, [cutout, backdrop, customBg, scale, offset, flipped, shadowOn, bounds]);
+    },
+    [cutout, backdrop, customBg, scale, offset, flipped, shadowOn, bounds],
+  );
 
   /** Apply Din/Sunset/Raat light + brightness to the whole composite
    *  so preview and downloaded PNG always match. */
-  const buildComposite = useCallback((): HTMLCanvasElement | null => {
-    const base = buildBase();
-    if (!base) return null;
-    if (light === "din" && brightness === 1) return base;
-    const out = document.createElement("canvas");
-    out.width = base.width;
-    out.height = base.height;
-    const ctx = out.getContext("2d");
-    if (!ctx) return base;
-    ctx.filter = lightFilterCss(light, brightness);
-    ctx.drawImage(base, 0, 0);
-    return out;
-  }, [buildBase, light, brightness]);
+  const buildComposite = useCallback(
+    (maxDimension?: number): HTMLCanvasElement | null => {
+      const base = buildBase(maxDimension);
+      if (!base) return null;
+      if (light === "din" && brightness === 1) return base;
+      const out = document.createElement("canvas");
+      out.width = base.width;
+      out.height = base.height;
+      const ctx = out.getContext("2d");
+      if (!ctx) return base;
+      ctx.filter = lightFilterCss(light, brightness);
+      ctx.drawImage(base, 0, 0);
+      return out;
+    },
+    [buildBase, light, brightness],
+  );
 
-  // Re-render the preview whenever anything visual changes.
+  // Re-render the capped preview whenever anything visual changes,
+  // throttled to animation frames so a drag/pinch/slider burst
+  // coalesces into at most one render per frame. Download still
+  // renders at full resolution via buildComposite() with no cap.
   useEffect(() => {
-    const out = buildComposite();
-    setPreviewUrl(out ? out.toDataURL("image/png") : null);
+    let raf = 0;
+    raf = requestAnimationFrame(() => {
+      const out = buildComposite(PREVIEW_MAX_DIMENSION);
+      setPreviewUrl(out ? out.toDataURL("image/png") : null);
+    });
+    return () => cancelAnimationFrame(raf);
   }, [buildComposite]);
 
   useEffect(
@@ -291,6 +344,10 @@ function BackgroundRemoverPage() {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error(text.notImage);
+      return;
+    }
+    if (isImageFileTooLarge(file)) {
+      toast.error(TOO_LARGE_TEXT[lang] ?? TOO_LARGE_TEXT["en"]);
       return;
     }
     const run = ++runRef.current;
@@ -324,25 +381,47 @@ function BackgroundRemoverPage() {
   }
 
   /** Step 1: the background photo (sunrise/sunset/mountain/beach/any place). */
-  function onPickBackground(file: File | undefined) {
+  async function onPickBackground(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error(text.notImage);
       return;
     }
+    if (isImageFileTooLarge(file)) {
+      toast.error(TOO_LARGE_TEXT[lang] ?? TOO_LARGE_TEXT["en"]);
+      return;
+    }
+    const bgRun = ++bgRunRef.current;
     const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      setCustomBg(img);
-      setCustomBgUrl(url);
-      setBackdrop({ kind: "custom" });
-      resetTransform();
-    };
-    img.onerror = () => {
+    try {
+      // Decode capped and keep only a <=2048px canvas: compositing
+      // never needs more (the cut-out itself is capped the same),
+      // and a full-res background photo would sit in memory and be
+      // re-drawn on every preview frame.
+      const bitmap = await decodeImageCapped(file, MAX_WORKING_DIMENSION);
+      try {
+        const { width, height } = capDimensions(bitmap.width, bitmap.height, MAX_WORKING_DIMENSION);
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("canvas unavailable");
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        if (bgRunRef.current !== bgRun) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        setCustomBg(canvas);
+        setCustomBgUrl(url);
+        setBackdrop({ kind: "custom" });
+        resetTransform();
+      } finally {
+        bitmap.close();
+      }
+    } catch {
       URL.revokeObjectURL(url);
       toast.error(text.failed);
-    };
-    img.src = url;
+    }
   }
 
   function download() {
@@ -415,7 +494,12 @@ function BackgroundRemoverPage() {
     const pts = [...pointersRef.current.values()];
     if (pts.length === 1 && pts[0]) {
       // Pinch ended, one finger remains: restart as a plain drag.
-      gestureRef.current = { startDist: 0, startScale: scale, startMid: pts[0], startOffset: offset };
+      gestureRef.current = {
+        startDist: 0,
+        startScale: scale,
+        startMid: pts[0],
+        startOffset: offset,
+      };
     } else if (pts.length === 0) {
       gestureRef.current = null;
     }
@@ -447,7 +531,7 @@ function BackgroundRemoverPage() {
               accept="image/*"
               className="hidden"
               onChange={(e) => {
-                onPickBackground(e.target.files?.[0]);
+                void onPickBackground(e.target.files?.[0]);
                 e.target.value = "";
               }}
             />
@@ -706,7 +790,10 @@ function BackgroundRemoverPage() {
                         variant={flipped ? "default" : "outline"}
                         size="sm"
                         aria-pressed={flipped}
-                        onClick={() => { pushHistory(); setFlipped((v) => !v); }}
+                        onClick={() => {
+                          pushHistory();
+                          setFlipped((v) => !v);
+                        }}
                       >
                         <FlipHorizontal2 className="h-4 w-4" /> {text.flip}
                       </Button>
@@ -717,7 +804,10 @@ function BackgroundRemoverPage() {
                         <input
                           type="checkbox"
                           checked={shadowOn}
-                          onChange={(e) => { pushHistory(); setShadowOn(e.target.checked); }}
+                          onChange={(e) => {
+                            pushHistory();
+                            setShadowOn(e.target.checked);
+                          }}
                           className="h-4 w-4 accent-primary"
                         />
                         {text.shadowLabel}
@@ -731,7 +821,10 @@ function BackgroundRemoverPage() {
                       variant={flipped ? "default" : "outline"}
                       size="sm"
                       aria-pressed={flipped}
-                      onClick={() => { pushHistory(); setFlipped((v) => !v); }}
+                      onClick={() => {
+                        pushHistory();
+                        setFlipped((v) => !v);
+                      }}
                     >
                       <FlipHorizontal2 className="h-4 w-4" /> {text.flip}
                     </Button>
@@ -754,7 +847,10 @@ function BackgroundRemoverPage() {
                         size="sm"
                         variant={light === id ? "default" : "outline"}
                         aria-pressed={light === id}
-                        onClick={() => { pushHistory(); setLight(id); }}
+                        onClick={() => {
+                          pushHistory();
+                          setLight(id);
+                        }}
                       >
                         <Icon className="h-4 w-4" /> {label}
                       </Button>

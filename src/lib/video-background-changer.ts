@@ -78,7 +78,9 @@ export function coverRect(srcW: number, srcH: number, frameW: number, frameH: nu
 // --- Procedural office / desk backgrounds (original code) ------------------
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  // roundRect is missing on older Safari/WebViews — plain rect fallback.
+  if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
 }
 
 export function drawOffice(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -244,4 +246,22 @@ export function contactShadow(b: PersonBounds, w: number, h: number) {
   const width = Math.max(w * 0.18, (b.x1 - b.x0) * w * 0.92);
   const cy = Math.min(h * 0.985, b.y1 * h + h * 0.012);
   return { cx, cy, rx: width / 2, ry: Math.max(6, h * 0.028) };
+}
+
+// --- Export robustness / edge quality ---------------------------------------
+/** Consecutive segmentation failures (~3s at 30fps) before aborting export
+ *  instead of silently recording a person-less background. */
+export const SEGMENT_FAILURE_LIMIT = 90;
+export function shouldAbortSegmentation(consecutiveFailures: number): boolean {
+  return consecutiveFailures >= SEGMENT_FAILURE_LIMIT;
+}
+/** Mask feather blur. Kept small: blurring the destination-in mask dilates
+ *  alpha outward, which showed as a halo of the original room. */
+export function maskBlurPx(w: number, h: number): number {
+  return Math.max(0.4, Math.min(1.1, Math.min(w, h) * 0.0012));
+}
+/** Light-wrap strength/grow — subtle, was a visible glassy rim. */
+export const LIGHT_WRAP_ALPHA = 0.07;
+export function lightWrapGrowPx(w: number): number {
+  return Math.max(1, Math.min(3, w * 0.002));
 }

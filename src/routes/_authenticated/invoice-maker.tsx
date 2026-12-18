@@ -32,7 +32,9 @@ import {
   MAX_INVOICE_ITEMS,
   MENU_CURRENCIES,
   MENU_THEMES,
+  formatMoney,
   invoiceProblems,
+  invoiceTotals,
   invoiceWhatsappLink,
   nextInvoiceNumber,
   normalizeInvoice,
@@ -141,6 +143,8 @@ function InvoiceMakerPage() {
     null,
   );
   const [downloading, setDownloading] = useState(false);
+  const publishedSnapshot = useRef<string | null>(null);
+  const usedNumber = useRef<string | null>(null);
 
   // Remembered shop details (this phone only) fill the form on return visits.
   useEffect(() => {
@@ -180,9 +184,27 @@ function InvoiceMakerPage() {
   const previewHtml = useMemo(() => renderInvoiceHtml(invoice), [invoice]);
   const pageLink = published?.subdomain ? liveUrls(published.subdomain).share : null;
   const whatsappLink = invoiceWhatsappLink(invoice, pageLink);
+  const totals = invoiceTotals(invoice);
+
+  // Any edit after publish makes the shared link stale: drop it so the
+  // user re-publishes instead of sending the old invoice.
+  useEffect(() => {
+    if (
+      published &&
+      publishedSnapshot.current &&
+      publishedSnapshot.current !== JSON.stringify(invoice)
+    ) {
+      publishedSnapshot.current = null;
+      setPublished(null);
+    }
+  }, [published, invoice]);
 
   const remember = (lastNumber?: string) => {
     try {
+      // Print/WhatsApp remember shop details only: keep the previous
+      // lastNumber so the invoice number advances only on download/publish.
+      const previous = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as SavedBusiness;
+      const keptNumber = lastNumber ?? previous.lastNumber;
       const saved: SavedBusiness = {
         businessName: form.businessName,
         businessPhone: form.businessPhone,
@@ -192,12 +214,45 @@ function InvoiceMakerPage() {
         theme,
         country,
         ...(logo.state === "own" ? { logoUrl: logo.url } : {}),
-        ...(lastNumber ? { lastNumber } : {}),
+        ...(keptNumber ? { lastNumber: keptNumber } : {}),
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       /* storage unavailable */
     }
+  };
+
+  const removeLogo = () => {
+    setLogo({ state: "empty" });
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as SavedBusiness;
+      delete saved.logoUrl;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const newInvoice = () => {
+    publishedSnapshot.current = null;
+    setPublished(null);
+    setForm((f) => ({
+      ...f,
+      customerName: "",
+      customerPhone: "",
+      // Advance only if this number was actually downloaded/published.
+      number: usedNumber.current === f.number ? nextInvoiceNumber(f.number) : f.number,
+      date: todayIso(),
+      dueDate: "",
+      discountValue: "",
+      vatPercent: "",
+      delivery: "",
+      paid: "",
+    }));
+    setItems([
+      { id: nextId.current++, description: "", qty: "1", rate: "" },
+      { id: nextId.current++, description: "", qty: "1", rate: "" },
+    ]);
   };
 
   const setItem = (id: number, patch: Partial<ItemRow>) =>
@@ -250,6 +305,7 @@ function InvoiceMakerPage() {
       a.download = `${invoice.businessName || "invoice"}-${invoice.number}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      usedNumber.current = invoice.number;
       remember(invoice.number);
     } catch {
       toast.error(text.pngFailed);
@@ -260,7 +316,7 @@ function InvoiceMakerPage() {
 
   const printPdf = () => {
     if (!checkReady()) return;
-    remember(invoice.number);
+    remember();
     previewRef.current?.contentWindow?.print();
   };
 
@@ -293,7 +349,9 @@ function InvoiceMakerPage() {
       return result;
     },
     onSuccess: (result) => {
+      usedNumber.current = invoice.number;
       remember(invoice.number);
+      publishedSnapshot.current = JSON.stringify(invoice);
       setPublished({ memoryId: result.memoryId, subdomain: result.subdomain });
     },
     onError: () => toast.error(text.failed),
@@ -381,14 +439,7 @@ function InvoiceMakerPage() {
                     <ExternalLink className="h-4 w-4" /> {text.openPage}
                   </a>
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setPublished(null);
-                    setForm((f) => ({ ...f, number: nextInvoiceNumber(f.number) }));
-                  }}
-                >
+                <Button type="button" variant="ghost" onClick={newInvoice}>
                   {text.again}
                 </Button>
               </div>
@@ -477,20 +528,26 @@ function InvoiceMakerPage() {
                   e.target.value = "";
                 }}
               />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="mt-1.5"
-                disabled={logo.state === "busy"}
-                onClick={() => logoInput.current?.click()}
-              >
-                {logo.state === "busy"
-                  ? text.uploading
-                  : logo.state === "own"
-                    ? text.changeLogo
-                    : text.addLogo}
-              </Button>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={logo.state === "busy"}
+                  onClick={() => logoInput.current?.click()}
+                >
+                  {logo.state === "busy"
+                    ? text.uploading
+                    : logo.state === "own"
+                      ? text.changeLogo
+                      : text.addLogo}
+                </Button>
+                {logo.state === "own" ? (
+                  <Button type="button" size="sm" variant="ghost" onClick={removeLogo}>
+                    <Trash2 className="h-4 w-4" /> {text.removeLogo}
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </div>
 
@@ -714,11 +771,24 @@ function InvoiceMakerPage() {
               (v) => setForm({ ...form, delivery: v }),
               { inputMode: "decimal", maxLength: 20, placeholder: "0" },
             )}
-            {field(`${ids}-paid`, text.paidLabel, form.paid, (v) => setForm({ ...form, paid: v }), {
-              inputMode: "decimal",
-              maxLength: 20,
-              placeholder: "0",
-            })}
+            <div>
+              {field(
+                `${ids}-paid`,
+                text.paidLabel,
+                form.paid,
+                (v) => setForm({ ...form, paid: v }),
+                {
+                  inputMode: "decimal",
+                  maxLength: 20,
+                  placeholder: "0",
+                },
+              )}
+              {totals.changeDue > 0 ? (
+                <p className="mt-1.5 text-sm font-semibold text-primary" aria-live="polite">
+                  {text.changeDueLabel}: {formatMoney(totals.changeDue, currency)}
+                </p>
+              ) : null}
+            </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor={`${ids}-notes`}>{text.notesLabel}</Label>
               <Textarea
@@ -746,6 +816,9 @@ function InvoiceMakerPage() {
         </section>
 
         <div className="space-y-3">
+          <Button type="button" size="lg" variant="ghost" className="w-full" onClick={newInvoice}>
+            <Plus className="h-4 w-4" /> {text.again}
+          </Button>
           <Button
             size="lg"
             className="w-full"
@@ -780,7 +853,7 @@ function InvoiceMakerPage() {
                       e.preventDefault();
                       return;
                     }
-                    remember(invoice.number);
+                    remember();
                   }}
                 >
                   <MessageCircle className="h-4 w-4" /> {text.whatsappCustomer}

@@ -248,6 +248,13 @@ function buildLogoSvg(
   const nameSize = fitSize(displayName, 98, 0.58, 40);
   const tagline = logo.tagline.trim();
   const taglineSize = fitSize(tagline, 46, 0.52, 26);
+  // Letter-spacing breaks Arabic-script joining (Urdu/Arabic taglines
+  // render as disconnected letters), so only space out other scripts.
+  const taglineSpacing = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(
+    tagline,
+  )
+    ? ""
+    : ' letter-spacing="2"';
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">`,
     transparent ? "" : `<rect width="${SIZE}" height="${SIZE}" fill="${preset.bg}"/>`,
@@ -255,7 +262,7 @@ function buildLogoSvg(
     `<g transform="translate(512 348) scale(${iconScale}) translate(-50 -50)">${iconMarkup(logo.icon, iconColor, detail, initialsOf(displayName), fontFamily)}</g>`,
     `<text x="512" y="${tagline ? 672 : 700}" text-anchor="middle" font-family="${fontFamily}" font-size="${nameSize}" font-weight="800" fill="${nameColor}">${escapeXml(displayName)}</text>`,
     tagline
-      ? `<rect x="452" y="706" width="120" height="9" rx="4.5" fill="${preset.badge}"/><text x="512" y="786" text-anchor="middle" font-family="${fontFamily}" font-size="${taglineSize}" font-weight="600" letter-spacing="2" fill="${taglineColor}">${escapeXml(tagline)}</text>`
+      ? `<rect x="452" y="706" width="120" height="9" rx="4.5" fill="${preset.badge}"/><text x="512" y="786" text-anchor="middle" font-family="${fontFamily}" font-size="${taglineSize}" font-weight="600"${taglineSpacing} fill="${taglineColor}">${escapeXml(tagline)}</text>`
       : "",
     `</svg>`,
   ].join("");

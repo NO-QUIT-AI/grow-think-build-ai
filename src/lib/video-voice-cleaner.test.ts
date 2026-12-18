@@ -104,3 +104,39 @@ test("polish: timestamp rounding, overlap cue, long word wrap, cue end clamp", (
   }
   assert.equal(validateVideoFile({ type: "video/mp4", size: 0 }), "not-video");
 });
+
+import { clampExportDuration, escapeCueText, exportBitrate, MAX_EXPORT_VIDEO_BITRATE, roundedRectPath } from "./video-voice-cleaner";
+test("export cap 180s + bitrate <=6Mbps scaled", () => {
+  assert.equal(clampExportDuration(600), 180);
+  assert.equal(clampExportDuration(60), 60);
+  assert.equal(clampExportDuration(Infinity), 180);
+  assert.ok(exportBitrate(1280, 720, 60) <= MAX_EXPORT_VIDEO_BITRATE);
+  assert.ok(exportBitrate(3840, 2160, 10) <= 6_000_000);
+  assert.ok(exportBitrate(1280, 720, 180) < exportBitrate(1280, 720, 30) || exportBitrate(1280,720,180) <= 5_600_000);
+  assert.ok(exportBitrate(320, 240, 30) >= 600_000);
+});
+test("transcript cues fit span without pile-up", () => {
+  const long = Array.from({ length: 200 }, (_, i) => `word${i}`).join(" ");
+  const cues = transcriptToCues(long, 10);
+  assert.ok(cues.length <= 25);
+  for (let i = 0; i < cues.length; i++) {
+    assert.ok(cues[i]!.end > cues[i]!.start && cues[i]!.end <= 10);
+    if (i) assert.ok(cues[i]!.start >= cues[i - 1]!.end - 0.01, "no overlap pile-up");
+  }
+  assert.equal(cues.flatMap((c) => c.text.split(" ")).length, 200);
+});
+test("srt/vtt escape --> in caption text", () => {
+  const cues = [{ id: "a", start: 0, end: 1, text: "a --> b" }];
+  assert.equal(escapeCueText("a --> b"), "a -- > b");
+  assert.ok(!cuesToSrt(cues).includes("a --> b"));
+  assert.ok(!cuesToVtt(cues).includes("a --> b"));
+});
+test("roundedRectPath falls back to rect", () => {
+  const calls: string[] = [];
+  const fake = { beginPath: () => calls.push("begin"), rect: () => calls.push("rect") };
+  roundedRectPath(fake as never, 0, 0, 10, 10, 2);
+  assert.deepEqual(calls, ["begin", "rect"]);
+  const calls2: string[] = [];
+  roundedRectPath({ beginPath: () => calls2.push("begin"), rect: () => calls2.push("rect"), roundRect: () => calls2.push("round") } as never, 0, 0, 10, 10, 2);
+  assert.deepEqual(calls2, ["begin", "round"]);
+});

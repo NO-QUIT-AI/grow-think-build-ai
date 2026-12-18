@@ -13,6 +13,7 @@ import {
   Link2,
   Loader2,
   MessageCircle,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -127,6 +128,7 @@ function BusinessCardMakerPage() {
     null,
   );
   const [downloading, setDownloading] = useState<"front" | "back" | null>(null);
+  const publishedSnapshot = useRef<string | null>(null);
 
   // Remembered details (this phone only) fill the form on return visits.
   useEffect(() => {
@@ -177,16 +179,30 @@ function BusinessCardMakerPage() {
         if (live) setQrDataUrl(url);
       })
       .catch(() => {
-        if (live) setQrDataUrl(null);
+        if (live) {
+          setQrDataUrl(null);
+          toast.error(text.qrFailed);
+        }
       });
     return () => {
       live = false;
     };
-  }, [qrTarget]);
+  }, [qrTarget, text.qrFailed]);
 
   const previewHtml = useMemo(() => renderCardPreviewHtml(card, qrDataUrl), [card, qrDataUrl]);
   const pageLink = published?.subdomain ? liveUrls(published.subdomain).share : null;
   const shareLink = cardShareLink(card, pageLink);
+
+  useEffect(() => {
+    if (
+      published &&
+      publishedSnapshot.current &&
+      publishedSnapshot.current !== JSON.stringify(card)
+    ) {
+      publishedSnapshot.current = null;
+      setPublished(null);
+    }
+  }, [published, card]);
 
   const remember = () => {
     try {
@@ -197,6 +213,20 @@ function BusinessCardMakerPage() {
         ...(logo.state === "own" ? { logoUrl: logo.url } : {}),
         ...(photo.state === "own" ? { photoUrl: photo.url } : {}),
       };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const removeImage = (
+    set: React.Dispatch<React.SetStateAction<Upload>>,
+    key: "logoUrl" | "photoUrl",
+  ) => {
+    set({ state: "empty" });
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as SavedCard;
+      delete saved[key];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       /* storage unavailable */
@@ -285,6 +315,7 @@ function BusinessCardMakerPage() {
     },
     onSuccess: (result) => {
       remember();
+      publishedSnapshot.current = JSON.stringify(card);
       setPublished({ memoryId: result.memoryId, subdomain: result.subdomain });
     },
     onError: () => toast.error(text.failed),
@@ -328,6 +359,8 @@ function BusinessCardMakerPage() {
     set: React.Dispatch<React.SetStateAction<Upload>>,
     addLabel: string,
     changeLabel: string,
+    removeLabel: string,
+    storageKey: "logoUrl" | "photoUrl",
   ) => (
     <div className="flex items-center gap-3">
       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-secondary text-muted-foreground">
@@ -352,20 +385,31 @@ function BusinessCardMakerPage() {
             e.target.value = "";
           }}
         />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mt-1.5"
-          disabled={upload.state === "busy"}
-          onClick={() => inputRef.current?.click()}
-        >
-          {upload.state === "busy"
-            ? text.uploading
-            : upload.state === "own"
-              ? changeLabel
-              : addLabel}
-        </Button>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={upload.state === "busy"}
+            onClick={() => inputRef.current?.click()}
+          >
+            {upload.state === "busy"
+              ? text.uploading
+              : upload.state === "own"
+                ? changeLabel
+                : addLabel}
+          </Button>
+          {upload.state === "own" ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => removeImage(set, storageKey)}
+            >
+              <Trash2 className="h-4 w-4" /> {removeLabel}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -527,7 +571,16 @@ function BusinessCardMakerPage() {
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {imagePicker(text.logoLabel, logo, logoInput, setLogo, text.addLogo, text.changeLogo)}
+            {imagePicker(
+              text.logoLabel,
+              logo,
+              logoInput,
+              setLogo,
+              text.addLogo,
+              text.changeLogo,
+              text.removeLogo,
+              "logoUrl",
+            )}
             {imagePicker(
               text.photoLabel,
               photo,
@@ -535,6 +588,8 @@ function BusinessCardMakerPage() {
               setPhoto,
               text.addPhoto,
               text.changePhoto,
+              text.removePhoto,
+              "photoUrl",
             )}
           </div>
 

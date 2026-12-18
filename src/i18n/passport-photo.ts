@@ -5,7 +5,8 @@ const ur = {
   subtitle: "Ghar baithe passport size photo banao, bilkul free",
   privacy: "Tumhari photo phone se bahar nahi jati — saara kaam isi phone par hota hai.",
   pickPhoto: "Apni photo chuno",
-  pickHint: "Koi bhi photo lagao — poori ya aadhi, kahin bhi khade ho. Passport size khud ban jayega.",
+  pickHint:
+    "Koi bhi photo lagao — poori ya aadhi, kahin bhi khade ho. Passport size khud ban jayega.",
   changePhoto: "Dusri photo lagao",
   downloadingModel: "Pehli dafa tayyari ho rahi hai…",
   removing: "Background saaf ho raha hai…",
@@ -30,6 +31,9 @@ const ur = {
   failed: "Photo saaf nahi kati. Dusri saaf photo try karo.",
   noPerson: "Photo mein koi banda nahi mila. Apni saaf photo lagao.",
   notImage: "Sirf photo wali file chuno.",
+  multipleFaces:
+    "Photo mein ek se zyada chehre mile — sab se bara chehra use kiya hai. Passport photo ke liye sirf apni akeli photo lagao.",
+  tooLarge: "Photo bohat bari hai (30 MB se zyada). Choti photo chuno.",
 };
 
 type Texts = typeof ur;
@@ -54,16 +58,21 @@ const en: Texts = {
   bgLightBlue: "Light blue",
   bgRed: "Red",
   zoomLabel: "Make bigger or smaller",
-  dragHint: "Drag the photo with your finger to position it. Head near the top, shoulders at the bottom.",
+  dragHint:
+    "Drag the photo with your finger to position it. Head near the top, shoulders at the bottom.",
   resetPosition: "Reset position",
   downloadPng: "Download photo (PNG)",
   downloadJpg: "Download photo (JPG)",
   downloadSheet: "Download print sheet (4×6, many copies)",
   sheetHint: "Print the sheet as 4×6 at any photo shop, then cut the copies out.",
-  sizeWarning: "Always check the size printed on your form — every office can have different rules.",
+  sizeWarning:
+    "Always check the size printed on your form — every office can have different rules.",
   failed: "The photo could not be cut cleanly. Try another clear photo.",
   noPerson: "No person was found in this photo. Try a clear photo of yourself.",
   notImage: "Choose a photo file only.",
+  multipleFaces:
+    "More than one face was found — the largest face was used. For a passport photo, use a photo of only yourself.",
+  tooLarge: "This photo is too large (over 30 MB). Choose a smaller photo.",
 };
 
 const hi: Texts = {
@@ -96,6 +105,9 @@ const hi: Texts = {
   failed: "फ़ोटो साफ़ नहीं कटी। दूसरी साफ़ फ़ोटो आज़माएं।",
   noPerson: "इस फ़ोटो में कोई व्यक्ति नहीं मिला। अपनी साफ़ फ़ोटो लगाएं।",
   notImage: "सिर्फ़ फ़ोटो वाली फ़ाइल चुनें।",
+  multipleFaces:
+    "फ़ोटो में एक से अधिक चेहरे मिले — सबसे बड़ा चेहरा इस्तेमाल किया गया। पासपोर्ट फ़ोटो के लिए सिर्फ़ अपनी अकेली फ़ोटो लगाएं।",
+  tooLarge: "यह फ़ोटो बहुत बड़ी है (30 MB से अधिक)। छोटी फ़ोटो चुनें।",
 };
 
 const ar: Texts = {
@@ -128,6 +140,9 @@ const ar: Texts = {
   failed: "لم تُقص الصورة بشكل نظيف. جرّب صورة واضحة أخرى.",
   noPerson: "لم يتم العثور على شخص في هذه الصورة. جرّب صورة واضحة لك.",
   notImage: "اختر ملف صورة فقط.",
+  multipleFaces:
+    "تم العثور على أكثر من وجه — تم استخدام الوجه الأكبر. لصورة جواز السفر، استخدم صورة لك وحدك.",
+  tooLarge: "هذه الصورة كبيرة جداً (أكثر من 30 MB). اختر صورة أصغر.",
 };
 
 const all: Record<Lang, Texts> = { ur, en, hi, ar };

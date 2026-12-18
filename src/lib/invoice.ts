@@ -161,6 +161,8 @@ export type InvoiceTotals = {
   total: number;
   paid: number;
   balance: number;
+  /** Overpayment to hand back: max(paid entered - total, 0). `paid` stays capped at total. */
+  changeDue: number;
 };
 
 /** Discount first, VAT on the discounted amount, delivery added last. */
@@ -175,8 +177,19 @@ export function invoiceTotals(invoice: Invoice): InvoiceTotals {
   const vat = round2(((subtotal - discount) * Math.min(amount(invoice.vatPercent), 100)) / 100);
   const delivery = round2(amount(invoice.delivery));
   const total = round2(subtotal - discount + vat + delivery);
-  const paid = round2(Math.min(amount(invoice.paid), total));
-  return { lines, subtotal, discount, vat, delivery, total, paid, balance: round2(total - paid) };
+  const paidEntered = round2(Math.max(amount(invoice.paid), 0));
+  const paid = round2(Math.min(paidEntered, total));
+  return {
+    lines,
+    subtotal,
+    discount,
+    vat,
+    delivery,
+    total,
+    paid,
+    balance: round2(total - paid),
+    changeDue: round2(Math.max(paidEntered - total, 0)),
+  };
 }
 
 /** 1250 -> "AED 1,250.00" */
@@ -203,8 +216,11 @@ export function invoiceWhatsappLink(invoice: Invoice, pageLink?: string | null):
     `${invoice.businessName || "Hamari dukaan"} ki taraf se invoice ${invoice.number} bhej raha hun.`,
     `Total: ${formatMoney(totals.total, invoice.currency)}`,
   ];
-  if (totals.paid > 0) lines.push(`Paid: ${formatMoney(totals.paid, invoice.currency)}`);
-  if (totals.balance > 0 && totals.paid > 0)
+  if (totals.paid > 0 || totals.changeDue > 0)
+    lines.push(`Paid: ${formatMoney(totals.paid + totals.changeDue, invoice.currency)}`);
+  if (totals.changeDue > 0)
+    lines.push(`Change due: ${formatMoney(totals.changeDue, invoice.currency)}`);
+  else if (totals.balance > 0 && totals.paid > 0)
     lines.push(`Balance: ${formatMoney(totals.balance, invoice.currency)}`);
   if (invoice.dueDate) lines.push(`Due date: ${invoice.dueDate}`);
   if (pageLink) lines.push(`Invoice yahan dekhein: ${pageLink}`);
@@ -249,8 +265,12 @@ export function renderInvoiceHtml(raw: InvoiceInput): string {
     totals.vat > 0 ? totalRow(`VAT (${escapeHtml(invoice.vatPercent)}%)`, totals.vat) : "",
     totals.delivery > 0 ? totalRow("Delivery", totals.delivery) : "",
     totalRow("Grand Total", totals.total, "grand"),
-    totals.paid > 0 ? totalRow("Paid", totals.paid) : "",
-    totals.paid > 0 ? totalRow("Balance Due", totals.balance, "balance") : "",
+    totals.paid > 0 || totals.changeDue > 0 ? totalRow("Paid", totals.paid + totals.changeDue) : "",
+    totals.changeDue > 0
+      ? totalRow("Change Due", totals.changeDue, "balance")
+      : totals.paid > 0
+        ? totalRow("Balance Due", totals.balance, "balance")
+        : "",
   ].join("");
   const contact = [
     invoice.businessPhone ? `<p>${escapeHtml(invoice.businessPhone)}</p>` : "",

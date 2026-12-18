@@ -47,6 +47,7 @@ const en = {
   failed: "Export failed on this browser. Try Chrome, or a shorter video.",
   noRecorder: "This browser cannot export video. Try Chrome on Android or a computer.",
   langLabel: "Speech language",
+  exportCapped: "Video is longer than 3 minutes — only the first 3 minutes will export.",
 };
 
 type Texts = typeof en;
@@ -94,6 +95,7 @@ const ur: Texts = {
   failed: "Is browser par export fail ho gaya. Chrome try karo, ya chhoti video.",
   noRecorder: "Ye browser video export nahi kar sakta. Android par Chrome ya computer try karo.",
   langLabel: "Bolne ki zubaan",
+  exportCapped: "Video 3 minute se lambi hai — sirf pehle 3 minute export honge.",
 };
 
 const hi: Texts = {
@@ -139,6 +141,7 @@ const hi: Texts = {
   failed: "इस ब्राउज़र पर एक्सपोर्ट विफल हो गया। Chrome आज़माएं, या छोटा वीडियो।",
   noRecorder: "यह ब्राउज़र वीडियो एक्सपोर्ट नहीं कर सकता। Android पर Chrome या कंप्यूटर आज़माएं।",
   langLabel: "बोलने की भाषा",
+  exportCapped: "वीडियो 3 मिनट से लंबा है — केवल पहले 3 मिनट एक्सपोर्ट होंगे।",
 };
 
 const ar: Texts = {
@@ -184,6 +187,7 @@ const ar: Texts = {
   failed: "فشل التصدير في هذا المتصفح. جرّب Chrome أو فيديو أقصر.",
   noRecorder: "هذا المتصفح لا يستطيع تصدير الفيديو. جرّب Chrome على Android أو حاسوباً.",
   langLabel: "لغة الكلام",
+  exportCapped: "الفيديو أطول من 3 دقائق — ستُصدَّر أول 3 دقائق فقط.",
 } as Texts;
 
 const all: Record<Lang, Texts> = { en, ur, hi, ar };

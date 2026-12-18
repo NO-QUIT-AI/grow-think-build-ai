@@ -30,11 +30,13 @@ import {
   downloadCvHtml,
   downloadCvPdf,
   emptyCv,
+  isCvDraftExpired,
   listCvs,
   normalizeCv,
   polishCv,
   renderCvHtml,
   saveCv,
+  shouldUseCloudCv,
   type CvData,
   type CvRecord,
 } from "@/lib/cv";
@@ -63,7 +65,6 @@ export const Route = createFileRoute("/_authenticated/cv")({
 function CvPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
-
 
   if (loading) {
     return (
@@ -98,7 +99,9 @@ function Field({
         value={value}
         placeholder={placeholder}
         type={type}
-        inputMode={type === "email" ? "email" : type === "tel" ? "tel" : type === "url" ? "url" : undefined}
+        inputMode={
+          type === "email" ? "email" : type === "tel" ? "tel" : type === "url" ? "url" : undefined
+        }
         autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
         className="h-10 rounded-xl text-sm"
@@ -109,18 +112,33 @@ function Field({
 
 const draftKey = (userId: string) => `nqai_cv_draft_${userId}`;
 
-function loadDraft(userId: string): CvData | null {
-  try {
-    // A guest who then logs in keeps the CV they were building.
-    const raw =
-      localStorage.getItem(draftKey(userId)) ??
-      (isGuestUserId(userId) ? null : localStorage.getItem(draftKey(GUEST_USER_ID)));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { data?: unknown };
-    return parsed.data ? normalizeCv(parsed.data) : null;
-  } catch {
-    return null;
+type LoadedDraft = { data: CvData; savedAt: number | null; fromGuest: boolean };
+
+function loadDraft(userId: string): LoadedDraft | null {
+  // A guest who then logs in keeps the CV they were building.
+  const keys = isGuestUserId(userId)
+    ? [draftKey(userId)]
+    : [draftKey(userId), draftKey(GUEST_USER_ID)];
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as { data?: unknown; savedAt?: unknown };
+      if (!parsed.data) continue;
+      if (isCvDraftExpired(parsed.savedAt)) {
+        localStorage.removeItem(key);
+        continue;
+      }
+      return {
+        data: normalizeCv(parsed.data),
+        savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : null,
+        fromGuest: key === draftKey(GUEST_USER_ID) && !isGuestUserId(userId),
+      };
+    } catch {
+      /* unreadable draft: try the next key */
+    }
   }
+  return null;
 }
 
 function CvBuilder({ userId }: { userId: string }) {
@@ -129,17 +147,34 @@ function CvBuilder({ userId }: { userId: string }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   // Restore the on-device draft: a refresh/navigation used to wipe a
   // guest's whole CV (guests cannot save to the cloud).
-  const [data, setData] = useState<CvData>(() => loadDraft(userId) ?? emptyCv());
+  const [initialDraft] = useState<LoadedDraft | null>(() => loadDraft(userId));
+  const [data, setData] = useState<CvData>(() => initialDraft?.data ?? emptyCv());
   const [busy, setBusy] = useState<"save" | "ai" | "photo" | "pdf" | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
-  const touchedRef = useRef(loadDraft(userId) !== null);
+  const touchedRef = useRef(initialDraft !== null);
+  const editedRef = useRef(false);
+  const draftSavedAtRef = useRef<number | null>(initialDraft?.savedAt ?? null);
   const savedSnapshotRef = useRef<string | null>(null);
+
+  // Guest draft migrated into this account (autosave below writes the
+  // user-keyed copy): remove the guest copy so it cannot resurface stale.
+  useEffect(() => {
+    if (!isGuestUserId(userId)) {
+      try {
+        localStorage.removeItem(draftKey(GUEST_USER_ID));
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        localStorage.setItem(draftKey(userId), JSON.stringify({ data }));
+        const savedAt = Date.now();
+        localStorage.setItem(draftKey(userId), JSON.stringify({ data, savedAt }));
+        if (editedRef.current) draftSavedAtRef.current = savedAt;
       } catch {
         /* storage full/blocked: cloud save + download still work */
       }
@@ -162,15 +197,22 @@ function CvBuilder({ userId }: { userId: string }) {
       .then((rows) => {
         if (cancelled) return;
         setSaved(rows);
-        // Never overwrite typing/draft that happened while loading.
-        if (rows[0] && !touchedRef.current) {
+        // Never overwrite typing that happened while loading, and never
+        // let a stale local draft block a newer cloud CV.
+        if (
+          rows[0] &&
+          !editedRef.current &&
+          (!touchedRef.current || shouldUseCloudCv(draftSavedAtRef.current, rows[0].updated_at))
+        ) {
           setActiveId(rows[0].id);
           setData(rows[0].data);
           savedSnapshotRef.current = JSON.stringify(rows[0].data);
+          touchedRef.current = false;
         }
       })
       .catch(() => {
-        if (!cancelled) toast.error("Saved CVs load nahi hue — internet check kar ke page dobara kholein");
+        if (!cancelled)
+          toast.error("Saved CVs load nahi hue — internet check kar ke page dobara kholein");
       });
     return () => {
       cancelled = true;
@@ -181,6 +223,7 @@ function CvBuilder({ userId }: { userId: string }) {
 
   function set<K extends keyof CvData>(key: K, value: CvData[K]) {
     touchedRef.current = true;
+    editedRef.current = true;
     setData((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -206,12 +249,24 @@ function CvBuilder({ userId }: { userId: string }) {
   }
 
   async function handleSave() {
-    if (isGuestUserId(userId)) { toast.error("Save karne ke liye login karo — download guest mein bhi ho jata hai"); return; }
-    if (!data.name.trim()) { toast.error("Pehle apna naam likhein"); return; }
+    if (isGuestUserId(userId)) {
+      toast.error("Save karne ke liye login karo — download guest mein bhi ho jata hai");
+      return;
+    }
+    if (!data.name.trim()) {
+      toast.error("Pehle apna naam likhein");
+      return;
+    }
     setBusy("save");
     try {
       const id = await saveCv(userId, activeId, data);
       savedSnapshotRef.current = JSON.stringify(data);
+      draftSavedAtRef.current = Date.now();
+      try {
+        localStorage.removeItem(draftKey(GUEST_USER_ID));
+      } catch {
+        /* ignore */
+      }
       setActiveId(id);
       setSaved(await listCvs(userId));
       toast.success("CV saved — you can update it anytime");
@@ -223,11 +278,15 @@ function CvBuilder({ userId }: { userId: string }) {
   }
 
   async function handlePolish() {
-    if (isGuestUserId(userId)) { toast.error("AI polish ke liye login karo"); return; }
+    if (isGuestUserId(userId)) {
+      toast.error("AI polish ke liye login karo");
+      return;
+    }
     setBusy("ai");
     try {
       const result = await polishCv(data, lang);
       touchedRef.current = true;
+      editedRef.current = true;
       setData((prev) => ({
         ...prev,
         summary: result.summary || prev.summary,
@@ -357,23 +416,58 @@ function CvBuilder({ userId }: { userId: string }) {
                   className="h-7 gap-1 text-[11px]"
                   onClick={() => set("photo", "")}
                 >
-                   <X className="h-3 w-3" /> {t("removePhoto")}
+                  <X className="h-3 w-3" /> {t("removePhoto")}
                 </Button>
               )}
             </div>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
-             <Field label={t("fullName")} autoComplete="name" value={data.name} onChange={(v) => set("name", v)} placeholder="Ali Ahmad" />
-             <Field label={t("roleTitle")} value={data.role} onChange={(v) => set("role", v)} placeholder="Graphic Designer" />
-            <Field label="Email" type="email" autoComplete="email" value={data.email} onChange={(v) => set("email", v)} placeholder="ali@gmail.com" />
-             <Field label={t("phone")} type="tel" autoComplete="tel" value={data.phone} onChange={(v) => set("phone", v)} placeholder="+92 300 1234567" />
-             <Field label={t("city")} value={data.location} onChange={(v) => set("location", v)} placeholder="Lahore, Pakistan" />
-             <Field label={t("portfolioLink")} type="url" value={data.links} onChange={(v) => set("links", v)} />
+            <Field
+              label={t("fullName")}
+              autoComplete="name"
+              value={data.name}
+              onChange={(v) => set("name", v)}
+              placeholder="Ali Ahmad"
+            />
+            <Field
+              label={t("roleTitle")}
+              value={data.role}
+              onChange={(v) => set("role", v)}
+              placeholder="Graphic Designer"
+            />
+            <Field
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={data.email}
+              onChange={(v) => set("email", v)}
+              placeholder="ali@gmail.com"
+            />
+            <Field
+              label={t("phone")}
+              type="tel"
+              autoComplete="tel"
+              value={data.phone}
+              onChange={(v) => set("phone", v)}
+              placeholder="+92 300 1234567"
+            />
+            <Field
+              label={t("city")}
+              value={data.location}
+              onChange={(v) => set("location", v)}
+              placeholder="Lahore, Pakistan"
+            />
+            <Field
+              label={t("portfolioLink")}
+              type="url"
+              value={data.links}
+              onChange={(v) => set("links", v)}
+            />
           </div>
 
           <div className="flex items-center gap-2">
-             <span className="text-[11px] text-muted-foreground">{t("color")}</span>
+            <span className="text-[11px] text-muted-foreground">{t("color")}</span>
             {ACCENTS.map((color) => (
               <button
                 key={color}
@@ -390,11 +484,13 @@ function CvBuilder({ userId }: { userId: string }) {
 
         {/* Summary */}
         <div className="panel space-y-2 p-3">
-           <span className="text-[11px] font-medium text-muted-foreground">{t("profileSummary")}</span>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            {t("profileSummary")}
+          </span>
           <Textarea
             value={data.summary}
             onChange={(event) => set("summary", event.target.value)}
-             placeholder={t("summaryPlaceholder")}
+            placeholder={t("summaryPlaceholder")}
             className="min-h-20 rounded-xl text-sm"
           />
         </div>
@@ -402,23 +498,26 @@ function CvBuilder({ userId }: { userId: string }) {
         {/* Experience */}
         <div className="panel space-y-3 p-3">
           <div className="flex items-center justify-between">
-             <span className="text-sm font-semibold">{t("experience")}</span>
+            <span className="text-sm font-semibold">{t("experience")}</span>
             <Button
               size="sm"
               variant="outline"
               className="h-8 gap-1 rounded-xl text-xs"
               onClick={() =>
-                set("experience", [...data.experience, { role: "", company: "", period: "", points: "" }])
+                set("experience", [
+                  ...data.experience,
+                  { role: "", company: "", period: "", points: "" },
+                ])
               }
             >
-               <Plus className="h-3.5 w-3.5" /> {t("add")}
+              <Plus className="h-3.5 w-3.5" /> {t("add")}
             </Button>
           </div>
           {data.experience.map((item, index) => (
             <div key={index} className="space-y-2 rounded-xl border border-border p-2">
               <div className="grid gap-2 sm:grid-cols-3">
                 <Field
-                   label={t("role")}
+                  label={t("role")}
                   value={item.role}
                   onChange={(v) =>
                     set(
@@ -428,7 +527,7 @@ function CvBuilder({ userId }: { userId: string }) {
                   }
                 />
                 <Field
-                   label={t("company")}
+                  label={t("company")}
                   value={item.company}
                   onChange={(v) =>
                     set(
@@ -438,7 +537,7 @@ function CvBuilder({ userId }: { userId: string }) {
                   }
                 />
                 <Field
-                   label={t("period")}
+                  label={t("period")}
                   value={item.period}
                   onChange={(v) =>
                     set(
@@ -451,7 +550,7 @@ function CvBuilder({ userId }: { userId: string }) {
               </div>
               <Textarea
                 value={item.points}
-                 placeholder={t("workPoints")}
+                placeholder={t("workPoints")}
                 onChange={(event) =>
                   set(
                     "experience",
@@ -474,7 +573,7 @@ function CvBuilder({ userId }: { userId: string }) {
                     )
                   }
                 >
-                   <Trash2 className="h-3 w-3" /> {t("remove")}
+                  <Trash2 className="h-3 w-3" /> {t("remove")}
                 </Button>
               )}
             </div>
@@ -484,20 +583,25 @@ function CvBuilder({ userId }: { userId: string }) {
         {/* Education */}
         <div className="panel space-y-3 p-3">
           <div className="flex items-center justify-between">
-             <span className="text-sm font-semibold">{t("education")}</span>
+            <span className="text-sm font-semibold">{t("education")}</span>
             <Button
               size="sm"
               variant="outline"
               className="h-8 gap-1 rounded-xl text-xs"
-              onClick={() => set("education", [...data.education, { degree: "", school: "", period: "" }])}
+              onClick={() =>
+                set("education", [...data.education, { degree: "", school: "", period: "" }])
+              }
             >
-               <Plus className="h-3.5 w-3.5" /> {t("add")}
+              <Plus className="h-3.5 w-3.5" /> {t("add")}
             </Button>
           </div>
           {data.education.map((item, index) => (
-            <div key={index} className="grid gap-2 rounded-xl border border-border p-2 sm:grid-cols-3">
+            <div
+              key={index}
+              className="grid gap-2 rounded-xl border border-border p-2 sm:grid-cols-3"
+            >
               <Field
-                 label={t("degree")}
+                label={t("degree")}
                 value={item.degree}
                 onChange={(v) =>
                   set(
@@ -507,7 +611,7 @@ function CvBuilder({ userId }: { userId: string }) {
                 }
               />
               <Field
-                 label={t("school")}
+                label={t("school")}
                 value={item.school}
                 onChange={(v) =>
                   set(
@@ -517,7 +621,7 @@ function CvBuilder({ userId }: { userId: string }) {
                 }
               />
               <Field
-                 label={t("period")}
+                label={t("period")}
                 value={item.period}
                 onChange={(v) =>
                   set(
@@ -538,7 +642,7 @@ function CvBuilder({ userId }: { userId: string }) {
                     )
                   }
                 >
-                   <Trash2 className="h-3 w-3" /> {t("remove")}
+                  <Trash2 className="h-3 w-3" /> {t("remove")}
                 </Button>
               )}
             </div>
@@ -548,13 +652,13 @@ function CvBuilder({ userId }: { userId: string }) {
         {/* Skills */}
         <div className="panel grid gap-2 p-3 sm:grid-cols-2">
           <Field
-             label={t("skillsLabel")}
+            label={t("skillsLabel")}
             value={data.skills}
             onChange={(v) => set("skills", v)}
             placeholder="Photoshop, Illustrator, Branding"
           />
           <Field
-             label={t("languagesLabel")}
+            label={t("languagesLabel")}
             value={data.languages}
             onChange={(v) => set("languages", v)}
             placeholder="Urdu, English"
@@ -568,7 +672,10 @@ function CvBuilder({ userId }: { userId: string }) {
             className="btn-green h-10 flex-1 gap-1.5 rounded-xl text-xs sm:flex-none"
             disabled={busy === "pdf"}
             onClick={() => {
-              if (!data.name.trim()) { toast.error("Pehle apna naam likhein"); return; }
+              if (!data.name.trim()) {
+                toast.error("Pehle apna naam likhein");
+                return;
+              }
               setBusy("pdf");
               void downloadCvPdf(data)
                 .then(() => showRewardAd())
@@ -576,7 +683,7 @@ function CvBuilder({ userId }: { userId: string }) {
                 .finally(() => setBusy(null));
             }}
           >
-             <FileDown className="h-4 w-4" /> {t("downloadPdf")}
+            <FileDown className="h-4 w-4" /> {t("downloadPdf")}
           </Button>
           <Button
             size="sm"
@@ -584,8 +691,12 @@ function CvBuilder({ userId }: { userId: string }) {
             disabled={busy === "save"}
             onClick={() => void handleSave()}
           >
-            {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-             {t("save")}
+            {busy === "save" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            {t("save")}
           </Button>
           <Button
             size="sm"
@@ -594,8 +705,12 @@ function CvBuilder({ userId }: { userId: string }) {
             disabled={busy === "ai"}
             onClick={() => void handlePolish()}
           >
-            {busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-             {t("improveWithAi")}
+            {busy === "ai" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            {t("improveWithAi")}
           </Button>
           <Button
             size="sm"
@@ -603,14 +718,17 @@ function CvBuilder({ userId }: { userId: string }) {
             className="h-10 flex-1 gap-1.5 rounded-xl border-primary/40 text-xs sm:flex-none"
             onClick={() => setShowPreview((prev) => !prev)}
           >
-             <Eye className="h-4 w-4" /> {showPreview ? t("closePreview") : t("preview")}
+            <Eye className="h-4 w-4" /> {showPreview ? t("closePreview") : t("preview")}
           </Button>
           <Button
             size="sm"
             variant="ghost"
             className="h-10 flex-1 gap-1.5 rounded-xl text-xs sm:flex-none"
             onClick={() => {
-              if (!data.name.trim()) { toast.error("Pehle apna naam likhein"); return; }
+              if (!data.name.trim()) {
+                toast.error("Pehle apna naam likhein");
+                return;
+              }
               downloadCvHtml(data);
             }}
           >
@@ -629,9 +747,7 @@ function CvBuilder({ userId }: { userId: string }) {
           </div>
         )}
 
-        <p className="px-1 text-[11px] text-muted-foreground">
-           {t("cvTip")}
-        </p>
+        <p className="px-1 text-[11px] text-muted-foreground">{t("cvTip")}</p>
       </div>
     </CommunityShell>
   );

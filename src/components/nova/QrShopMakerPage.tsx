@@ -109,6 +109,7 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
     null,
   );
   const [qrPng, setQrPng] = useState<string | null>(null);
+  const publishedSnapshot = useRef<string | null>(null);
 
   const shop = shopTypeConfig(shopType);
   const isMenu = isMenuShop(shopType);
@@ -209,12 +210,26 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
         if (active) setQrPng(url);
       })
       .catch(() => {
-        if (active) setQrPng(null);
+        if (active) {
+          setQrPng(null);
+          toast.error(text.qrFailed);
+        }
       });
     return () => {
       active = false;
     };
-  }, [link]);
+  }, [link, text.qrFailed]);
+
+  useEffect(() => {
+    if (
+      published &&
+      publishedSnapshot.current &&
+      publishedSnapshot.current !== JSON.stringify(menu)
+    ) {
+      publishedSnapshot.current = null;
+      setPublished(null);
+    }
+  }, [published, menu]);
 
   const setCategory = (id: number, patch: Partial<CategoryRow>) =>
     setCategories((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -229,7 +244,10 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
 
   const pickLogo = async (file: File | undefined) => {
     if (!file) return;
-    if (isGuestUserId(userId)) { toast.error(text.loginNeeded); return; }
+    if (isGuestUserId(userId)) {
+      toast.error(text.loginNeeded);
+      return;
+    }
     setLogo({ state: "busy" });
     try {
       setLogo({ state: "own", url: await uploadImage(file, 600) });
@@ -242,7 +260,10 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
   const pickPhoto = async (file: File | undefined) => {
     const target = photoTarget.current;
     if (!file || !target) return;
-    if (isGuestUserId(userId)) { toast.error(text.loginNeeded); return; }
+    if (isGuestUserId(userId)) {
+      toast.error(text.loginNeeded);
+      return;
+    }
     setItem(target.catId, target.itemId, { photoBusy: true });
     try {
       const url = await uploadImage(file, 800);
@@ -271,7 +292,10 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
       if (!result.saved) throw new Error("not saved");
       return result;
     },
-    onSuccess: (result) => setPublished({ memoryId: result.memoryId, subdomain: result.subdomain }),
+    onSuccess: (result) => {
+      publishedSnapshot.current = JSON.stringify(menu);
+      setPublished({ memoryId: result.memoryId, subdomain: result.subdomain });
+    },
     onError: () => toast.error(words.failed),
   });
 
@@ -283,7 +307,10 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
   };
 
   const submit = () => {
-    if (isGuestUserId(userId)) { toast.error(text.loginNeeded); return; }
+    if (isGuestUserId(userId)) {
+      toast.error(text.loginNeeded);
+      return;
+    }
     if (form.whatsapp.trim() && !whatsappLink(form.whatsapp, form.name)) {
       toast.error(text.whatsappInvalid);
       return;

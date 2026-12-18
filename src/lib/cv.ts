@@ -30,6 +30,25 @@ export type CvRecord = {
 
 export const ACCENTS = ["#10b981", "#2563eb", "#7c3aed", "#e11d48", "#0f172a"];
 
+/** On-device CV drafts older than this are stale and must not block cloud. */
+export const CV_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function isCvDraftExpired(savedAt: unknown, now = Date.now()): boolean {
+  // Untimestamped legacy drafts are kept locally (no data loss on upgrade);
+  // shouldUseCloudCv still lets a cloud CV win over them.
+  return (
+    typeof savedAt === "number" && Number.isFinite(savedAt) && now - savedAt > CV_DRAFT_MAX_AGE_MS
+  );
+}
+
+/** Newer cloud CV wins over an older/untimestamped local draft. */
+export function shouldUseCloudCv(draftSavedAt: unknown, cloudUpdatedAt: string): boolean {
+  const cloud = Date.parse(cloudUpdatedAt);
+  if (!Number.isFinite(cloud)) return false;
+  if (typeof draftSavedAt !== "number" || !Number.isFinite(draftSavedAt)) return true;
+  return cloud > draftSavedAt;
+}
+
 export function emptyCv(): CvData {
   return {
     name: "",

@@ -31,6 +31,7 @@ const en = {
   failed: "Something failed on this browser. Try Chrome, or a shorter video.",
   noRecorder: "This browser cannot export video. Try Chrome on Android or a computer.",
   modelFailed: "Person detection could not load. Check internet and try again.",
+  noAudio: "No audio track found in this video — the export will be silent.",
 };
 type Texts = typeof en;
 const ur: Texts = {
@@ -64,6 +65,7 @@ const ur: Texts = {
   failed: "Is browser par kuch fail ho gaya. Chrome try karo, ya chhoti video.",
   noRecorder: "Ye browser video export nahi kar sakta. Android par Chrome ya computer try karo.",
   modelFailed: "Banda pehchanne wala system load nahi hua. Internet check karke dobara try karo.",
+  noAudio: "Is video mein audio track nahi mila — export bina awaaz ke hoga.",
 };
 const hi: Texts = {
   title: "Video Background Changer",
@@ -96,6 +98,7 @@ const hi: Texts = {
   failed: "इस ब्राउज़र पर कुछ विफल हो गया। Chrome आज़माएं, या छोटा वीडियो।",
   noRecorder: "यह ब्राउज़र वीडियो एक्सपोर्ट नहीं कर सकता। Android पर Chrome या कंप्यूटर आज़माएं।",
   modelFailed: "व्यक्ति पहचान प्रणाली लोड नहीं हुई। इंटरनेट जांचकर फिर आज़माएं।",
+  noAudio: "इस वीडियो में ऑडियो ट्रैक नहीं मिला — एक्सपोर्ट बिना आवाज़ के होगा।",
 };
 const ar: Texts = {
   title: "Video Background Changer",
@@ -128,6 +131,7 @@ const ar: Texts = {
   failed: "فشل شيء في هذا المتصفح. جرّب Chrome أو فيديو أقصر.",
   noRecorder: "هذا المتصفح لا يستطيع تصدير الفيديو. جرّب Chrome على Android أو حاسوباً.",
   modelFailed: "تعذر تحميل نظام التعرف على الشخص. تحقق من الإنترنت وحاول مجدداً.",
+  noAudio: "لا يوجد مسار صوتي في هذا الفيديو — سيكون التصدير صامتاً.",
 };
 const all: Record<Lang, Texts> = { en, ur, hi, ar };
 export const videoBackgroundChangerTexts = (lang: Lang): Texts => all[lang];

@@ -21,24 +21,31 @@ export function newCueId(): string {
 export function transcriptToCues(transcript: string, durationS: number, maxWords = 7): CaptionCue[] {
   const clean = transcript.replace(/\s+/g, " ").trim();
   if (!clean || !(durationS > 0)) return [];
-  // Prefer sentence chunks, then break long sentences by words.
-  const sentences = clean.match(/[^.!?۔؟]+[.!?۔؟]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [clean];
-  const chunks: string[] = [];
+  const sentences = clean.match(/[^.!?۔؟]+[.!?۔؟]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [clean];
+  let chunks: string[] = [];
   for (const sentence of sentences) {
     const words = sentence.split(" ");
-    for (let i = 0; i < words.length; i += maxWords) {
-      chunks.push(words.slice(i, i + maxWords).join(" "));
-    }
+    for (let i = 0; i < words.length; i += maxWords) chunks.push(words.slice(i, i + maxWords).join(" "));
+  }
+  // Fit the span exactly: if there are more chunks than the duration can
+  // show (>=0.4s each), merge words into fewer chunks instead of piling
+  // cues up overlapping at the end of the video.
+  const usable = Math.max(0.1, durationS - 0.2);
+  const maxCues = Math.max(1, Math.floor(usable / 0.4));
+  if (chunks.length > maxCues) {
+    const words = clean.split(" ");
+    const per = Math.ceil(words.length / maxCues);
+    chunks = [];
+    for (let i = 0; i < words.length; i += per) chunks.push(words.slice(i, i + per).join(" "));
   }
   const totalWords = chunks.reduce((n, c) => n + c.split(" ").length, 0) || 1;
-  const usable = Math.max(0.5, durationS - 0.2);
-  let cursor = 0.1;
-  return chunks.map((text) => {
-    const span = Math.max(0.8, (usable * text.split(" ").length) / totalWords);
-    const start = Math.min(cursor, Math.max(0, durationS - 0.4));
-    const end = Math.min(durationS, Math.max(start + 0.3, start + span));
+  let cursor = Math.min(0.1, durationS * 0.05);
+  return chunks.map((text, i) => {
+    const span = (usable * text.split(" ").length) / totalWords;
+    const start = cursor;
+    const end = i === chunks.length - 1 ? Math.min(durationS, cursor + span) : cursor + span;
     cursor = end;
-    return { id: newCueId(), start: round2(start), end: round2(end), text };
+    return { id: newCueId(), start: round2(start), end: round2(Math.max(end, start + 0.05)), text };
   });
 }
 
@@ -78,17 +85,22 @@ export function formatTimestamp(seconds: number, vtt = false): string {
   return `${pad(h)}:${pad(m)}:${pad(sec)}${sep}${pad(ms, 3)}`;
 }
 
+/** "-->" inside caption text would corrupt SRT/VTT cue parsing. */
+export function escapeCueText(text: string): string {
+  return text.trim().replace(/-->/g, "-- >");
+}
+
 export function cuesToSrt(cues: CaptionCue[]): string {
   return sortCues(cues)
     .filter((c) => c.text.trim())
-    .map((c, i) => `${i + 1}\n${formatTimestamp(c.start)} --> ${formatTimestamp(c.end)}\n${c.text.trim()}\n`)
+    .map((c, i) => `${i + 1}\n${formatTimestamp(c.start)} --> ${formatTimestamp(c.end)}\n${escapeCueText(c.text)}\n`)
     .join("\n");
 }
 
 export function cuesToVtt(cues: CaptionCue[]): string {
   const body = sortCues(cues)
     .filter((c) => c.text.trim())
-    .map((c) => `${formatTimestamp(c.start, true)} --> ${formatTimestamp(c.end, true)}\n${c.text.trim()}\n`)
+    .map((c) => `${formatTimestamp(c.start, true)} --> ${formatTimestamp(c.end, true)}\n${escapeCueText(c.text)}\n`)
     .join("\n");
   return `WEBVTT\n\n${body}`;
 }
@@ -203,4 +215,30 @@ export function validateVideoFile(file: { type: string; size: number }): "ok" | 
   if (file.size > MAX_VIDEO_BYTES) return "too-big";
   if (file.type && !file.type.startsWith("video/")) return "not-video";
   return "ok";
+}
+
+// --- Export limits ------------------------------------------------------------
+/** Hard cap: realtime export of longer videos risks OOM from held chunks. */
+export const MAX_EXPORT_DURATION_S = 180;
+export function clampExportDuration(durationS: number): number {
+  if (!(durationS > 0)) return 0;
+  return Math.min(durationS, MAX_EXPORT_DURATION_S);
+}
+export const MAX_EXPORT_VIDEO_BITRATE = 6_000_000;
+/** Bitrate scaled by resolution and duration, capped at 6 Mbps and by a
+ *  ~120 MB total budget so long exports do not exhaust phone memory. */
+export function exportBitrate(width: number, height: number, durationS: number): number {
+  const pixels = Math.max(1, width) * Math.max(1, height);
+  const byResolution = Math.round(pixels * 30 * 0.14); // ~3.9 Mbps at 720p
+  const byBudget = durationS > 0 ? Math.floor((120 * 1024 * 1024 * 8) / durationS) : MAX_EXPORT_VIDEO_BITRATE;
+  return Math.max(600_000, Math.min(MAX_EXPORT_VIDEO_BITRATE, byResolution, byBudget));
+}
+/** roundRect path with fallback for older Safari/WebViews. */
+export function roundedRectPath(
+  ctx: Pick<CanvasRenderingContext2D, "beginPath" | "rect"> & { roundRect?: CanvasRenderingContext2D["roundRect"] },
+  x: number, y: number, w: number, h: number, r: number,
+): void {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
 }

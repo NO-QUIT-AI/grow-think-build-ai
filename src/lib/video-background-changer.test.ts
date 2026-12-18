@@ -83,3 +83,17 @@ describe("polish", () => {
     expect(validateVideo({type:"video/mp4",size:0})).toBe("not-video");
   });
 });
+
+import { maskBlurPx, shouldAbortSegmentation, SEGMENT_FAILURE_LIMIT, LIGHT_WRAP_ALPHA, lightWrapGrowPx } from "./video-background-changer";
+describe("export robustness", () => {
+  test("segment failure abort threshold", () => {
+    expect(shouldAbortSegmentation(SEGMENT_FAILURE_LIMIT - 1)).toBe(false);
+    expect(shouldAbortSegmentation(SEGMENT_FAILURE_LIMIT)).toBe(true);
+  });
+  test("mask blur + light wrap reduced (halo)", () => {
+    expect(maskBlurPx(1280, 720)).toBeLessThanOrEqual(1.1);
+    expect(maskBlurPx(406, 720)).toBeLessThan(0.8);
+    expect(LIGHT_WRAP_ALPHA).toBeLessThan(0.1);
+    expect(lightWrapGrowPx(1280)).toBeLessThanOrEqual(3);
+  });
+});

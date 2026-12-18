@@ -49,7 +49,11 @@ export type PrintSheetLayout = {
  * (1800x1200 landscape, or 1200x1800 if that fits more copies).
  * Small gap between copies for cutting.
  */
-export function printSheetLayout(photoWidth: number, photoHeight: number, gap = 24): PrintSheetLayout {
+export function printSheetLayout(
+  photoWidth: number,
+  photoHeight: number,
+  gap = 24,
+): PrintSheetLayout {
   // Shrink the cutting gap when it would cost a whole row/column
   // (e.g. 2x2 inch photos fit 2x3 on 4x6 only with a small gap).
   const options = [gap, 12, 4, 0].flatMap((g) =>
@@ -101,16 +105,112 @@ export function personPlacement(
 
 export type Box = { x: number; y: number; width: number; height: number };
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * Sanity-check a detected face against the cut-out person bounds.
+ * Detectors occasionally fire on a speck, on background clutter
+ * outside the person, or return a box wider than the person itself;
+ * anchoring the crop on any of those ruins the framing, so such
+ * boxes are ignored and the person-bounds fallback is used instead.
+ */
+export function isPlausibleFace(face: Box, person: Box): boolean {
+  if (![face.x, face.y, face.width, face.height].every(Number.isFinite)) return false;
+  if (face.width <= 0 || face.height <= 0 || person.width <= 0 || person.height <= 0) return false;
+  // Wider/taller than the whole person cannot be their face.
+  if (face.width > person.width || face.height > person.height) return false;
+  // Tiny speck relative to the person (a real face is at least a few
+  // percent of the visible person, even in a full-body photo).
+  if (face.width < person.width * 0.06 || face.height < person.height * 0.025) return false;
+  // Mostly outside the person bounds: centre must sit inside the
+  // person (small margin for hair/edge boxes) and at least half the
+  // face box must overlap the person.
+  const cx = face.x + face.width / 2;
+  const cy = face.y + face.height / 2;
+  const mx = person.width * 0.1;
+  const my = person.height * 0.1;
+  if (cx < person.x - mx || cx > person.x + person.width + mx) return false;
+  if (cy < person.y - my || cy > person.y + person.height + my) return false;
+  const overlapW =
+    Math.min(face.x + face.width, person.x + person.width) - Math.max(face.x, person.x);
+  const overlapH =
+    Math.min(face.y + face.height, person.y + person.height) - Math.max(face.y, person.y);
+  if (overlapW <= 0 || overlapH <= 0) return false;
+  return overlapW * overlapH >= face.width * face.height * 0.5;
+}
+
+/** Axis-aligned bounding box of `box` rotated by `angleDegrees`
+ *  around `centre` (same rotation the canvas straighten applies),
+ *  so a face box stays valid after the cut-out is straightened. */
+export function rotateBox(box: Box, angleDegrees: number, centre: { x: number; y: number }): Box {
+  const rad = (angleDegrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const corners = [
+    { x: box.x, y: box.y },
+    { x: box.x + box.width, y: box.y },
+    { x: box.x, y: box.y + box.height },
+    { x: box.x + box.width, y: box.y + box.height },
+  ].map((p) => {
+    const dx = p.x - centre.x;
+    const dy = p.y - centre.y;
+    return { x: centre.x + dx * cos - dy * sin, y: centre.y + dx * sin + dy * cos };
+  });
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** Fraction of the image covered by alpha bounds (0..1). A cut-out
+ *  under ~1% is a speck (noise the model kept), not a person. */
+export function boundsAreaFraction(bounds: {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}): number {
+  return Math.max(0, bounds.right - bounds.left) * Math.max(0, bounds.bottom - bounds.top);
+}
+
+export function isSpeckBounds(bounds: {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}): boolean {
+  return boundsAreaFraction(bounds) < 0.01;
+}
+
+/**
+ * Drag offset limit (fraction of frame) scaled by zoom: at low zoom
+ * the person is small and a big offset pushes them out of frame;
+ * at high zoom a larger offset still keeps them covering it.
+ */
+export function clampOffsetForZoom(
+  offset: { x: number; y: number },
+  zoom: number,
+): { x: number; y: number } {
+  const limit = clamp(zoom * 0.35, 0.12, 0.6);
+  return { x: clamp(offset.x, -limit, limit), y: clamp(offset.y, -limit, limit) };
+}
+
 /**
  * Auto-fit crop (source pixels) so any photo — full body, half body,
  * person anywhere in frame — becomes a straight passport framing:
  * face centred, head height ~68% of frame, shoulders reaching
  * the bottom edge (crop never extends below the person, so no
  * floating head over empty background).
- * With a detected face box we anchor on it; without one we estimate
- * the head from the cut-out person bounds (shoulder width ~2.2 head
- * widths, head height ~1.35 head widths; full-body height/7.5 as a
- * cross-check, taking the smaller estimate so we never over-crop).
+ * With a plausible detected face box we anchor on it. Without one:
+ * a headshot-shaped person (bounds aspect >= 0.72, or shoulders
+ * truncated at the image edge in a close selfie) is already framed,
+ * so the whole visible person fills 94% of the crop height with
+ * shoulders at the bottom — estimating a head from shoulder width
+ * there over-zooms into hair/forehead. Otherwise (half/full body)
+ * head height is estimated as shoulder width / 2.8, clamped to
+ * [personHeight/7.5, personHeight/1.35] so neither a distant
+ * full-body nor a cropped torso estimate goes wild.
  */
 export function autoFitCrop(
   image: { width: number; height: number },
@@ -122,16 +222,25 @@ export function autoFitCrop(
   let headHeight: number;
   let headTop: number;
   let centreX: number;
-  if (face && face.width > 0 && face.height > 0) {
-    headHeight = face.height * 1.35; // hair/forehead above + chin below the face box
-    headTop = face.y - face.height * 0.28;
-    centreX = face.x + face.width / 2;
+  let headshot = false;
+  const plausibleFace = face && isPlausibleFace(face, person) ? face : null;
+  if (plausibleFace) {
+    headHeight = plausibleFace.height * 1.35; // hair/forehead above + chin below the face box
+    headTop = plausibleFace.y - plausibleFace.height * 0.28;
+    centreX = plausibleFace.x + plausibleFace.width / 2;
   } else {
-    const byShoulders = (person.width / 2.2) * 1.35;
-    const byBody = person.height / 4.2; // half-body: head ~1/4.2 of visible height
-    headHeight = Math.min(byShoulders, Math.max(byBody, person.height / 7.5));
     headTop = person.y;
     centreX = person.x + person.width / 2;
+    const personAspect = person.height > 0 ? person.width / person.height : 0;
+    // Shoulders running off the left/right edge mean a close selfie:
+    // visible width understates shoulder width, so width-based head
+    // estimates over-zoom. The aspect floor keeps a full-body photo
+    // whose arm touches an edge out of the headshot regime.
+    const edgeMargin = Math.max(2, image.width * 0.01);
+    const shouldersTruncated =
+      person.x <= edgeMargin || person.x + person.width >= image.width - edgeMargin;
+    headshot = personAspect >= 0.72 || (shouldersTruncated && personAspect >= 0.45);
+    headHeight = clamp(person.width / 2.8, person.height / 7.5, person.height / 1.35);
   }
   const personBottom = person.y + person.height;
   // Frame height must be filled by the person: crop bottom is either
@@ -139,9 +248,10 @@ export function autoFitCrop(
   // cut-out bottom (headshot source). Never leave empty background
   // under the shoulders. Head top sits ~6% from the top.
   const visibleHeight = Math.max(personBottom - headTop, headHeight);
-  let cropHeight = visibleHeight <= (headHeight / 0.68) * 1.25
-    ? visibleHeight / 0.94 // headshot: whole visible person fills frame
-    : headHeight / 0.68; // full/half body: crop to head+shoulders
+  let cropHeight =
+    headshot || visibleHeight <= (headHeight / 0.68) * 1.25
+      ? visibleHeight / 0.94 // headshot: whole visible person fills frame
+      : headHeight / 0.68; // full/half body: crop to head+shoulders
   let cropWidth = cropHeight * aspect;
   const scale = Math.min(1, image.width / cropWidth, image.height / cropHeight);
   cropWidth *= scale;

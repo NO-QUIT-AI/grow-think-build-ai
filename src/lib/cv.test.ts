@@ -1,6 +1,13 @@
 // @ts-nocheck -- Bun test runner.
 import { describe, expect, test } from "bun:test";
-import { emptyCv, normalizeCv, renderCvHtml } from "./cv";
+import {
+  CV_DRAFT_MAX_AGE_MS,
+  emptyCv,
+  isCvDraftExpired,
+  normalizeCv,
+  renderCvHtml,
+  shouldUseCloudCv,
+} from "./cv";
 
 describe("normalizeCv", () => {
   test("malformed records do not crash rendering", () => {
@@ -36,5 +43,20 @@ describe("normalizeCv", () => {
     expect(data.accent).toBe("#2563eb");
     expect(data.photo).toBe(photo);
     expect(renderCvHtml({ ...emptyCv(), name: "Ali", photo })).toContain(photo);
+  });
+});
+
+describe("CV draft freshness", () => {
+  const now = Date.parse("2026-12-18T00:00:00Z");
+  test("draft expires after 7 days; legacy untimestamped draft is kept locally", () => {
+    expect(isCvDraftExpired(now - CV_DRAFT_MAX_AGE_MS + 1000, now)).toBe(false);
+    expect(isCvDraftExpired(now - CV_DRAFT_MAX_AGE_MS - 1000, now)).toBe(true);
+    expect(isCvDraftExpired(undefined, now)).toBe(false);
+  });
+  test("newer cloud wins, newer draft wins, bad cloud date keeps draft", () => {
+    expect(shouldUseCloudCv(now - 60_000, new Date(now).toISOString())).toBe(true);
+    expect(shouldUseCloudCv(now, new Date(now - 60_000).toISOString())).toBe(false);
+    expect(shouldUseCloudCv(undefined, new Date(now).toISOString())).toBe(true);
+    expect(shouldUseCloudCv(now, "")).toBe(false);
   });
 });

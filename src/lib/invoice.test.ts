@@ -161,3 +161,34 @@ test("rendered HTML escapes user text, shows totals, no script", () => {
   assert.ok(html.includes("AED 65.63")); // 62.50 + 5% VAT (3.13)
   assert.ok(html.includes("Cash on delivery"));
 });
+
+test("changeDue: overpayment is change to return, exact/underpayment is zero", () => {
+  const over = invoiceTotals(normalizeInvoice({ ...base, paid: "100" }));
+  assert.equal(over.total, 62.5);
+  assert.equal(over.paid, 62.5); // capped at total
+  assert.equal(over.balance, 0);
+  assert.equal(over.changeDue, 37.5);
+  assert.equal(invoiceTotals(normalizeInvoice({ ...base, paid: "62.50" })).changeDue, 0);
+  const under = invoiceTotals(normalizeInvoice({ ...base, paid: "10" }));
+  assert.equal(under.changeDue, 0);
+  assert.equal(under.balance, 52.5);
+  // Fully discounted invoice, cash handed over: all of it is change.
+  const free = invoiceTotals(
+    normalizeInvoice({ ...base, discountType: "percent", discountValue: "100", paid: "20" }),
+  );
+  assert.equal(free.total, 0);
+  assert.equal(free.changeDue, 20);
+});
+
+test("changeDue shows in HTML and WhatsApp message instead of balance", () => {
+  const invoice = normalizeInvoice({ ...base, customerPhone: "050 123 4567", paid: "100" });
+  const html = renderInvoiceHtml(invoice);
+  assert.ok(html.includes("Change Due"));
+  assert.ok(html.includes("AED 37.50"));
+  assert.ok(html.includes("AED 100.00")); // Paid shows cash received, not capped
+  assert.ok(!html.includes("Balance Due"));
+  const text = decodeURIComponent(invoiceWhatsappLink(invoice)!.split("text=")[1]!);
+  assert.match(text, /Paid: AED 100\.00/);
+  assert.match(text, /Change due: AED 37\.50/);
+  assert.ok(!text.includes("Balance:"));
+});

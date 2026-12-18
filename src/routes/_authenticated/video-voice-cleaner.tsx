@@ -26,7 +26,10 @@ import {
   transcriptToCues,
   validateVideoFile,
   wrapCaption,
-  SOFT_DURATION_LIMIT_S,
+  roundedRectPath,
+  clampExportDuration,
+  exportBitrate,
+  MAX_EXPORT_DURATION_S,
   type CaptionCue,
 } from "@/lib/video-voice-cleaner";
 import { getSpeechRecognition, type SpeechRecognitionLike } from "@/lib/voice-turn";
@@ -110,6 +113,10 @@ function VideoVoiceCleanerPage() {
   const gateGainRef = useRef(1);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const cancelExportRef = useRef(false);
+  const exportingRef = useRef(false);
+  const videoUrlRef = useRef<string | null>(null);
+  const listeningRef = useRef(false);
+  const stopListeningRef = useRef(false);
   const settingsRef = useRef(cleanSettings(strength, boost));
   settingsRef.current = cleanSettings(strength, boost);
 
@@ -119,11 +126,13 @@ function VideoVoiceCleanerPage() {
   useEffect(() => {
     return () => {
       cancelAnimationFrame(gateRafRef.current);
+      stopListeningRef.current = true;
+      listeningRef.current = false;
       recognitionRef.current?.abort();
-      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      // Ref, not state: cleanup closure would capture the initial null URL.
+      if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
       void graphRef.current?.ctx.close().catch(() => undefined);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Keep filter values live as sliders move.
@@ -208,13 +217,18 @@ function VideoVoiceCleanerPage() {
   }
 
   function onPick(file: File | undefined) {
-    if (!file) return;
+    if (!file || exportingRef.current) return;
     const verdict = validateVideoFile(file);
     if (verdict === "not-video") { toast.error(text.notVideo); return; }
     if (verdict === "too-big") { toast.error(text.tooBig); return; }
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-    setVideoUrl(URL.createObjectURL(file));
+    stopAutoCaptions();
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    const url = URL.createObjectURL(file);
+    videoUrlRef.current = url;
+    setVideoUrl(url);
     setFileName(file.name);
+    setDuration(0);
+    setProgress(0);
     setCues([]);
     setTranscript("");
     nowRef.current = 0; setActiveId(null);
@@ -226,6 +240,7 @@ function VideoVoiceCleanerPage() {
   }
 
   function startAutoCaptions() {
+    if (listeningRef.current || exportingRef.current) return; // re-entry guard
     const Recognition = getSpeechRecognition();
     const video = videoRef.current;
     if (!Recognition || !video) { toast.error(text.autoUnsupported); return; }
@@ -234,6 +249,19 @@ function VideoVoiceCleanerPage() {
     rec.lang = speechLang;
     rec.continuous = true;
     rec.interimResults = true;
+    const startRecognition = () => {
+      try {
+        // Newer Chrome can recognise an audio track directly; older browsers
+        // throw and we fall back to the microphone (UI warns about this).
+        const stream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
+        const track = stream?.getAudioTracks()[0];
+        const startWithTrack = rec.start as (track?: MediaStreamTrack) => void;
+        if (track) startWithTrack.call(rec, track);
+        else rec.start();
+      } catch {
+        rec.start();
+      }
+    };
     const startedAt = video.currentTime;
     let finalText = "";
     rec.onresult = (event: {
@@ -255,33 +283,36 @@ function VideoVoiceCleanerPage() {
       }
     };
     rec.onerror = (e?: { error?: string }) => {
-      if (e?.error === "no-speech" || e?.error === "aborted") return;
+      if (e?.error === "no-speech" || e?.error === "aborted") return; // onend restarts
+      stopListeningRef.current = true;
+      listeningRef.current = false;
       setListening(false);
       toast.error(text.autoUnsupported);
     };
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
-    try {
-      // Newer Chrome can recognise an audio track directly; older browsers
-      // throw and we fall back to the microphone (UI warns about this).
-      const stream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
-      const track = stream?.getAudioTracks()[0];
-      const startWithTrack = rec.start as (track?: MediaStreamTrack) => void;
-      if (track) startWithTrack.call(rec, track);
-      else rec.start();
-    } catch {
-      try {
-        rec.start();
-      } catch {
-        toast.error(text.autoUnsupported); return;
+    rec.onend = () => {
+      // Browsers stop recognition after pauses; restart while user wants it.
+      if (listeningRef.current && !stopListeningRef.current && !video.ended && !video.paused && !exportingRef.current) {
+        try { startRecognition(); return; } catch { /* fall through */ }
       }
+      listeningRef.current = false;
+      setListening(false);
+    };
+    recognitionRef.current = rec;
+    stopListeningRef.current = false;
+    try {
+      startRecognition();
+    } catch {
+      toast.error(text.autoUnsupported); return;
     }
+    listeningRef.current = true;
     setListening(true);
     void video.play().catch(() => undefined);
   }
 
   function stopAutoCaptions() {
-    recognitionRef.current?.stop();
+    stopListeningRef.current = true;
+    listeningRef.current = false;
+    try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
     videoRef.current?.pause();
     setListening(false);
   }
@@ -300,8 +331,7 @@ function VideoVoiceCleanerPage() {
     const x = (width - boxW) / 2;
     const y = height - boxH - height * 0.045;
     ctx2d.fillStyle = "rgba(0,0,0,0.72)";
-    ctx2d.beginPath();
-    ctx2d.roundRect(x, y, boxW, boxH, fontPx * 0.35);
+    roundedRectPath(ctx2d, x, y, boxW, boxH, fontPx * 0.35);
     ctx2d.fill();
     ctx2d.fillStyle = "#ffffff";
     lines.forEach((line, i) => {
@@ -310,66 +340,90 @@ function VideoVoiceCleanerPage() {
   }
 
   async function exportVideo() {
-    const video = videoRef.current;
-    if (!video || !videoUrl) { toast.error(text.needVideo); return; }
-    if (typeof MediaRecorder === "undefined") { toast.error(text.noRecorder); return; }
-    const mime = pickExportMime((m) => MediaRecorder.isTypeSupported(m));
-    if (!mime) { toast.error(text.noRecorder); return; }
-    const graph = ensureGraph();
-    if (!graph) { toast.error(text.failed); return; }
-    await graph.ctx.resume().catch(() => undefined);
-
-    const { width, height } = exportSize(video.videoWidth, video.videoHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx2d = canvas.getContext("2d");
-    if (!ctx2d || typeof canvas.captureStream !== "function") { toast.error(text.noRecorder); return; }
-
-    const stream = new MediaStream([
-      ...canvas.captureStream(30).getVideoTracks(),
-      ...graph.dest.stream.getAudioTracks(),
-    ]);
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000, audioBitsPerSecond: 192_000 });
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-
+    // Synchronous guard before any await: double-taps cannot start two exports.
+    if (exportingRef.current) return;
+    exportingRef.current = true;
     setExporting(true);
     setProgress(0);
     cancelExportRef.current = false;
-    const wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
-    const wasMuted = video.muted;
+    stopAutoCaptions();
+    const video = videoRef.current;
+    let stream: MediaStream | null = null;
+    let recorder: MediaRecorder | null = null;
+    let wakeLock: WakeLockSentinel | null = null;
+    const prev = video ? { volume: video.volume, muted: video.muted, rate: video.playbackRate } : null;
     try {
+      if (!video || !videoUrl) { toast.error(text.needVideo); return; }
+      if (typeof MediaRecorder === "undefined") { toast.error(text.noRecorder); return; }
+      const mime = pickExportMime((m) => MediaRecorder.isTypeSupported(m));
+      if (!mime) { toast.error(text.noRecorder); return; }
+      const graph = ensureGraph();
+      if (!graph) { toast.error(text.failed); return; }
+      await graph.ctx.resume().catch(() => undefined);
+      const fullDuration = duration || (Number.isFinite(video.duration) ? video.duration : 0);
+      const endAt = clampExportDuration(fullDuration);
+      if (fullDuration > MAX_EXPORT_DURATION_S) toast(text.exportCapped);
+      const { width, height } = exportSize(video.videoWidth, video.videoHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx2d = canvas.getContext("2d");
+      if (!ctx2d || typeof canvas.captureStream !== "function") { toast.error(text.noRecorder); return; }
+      // Clone the graph's audio track so cleanup stopping tracks cannot
+      // kill the destination track needed by future exports.
+      stream = new MediaStream([
+        ...canvas.captureStream(30).getVideoTracks(),
+        ...graph.dest.stream.getAudioTracks().map((t) => t.clone()),
+      ]);
+      recorder = new MediaRecorder(stream, {
+        mimeType: mime,
+        videoBitsPerSecond: exportBitrate(width, height, endAt),
+        audioBitsPerSecond: 128_000,
+      });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      let recorderError: Error | null = null;
+      const finished = new Promise<void>((resolve, reject) => {
+        recorder!.onstop = () => resolve();
+        recorder!.onerror = () => { recorderError = new Error("recorder"); reject(recorderError); };
+      });
+      finished.catch(() => undefined);
+      wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
+      // Force full-volume realtime playback for capture; restored in finally.
+      video.volume = 1;
+      video.muted = false;
+      video.playbackRate = 1;
       video.pause();
       video.currentTime = 0;
       await new Promise<void>((resolve) => {
-        const onSeeked = () => {
-          video.removeEventListener("seeked", onSeeked);
-          resolve();
-        };
+        const onSeeked = () => { video.removeEventListener("seeked", onSeeked); resolve(); };
         video.addEventListener("seeked", onSeeked);
         setTimeout(resolve, 800);
       });
-      const finished = new Promise<void>((resolve) => {
-        recorder.onstop = () => resolve();
-      });
+      const drawFrame = () => {
+        ctx2d.drawImage(video, 0, 0, width, height);
+        drawCaption(ctx2d, width, height, activeCue(cues, video.currentTime));
+      };
+      drawFrame(); // first frame rendered before recording starts
       recorder.start(250);
       await video.play();
       startGateLoop();
-      await new Promise<void>((resolve) => {
+      const deadline = Date.now() + endAt * 1000 + 20_000;
+      await new Promise<void>((resolve, reject) => {
         let lastPct = -1;
         const frame = () => {
-          ctx2d.drawImage(video, 0, 0, width, height);
-          drawCaption(ctx2d, width, height, activeCue(cues, video.currentTime));
-          const pct = duration ? Math.min(100, Math.round((video.currentTime / duration) * 100)) : 0;
+          if (recorderError) return reject(recorderError);
+          drawFrame();
+          const pct = endAt ? Math.min(100, Math.round((video.currentTime / endAt) * 100)) : 0;
           if (pct !== lastPct) { lastPct = pct; setProgress(pct); }
-          if (cancelExportRef.current || video.ended) return resolve();
+          if (cancelExportRef.current || video.ended || (endAt > 0 && video.currentTime >= endAt)) return resolve();
+          if (Date.now() > deadline) return reject(new Error("export timeout"));
           requestAnimationFrame(frame);
         };
         frame();
       });
       video.pause();
-      recorder.stop();
+      if (recorder.state !== "inactive") recorder.stop();
       await finished;
       if (cancelExportRef.current) return;
       const blob = new Blob(chunks, { type: mime });
@@ -383,8 +437,16 @@ function VideoVoiceCleanerPage() {
     } catch {
       toast.error(text.failed);
     } finally {
+      try { if (recorder && recorder.state !== "inactive") recorder.stop(); } catch { /* already stopped */ }
+      stream?.getTracks().forEach((t) => t.stop());
+      if (video && prev) {
+        video.pause();
+        video.volume = prev.volume;
+        video.muted = prev.muted;
+        video.playbackRate = prev.rate;
+      }
       void wakeLock?.release().catch(() => undefined);
-      video.muted = wasMuted;
+      exportingRef.current = false;
       setExporting(false);
       setProgress(0);
     }
@@ -429,14 +491,15 @@ function VideoVoiceCleanerPage() {
               <video
                 ref={videoRef}
                 src={videoUrl}
-                controls
+                controls={!exporting}
                 playsInline
+                onError={() => toast.error(text.failed)}
                 className="max-h-[60vh] w-full"
                 onLoadedMetadata={(e) => {
                   const v = e.currentTarget;
                   const d = Number.isFinite(v.duration) ? v.duration : 0;
                   setDuration(d);
-                  if (d > SOFT_DURATION_LIMIT_S) toast(text.tooLong);
+                  if (d > MAX_EXPORT_DURATION_S) toast(text.exportCapped);
                 }}
                 onPlay={() => {
                   const g = ensureGraph();
@@ -470,13 +533,13 @@ function VideoVoiceCleanerPage() {
                 <Label>
                   {text.strength}: {strength}%
                 </Label>
-                <Slider value={[strength]} min={0} max={100} step={1} onValueChange={([v]) => setStrength(v ?? 70)} />
+                <Slider disabled={exporting} value={[strength]} min={0} max={100} step={1} onValueChange={([v]) => setStrength(v ?? 70)} />
               </div>
               <div className="grid gap-2">
                 <Label>
                   {text.boost}: {boost}%
                 </Label>
-                <Slider value={[boost]} min={0} max={100} step={1} onValueChange={([v]) => setBoost(v ?? 60)} />
+                <Slider disabled={exporting} value={[boost]} min={0} max={100} step={1} onValueChange={([v]) => setBoost(v ?? 60)} />
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">{text.honestNote}</p>
             </div>
@@ -492,6 +555,7 @@ function VideoVoiceCleanerPage() {
                     <select
                       id="speech-lang"
                       value={speechLang}
+                      disabled={exporting || listening}
                       onChange={(e) => setSpeechLang(e.target.value)}
                       className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                     >
@@ -506,7 +570,7 @@ function VideoVoiceCleanerPage() {
                         {text.autoStop}
                       </Button>
                     ) : (
-                      <Button type="button" onClick={startAutoCaptions}>
+                      <Button type="button" disabled={exporting} onClick={startAutoCaptions}>
                         <Mic className="mr-2 h-4 w-4" /> {text.autoCaptions}
                       </Button>
                     )}
@@ -526,9 +590,10 @@ function VideoVoiceCleanerPage() {
                   value={transcript}
                   placeholder={text.transcriptPlaceholder}
                   rows={3}
+                  disabled={exporting}
                   onChange={(e) => setTranscript(e.target.value)}
                 />
-                <Button type="button" variant="outline" onClick={makeCuesFromTranscript} disabled={!transcript.trim()}>
+                <Button type="button" variant="outline" onClick={makeCuesFromTranscript} disabled={exporting || !transcript.trim()}>
                   {text.makeCues}
                 </Button>
               </div>
@@ -538,6 +603,7 @@ function VideoVoiceCleanerPage() {
                   {text.captionSize}: {captionScale}%
                 </Label>
                 <Slider
+                  disabled={exporting}
                   value={[captionScale]}
                   min={70}
                   max={150}
@@ -556,6 +622,7 @@ function VideoVoiceCleanerPage() {
                         min={0}
                         step={0.1}
                         value={cue.start}
+                        disabled={exporting}
                         onChange={(e) => patchCue(cue.id, { start: Number(e.target.value) })}
                       />
                     </label>
@@ -566,6 +633,7 @@ function VideoVoiceCleanerPage() {
                         min={0}
                         step={0.1}
                         value={cue.end}
+                        disabled={exporting}
                         onChange={(e) => patchCue(cue.id, { end: Number(e.target.value) })}
                       />
                     </label>
@@ -581,6 +649,7 @@ function VideoVoiceCleanerPage() {
                   <Input
                     aria-label={text.cueText}
                     value={cue.text}
+                    disabled={exporting}
                     onChange={(e) =>
                       setCues((prev) => prev.map((c) => (c.id === cue.id ? { ...c, text: e.target.value } : c)))
                     }
@@ -605,7 +674,7 @@ function VideoVoiceCleanerPage() {
                   {text.addCue}
                 </Button>
                 {cues.length ? (
-                  <Button type="button" variant="outline" size="sm" onClick={downloadSrt}>
+                  <Button type="button" variant="outline" size="sm" disabled={exporting} onClick={downloadSrt}>
                     {text.downloadSrt}
                   </Button>
                 ) : null}

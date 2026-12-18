@@ -9,13 +9,21 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { passportPhotoTexts } from "@/i18n/passport-photo";
 import { alphaBounds } from "@/lib/background-merge";
-import { removeBackground, type CutoutResult } from "@/lib/background-remover-client";
+import {
+  decodeImageCapped,
+  removeBackground,
+  type CutoutResult,
+} from "@/lib/background-remover-client";
+import { isImageFileTooLarge } from "@/lib/background-remover";
 import {
   PASSPORT_BACKGROUNDS,
   PASSPORT_PRESETS,
   autoFitCrop,
+  clampOffsetForZoom,
+  isSpeckBounds,
   presetPixels,
   printSheetLayout,
+  rotateBox,
   straightenAngle,
   type Box,
   type PassportBackgroundId,
@@ -28,7 +36,7 @@ type DetectedFace = {
   landmarks?: { type: string; locations: { x: number; y: number }[] }[];
 };
 type FaceDetectorCtor = new (opts?: object) => {
-  detect: (source: ImageBitmap) => Promise<DetectedFace[]>;
+  detect: (source: HTMLCanvasElement | ImageBitmap) => Promise<DetectedFace[]>;
 };
 import { cn } from "@/lib/utils";
 
@@ -69,7 +77,12 @@ const BG_LABEL_KEYS = {
   red: "bgRed",
 } as const;
 
-function downloadCanvas(canvas: HTMLCanvasElement, filename: string, type: "image/png" | "image/jpeg", failedMessage: string) {
+function downloadCanvas(
+  canvas: HTMLCanvasElement,
+  filename: string,
+  type: "image/png" | "image/jpeg",
+  failedMessage: string,
+) {
   canvas.toBlob(
     (blob) => {
       if (!blob) {
@@ -121,7 +134,7 @@ function PassportPhotoPage() {
 
   /** Render the passport photo at exact 300 DPI pixel size. */
   const buildPhoto = useCallback((): HTMLCanvasElement | null => {
-    if (!cutout || !bounds) return null;
+    if (!cutout || !bounds || isSpeckBounds(bounds)) return null;
     const frame = presetPixels(preset);
     const out = document.createElement("canvas");
     out.width = frame.width;
@@ -139,7 +152,12 @@ function PassportPhotoPage() {
       height: (bounds.bottom - bounds.top) * cutout.height,
     };
     if (person.width <= 0 || person.height <= 0) return null;
-    const crop = autoFitCrop({ width: cutout.width, height: cutout.height }, frame, person, faceBox);
+    const crop = autoFitCrop(
+      { width: cutout.width, height: cutout.height },
+      frame,
+      person,
+      faceBox,
+    );
     const dw = frame.width * zoom;
     const dh = frame.height * zoom;
     ctx.imageSmoothingEnabled = true;
@@ -169,6 +187,10 @@ function PassportPhotoPage() {
       toast.error(text.notImage);
       return;
     }
+    if (isImageFileTooLarge(file)) {
+      toast.error(text.tooLarge);
+      return;
+    }
     const run = ++runRef.current;
     setStatus("working");
     setModelPercent(null);
@@ -180,50 +202,71 @@ function PassportPhotoPage() {
       // Empty cut-out (no person found): error state, not dead downloads.
       const cutCtx = result.canvas.getContext("2d", { willReadFrequently: true });
       const found = cutCtx
-        ? alphaBounds(cutCtx.getImageData(0, 0, result.width, result.height).data, result.width, result.height)
+        ? alphaBounds(
+            cutCtx.getImageData(0, 0, result.width, result.height).data,
+            result.width,
+            result.height,
+          )
         : null;
-      if (!found) {
+      if (!found || isSpeckBounds(found)) {
         setStatus("error");
         toast.error(text.noPerson);
         return;
       }
-      // Face detection on the EXIF-oriented original, on-device.
-      // Coordinates are scaled into cut-out canvas pixels.
+      // Face detection on-device. Try the cut-out canvas first (no
+      // second decode of the original; coordinates are already in
+      // cut-out pixels). If that finds nothing — transparent
+      // background can confuse some detectors — fall back to a
+      // capped decode of the EXIF-oriented original and scale its
+      // coordinates into cut-out pixels.
       let face: Box | null = null;
       let angle = 0;
       try {
         const Ctor = (window as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
         if (Ctor) {
-          const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-          const faces = await new Ctor({ fastMode: true, maxDetectedFaces: 5 }).detect(bitmap);
-          const best = faces.sort(
-            (a, b) => b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height,
+          const detector = new Ctor({ fastMode: true, maxDetectedFaces: 5 });
+          let faces: DetectedFace[] = [];
+          let kx = 1;
+          let ky = 1;
+          try {
+            faces = await detector.detect(result.canvas);
+          } catch {
+            faces = [];
+          }
+          if (faces.length === 0) {
+            const bitmap = await decodeImageCapped(file);
+            try {
+              faces = await detector.detect(bitmap);
+              kx = result.width / bitmap.width;
+              ky = result.height / bitmap.height;
+            } finally {
+              bitmap.close();
+            }
+          }
+          if (faces.length > 1 && runRef.current === run) toast.warning(text.multipleFaces);
+          const best = [...faces].sort(
+            (a, b) =>
+              b.boundingBox.width * b.boundingBox.height -
+              a.boundingBox.width * a.boundingBox.height,
           )[0];
           if (best) {
-            const kx = result.width / bitmap.width;
-            const ky = result.height / bitmap.height;
             face = {
               x: best.boundingBox.x * kx,
               y: best.boundingBox.y * ky,
               width: best.boundingBox.width * kx,
               height: best.boundingBox.height * ky,
             };
-            const eye = (t: string) =>
-              best.landmarks?.find((l) => l.type === t)?.locations[0] ?? null;
-            angle = straightenAngle(eye("eye"), eye("eye"));
-            const eyes = best.landmarks?.filter((l) => l.type === "eye") ?? [];
-            if (eyes.length >= 2) {
-              const [a, b] = [eyes[0]!.locations[0]!, eyes[1]!.locations[0]!];
-              angle = straightenAngle(
-                a.x < b.x ? a : b,
-                a.x < b.x ? b : a,
-              );
-            }
+            const eyes = (best.landmarks?.filter((l) => l.type === "eye") ?? [])
+              .map((l) => l.locations[0])
+              .filter((loc): loc is { x: number; y: number } => Boolean(loc))
+              .map((loc) => ({ x: loc.x * kx, y: loc.y * ky }))
+              .sort((a, b) => a.x - b.x);
+            if (eyes.length >= 2) angle = straightenAngle(eyes[0], eyes[1]);
           }
-          bitmap.close();
         }
       } catch {
         face = null; // fallback: person-bounds crop
+        angle = 0;
       }
       if (runRef.current !== run) return;
       if (angle !== 0 && face) {
@@ -240,6 +283,8 @@ function PassportPhotoPage() {
           octx.rotate(rad);
           octx.drawImage(result.canvas, -cx, -cy);
           result.canvas = out;
+          // Keep the face box aligned with the rotated cut-out.
+          face = rotateBox(face, angle, { x: cx, y: cy });
         }
       }
       setFaceBox(face);
@@ -261,7 +306,12 @@ function PassportPhotoPage() {
       toast.error(text.noPerson);
       return;
     }
-    downloadCanvas(canvas, `passport-photo-${preset.id}.${type === "image/png" ? "png" : "jpg"}`, type, text.failed);
+    downloadCanvas(
+      canvas,
+      `passport-photo-${preset.id}.${type === "image/png" ? "png" : "jpg"}`,
+      type,
+      text.failed,
+    );
   }
 
   function downloadSheet() {
@@ -288,7 +338,6 @@ function PassportPhotoPage() {
   }
 
   const clampZoom = (v: number) => Math.min(1.8, Math.max(0.5, v));
-  const clampOffset = (v: number) => Math.min(0.6, Math.max(-0.6, v));
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -314,17 +363,28 @@ function PassportPhotoPage() {
     const pts = [...pointersRef.current.values()];
     if (pts.length === 2 && pts[0] && pts[1] && gesture.startDist > 0) {
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      setZoom(clampZoom(gesture.startZoom * (dist / gesture.startDist)));
+      const nextZoom = clampZoom(gesture.startZoom * (dist / gesture.startDist));
+      setZoom(nextZoom);
       const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-      setOffset({
-        x: clampOffset(gesture.startOffset.x + (mid.x - gesture.startMid.x) / rect.width),
-        y: clampOffset(gesture.startOffset.y + (mid.y - gesture.startMid.y) / rect.height),
-      });
+      setOffset(
+        clampOffsetForZoom(
+          {
+            x: gesture.startOffset.x + (mid.x - gesture.startMid.x) / rect.width,
+            y: gesture.startOffset.y + (mid.y - gesture.startMid.y) / rect.height,
+          },
+          nextZoom,
+        ),
+      );
     } else if (pts.length === 1 && pts[0]) {
-      setOffset({
-        x: clampOffset(gesture.startOffset.x + (pts[0].x - gesture.startMid.x) / rect.width),
-        y: clampOffset(gesture.startOffset.y + (pts[0].y - gesture.startMid.y) / rect.height),
-      });
+      setOffset(
+        clampOffsetForZoom(
+          {
+            x: gesture.startOffset.x + (pts[0].x - gesture.startMid.x) / rect.width,
+            y: gesture.startOffset.y + (pts[0].y - gesture.startMid.y) / rect.height,
+          },
+          zoom,
+        ),
+      );
     }
   }
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -457,7 +517,11 @@ function PassportPhotoPage() {
                   max={1.8}
                   step={0.01}
                   value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextZoom = clampZoom(Number(e.target.value));
+                    setZoom(nextZoom);
+                    setOffset((prev) => clampOffsetForZoom(prev, nextZoom));
+                  }}
                   className="w-full accent-primary"
                 />
                 <Button
