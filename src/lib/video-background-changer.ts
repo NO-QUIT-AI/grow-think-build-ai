@@ -31,7 +31,7 @@ export function clampExportEnd(durationS: number): number {
 }
 
 /** Soft alpha from a confidence value: feathered edge around threshold. */
-export function maskAlpha(confidence: number, threshold = 0.5, feather = 0.18): number {
+export function maskAlpha(confidence: number, threshold = 0.5, feather = 0.28): number {
   const lo = threshold - feather / 2;
   const hi = threshold + feather / 2;
   if (confidence <= lo) return 0;

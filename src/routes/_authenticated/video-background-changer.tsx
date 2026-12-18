@@ -184,11 +184,35 @@ function VideoBackgroundChangerPage() {
     pctx.drawImage(video, 0, 0, w, h);
     pctx.globalCompositeOperation = "destination-in";
     pctx.save();
-    pctx.filter = "blur(1.5px)"; // feather edges, less flicker
+    pctx.filter = `blur(${Math.max(1.5, Math.min(w, h) * 0.004)}px)`; // feather edges, less flicker
     pctx.drawImage(maskCanvas, 0, 0, w, h);
     pctx.restore();
     ctx.drawImage(person, 0, 0);
   }
+
+  // Render one segmented frame while paused (load / seek / bg change),
+  // otherwise preview at 0:00 is just the empty background.
+  async function renderStillFrame() {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || !video.videoWidth) return;
+    const seg = await ensureModel();
+    if (!seg || videoRef.current !== video) return;
+    const ts = Math.max(performance.now(), lastTsRef.current + 1);
+    lastTsRef.current = ts;
+    try {
+      seg.segmentForVideo(video, ts, (r) => {
+        composite(r);
+        r.close?.();
+      });
+    } catch {
+      /* play loop will retry */
+    }
+  }
+
+  useEffect(() => {
+    if (videoUrl) void renderStillFrame();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bg, customUrl]);
 
   function startPreviewLoop() {
     cancelAnimationFrame(rafRef.current);
@@ -353,6 +377,9 @@ function VideoBackgroundChangerPage() {
                     if (ctx) drawBackground(ctx, width, height, v);
                   }
                 }}
+                onLoadedData={() => void renderStillFrame()}
+                onSeeked={() => { if (videoRef.current?.paused) void renderStillFrame(); }}
+                onPause={() => void renderStillFrame()}
                 onPlay={() => {
                   void ensureModel().then((seg) => seg && startPreviewLoop());
                 }}
