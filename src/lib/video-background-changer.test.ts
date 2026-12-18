@@ -7,7 +7,7 @@ import {
   exportSize720,
   maskAlpha,
   maskToRgba,
-  validateVideo,
+  validateVideo, personGrade, bgBlurPx, personBounds, contactShadow,
 } from "./video-background-changer";
 
 describe("video background changer", () => {
@@ -24,8 +24,9 @@ describe("video background changer", () => {
   test("mask alpha feathers", () => {
     expect(maskAlpha(0)).toBe(0);
     expect(maskAlpha(1)).toBe(255);
-    expect(maskAlpha(0.5)).toBeGreaterThan(100);
-    expect(maskAlpha(0.5)).toBeLessThan(160);
+    expect(maskAlpha(0.56)).toBeGreaterThan(100);
+    expect(maskAlpha(0.56)).toBeLessThan(160);
+    expect(maskAlpha(0.42)).toBe(0); // tighter: fringe cut
   });
   test("category mask 1=person", () => {
     const rgba = maskToRgba(new Uint8Array([0, 1]), "category");
@@ -33,7 +34,7 @@ describe("video background changer", () => {
     expect(rgba[7]).toBe(255);
   });
   test("confidence mask soft", () => {
-    const rgba = maskToRgba(new Float32Array([0, 0.5, 1]), "confidence");
+    const rgba = maskToRgba(new Float32Array([0, 0.56, 1]), "confidence");
     expect(rgba[3]).toBe(0);
     expect(rgba[11]).toBe(255);
   });
@@ -45,5 +46,21 @@ describe("video background changer", () => {
     const r = coverRect(100, 100, 200, 100);
     expect(r.width).toBe(200);
     expect(r.height).toBe(200);
+  });
+});
+
+describe("realism", () => {
+  test("grade + bg blur only for photo bgs", () => {
+    expect(personGrade("office")).toContain("brightness");
+    expect(bgBlurPx("office", 1280)).toBeGreaterThan(0);
+    expect(bgBlurPx("green", 1280)).toBe(0);
+  });
+  test("bounds + contact shadow under person", () => {
+    const m = new Float32Array(16); m[5]=m[6]=m[9]=m[10]=0.9;
+    const b = personBounds(m, 4, 4, "confidence")!;
+    expect(b.x0).toBe(0.25); expect(b.y1).toBe(0.75);
+    const sh = contactShadow(b, 400, 400);
+    expect(sh.cx).toBe(200); expect(sh.cy).toBeGreaterThan(300); expect(sh.rx).toBeGreaterThan(0);
+    expect(personBounds(new Float32Array(4), 2, 2, "confidence")).toBeNull();
   });
 });

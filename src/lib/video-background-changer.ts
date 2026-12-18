@@ -34,7 +34,7 @@ export function clampExportEnd(durationS: number): number {
 }
 
 /** Soft alpha from a confidence value: feathered edge around threshold. */
-export function maskAlpha(confidence: number, threshold = 0.5, feather = 0.28): number {
+export function maskAlpha(confidence: number, threshold = 0.56, feather = 0.16): number {
   const lo = threshold - feather / 2;
   const hi = threshold + feather / 2;
   if (confidence <= lo) return 0;
@@ -181,4 +181,40 @@ export function drawDesk(ctx: CanvasRenderingContext2D, w: number, h: number) {
 export function drawSolid(ctx: CanvasRenderingContext2D, w: number, h: number, choice: BgChoice) {
   ctx.fillStyle = choice === "white" ? "#ffffff" : choice === "black" ? "#000000" : "#00b140";
   ctx.fillRect(0, 0, w, h);
+}
+
+// --- Realism: stop the person looking pasted / stuck on a mirror ---------
+/** Colour grade matching the person to the background light. */
+export function personGrade(choice: BgChoice): string {
+  switch (choice) {
+    case "office": return "brightness(1.04) contrast(1.03) saturate(0.94) sepia(0.06) hue-rotate(-4deg)";
+    case "desk": return "brightness(1.03) contrast(1.02) saturate(1.02) sepia(0.14)";
+    case "custom": return "brightness(1.02) contrast(1.02) saturate(0.97)";
+    default: return "brightness(1.01) contrast(1.01)";
+  }
+}
+/** Slight depth blur for photo backgrounds so the sharp person sits in front. */
+export function bgBlurPx(choice: BgChoice, w: number): number {
+  return choice === "office" || choice === "desk" || choice === "custom"
+    ? Math.max(1.5, Math.min(4, w * 0.003)) : 0;
+}
+export type PersonBounds = { x0: number; y0: number; x1: number; y1: number };
+/** Bounds (0..1) of confident person pixels, for the contact shadow. */
+export function personBounds(mask: ArrayLike<number>, mw: number, mh: number, kind: "category" | "confidence"): PersonBounds | null {
+  let x0 = mw, y0 = mh, x1 = -1, y1 = -1;
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    const v = mask[y * mw + x] ?? 0;
+    if (kind === "category" ? v === 1 : v > 0.6) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return null;
+  return { x0: x0 / mw, y0: y0 / mh, x1: (x1 + 1) / mw, y1: (y1 + 1) / mh };
+}
+/** Contact-shadow ellipse under the person (frame px). */
+export function contactShadow(b: PersonBounds, w: number, h: number) {
+  const cx = ((b.x0 + b.x1) / 2) * w;
+  const width = Math.max(w * 0.18, (b.x1 - b.x0) * w * 0.92);
+  const cy = Math.min(h * 0.985, b.y1 * h + h * 0.012);
+  return { cx, cy, rx: width / 2, ry: Math.max(6, h * 0.028) };
 }

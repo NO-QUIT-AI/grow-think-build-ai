@@ -20,6 +20,10 @@ import {
   exportSize720,
   maskToRgba,
   validateVideo,
+  personGrade,
+  bgBlurPx,
+  personBounds,
+  contactShadow,
   type BgChoice,
 } from "@/lib/video-background-changer";
 import { extensionForMime, pickExportMime } from "@/lib/video-voice-cleaner";
@@ -145,10 +149,10 @@ function VideoBackgroundChangerPage() {
         });
       }
       if (img.complete && img.naturalWidth) {
-        const r = coverRect(img.naturalWidth, img.naturalHeight, w, h);
+        const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
         ctx.save();
-        ctx.filter = "saturate(1.05) contrast(1.03)";
-        ctx.drawImage(img, r.x, r.y, r.width, r.height);
+        ctx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98) contrast(1.0) brightness(0.99)`;
+        ctx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
         ctx.restore();
         const vg = ctx.createLinearGradient(0, 0, 0, h);
         vg.addColorStop(0, "rgba(255,255,255,0.04)");
@@ -166,8 +170,11 @@ function VideoBackgroundChangerPage() {
       ctx.restore();
     } else if (choice === "custom" && customImgRef.current) {
       const img = customImgRef.current;
-      const r = coverRect(img.naturalWidth, img.naturalHeight, w, h);
-      ctx.drawImage(img, r.x, r.y, r.width, r.height);
+      const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
+      ctx.save();
+      ctx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98)`;
+      ctx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
+      ctx.restore();
     } else if (choice === "custom") drawOffice(ctx, w, h);
     else drawSolid(ctx, w, h, choice);
   }
@@ -191,9 +198,8 @@ function VideoBackgroundChangerPage() {
     const mw = mask?.width ?? cat?.width ?? 0;
     const mh = mask?.height ?? cat?.height ?? 0;
     if (!mw || !mh) return;
-    const rgba = mask
-      ? maskToRgba(mask.getAsFloat32Array(), "confidence")
-      : maskToRgba(cat!.getAsUint8Array(), "category");
+    const rawMask = mask ? mask.getAsFloat32Array() : cat!.getAsUint8Array();
+    const rgba = maskToRgba(rawMask, mask ? "confidence" : "category");
     const maskCanvas = document.createElement("canvas");
     maskCanvas.width = mw;
     maskCanvas.height = mh;
@@ -208,13 +214,59 @@ function VideoBackgroundChangerPage() {
     if (!pctx) return;
     pctx.imageSmoothingEnabled = true;
     pctx.imageSmoothingQuality = "high";
+    // Colour-grade the person into the background light (office = cool daylight).
+    pctx.save();
+    pctx.filter = personGrade(bgRef.current);
     pctx.drawImage(video, 0, 0, w, h);
+    pctx.restore();
     pctx.globalCompositeOperation = "destination-in";
     pctx.save();
-    pctx.filter = `blur(${Math.max(1.5, Math.min(w, h) * 0.004)}px)`; // feather edges, less flicker
+    // Tighter feather: cut the original-room fringe that made it look pasted.
+    pctx.filter = `blur(${Math.max(0.8, Math.min(w, h) * 0.002)}px)`;
     pctx.drawImage(maskCanvas, 0, 0, w, h);
     pctx.restore();
+
+    const photoBg = bgRef.current === "office" || bgRef.current === "desk" || bgRef.current === "custom";
+    if (photoBg) {
+      const bounds = personBounds(rawMask, mw, mh, mask ? "confidence" : "category");
+      // Contact shadow: soft dark pool under the person grounds them in the room.
+      if (bounds) {
+        const sh = contactShadow(bounds, w, h);
+        ctx.save();
+        ctx.translate(sh.cx, sh.cy);
+        ctx.scale(1, sh.ry / sh.rx);
+        const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, sh.rx);
+        sg.addColorStop(0, "rgba(10,15,25,0.42)");
+        sg.addColorStop(0.65, "rgba(10,15,25,0.20)");
+        sg.addColorStop(1, "rgba(10,15,25,0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(0, 0, sh.rx, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      // Drop shadow silhouette, offset down, so edges sit in the scene.
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.filter = `blur(${Math.max(6, Math.min(w, h) * 0.018)}px) brightness(0)`;
+      ctx.drawImage(person, 0, Math.max(4, h * 0.014));
+      ctx.restore();
+      // Light wrap: faint background light bleeding around the silhouette.
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.globalCompositeOperation = "screen";
+      ctx.filter = `blur(${Math.max(3, Math.min(w, h) * 0.008)}px) brightness(1.6) saturate(0.6)`;
+      const grow = Math.max(2, w * 0.004);
+      ctx.drawImage(person, -grow, -grow, w + grow * 2, h + grow * 2);
+      ctx.restore();
+    }
     ctx.drawImage(person, 0, 0);
+    if (photoBg) {
+      // Gentle vignette ties foreground + background into one photo.
+      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.78);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(8,12,20,0.20)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   // Render one segmented frame while paused (load / seek / bg change),
