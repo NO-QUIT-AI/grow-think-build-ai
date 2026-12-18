@@ -14,7 +14,7 @@ describe("video background changer", () => {
   test("720p cap keeps aspect, even dims", () => {
     expect(exportSize720(1920, 1080)).toEqual({ width: 1280, height: 720 });
     expect(exportSize720(1080, 1920)).toEqual({ width: 406, height: 720 });
-    expect(exportSize720(640, 480)).toEqual({ width: 640, height: 480 });
+    expect(exportSize720(640, 480)).toEqual({ width: 960, height: 720 });
   });
   test("30s export clamp", () => {
     expect(clampExportEnd(45)).toBe(30);

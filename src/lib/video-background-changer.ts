@@ -16,11 +16,14 @@ export function validateVideo(file: { type: string; size: number }): "ok" | "not
   return "ok";
 }
 
-/** Export size capped at 720p (1280x720), aspect kept, even dimensions. */
+export const EXPORT_VIDEO_BITRATE = 12_000_000;
+export const EXPORT_AUDIO_BITRATE = 192_000;
+
+/** Export size scaled to fill the 720p box (1280x720), aspect kept, even dimensions. */
 export function exportSize720(videoW: number, videoH: number): { width: number; height: number } {
   const w = Math.max(2, Math.round(videoW) || 720);
   const h = Math.max(2, Math.round(videoH) || 1280);
-  const scale = Math.min(1, MAX_WIDTH / w, MAX_HEIGHT / h);
+  const scale = Math.min(MAX_WIDTH / w, MAX_HEIGHT / h);
   const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
   return { width: even(w * scale), height: even(h * scale) };
 }

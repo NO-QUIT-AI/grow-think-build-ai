@@ -9,6 +9,8 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { videoBackgroundChangerTexts } from "@/i18n/video-background-changer";
 import {
   BG_CHOICES,
+  EXPORT_AUDIO_BITRATE,
+  EXPORT_VIDEO_BITRATE,
   MAX_DURATION_S,
   clampExportEnd,
   coverRect,
@@ -103,6 +105,7 @@ function VideoBackgroundChangerPage() {
   const bgRef = useRef<BgChoice>("office");
   bgRef.current = bg;
   const customImgRef = useRef<HTMLImageElement | null>(null);
+  const bgImgRef = useRef<Partial<Record<BgChoice, HTMLImageElement>>>({});
   const rafRef = useRef(0);
   const cancelRef = useRef(false);
   const lastTsRef = useRef(-1);
@@ -131,8 +134,30 @@ function VideoBackgroundChangerPage() {
 
   function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, video: HTMLVideoElement) {
     const choice = bgRef.current;
-    if (choice === "office") drawOffice(ctx, w, h);
-    else if (choice === "desk") drawDesk(ctx, w, h);
+    if (choice === "office" || choice === "desk") {
+      let img = bgImgRef.current[choice];
+      if (!img) {
+        img = new Image();
+        img.onload = () => void renderStillFrame();
+        bgImgRef.current[choice] = img;
+        void import("@/lib/bg-images").then((m) => {
+          img!.src = choice === "office" ? m.OFFICE_BG : m.DESK_BG;
+        });
+      }
+      if (img.complete && img.naturalWidth) {
+        const r = coverRect(img.naturalWidth, img.naturalHeight, w, h);
+        ctx.save();
+        ctx.filter = "saturate(1.05) contrast(1.03)";
+        ctx.drawImage(img, r.x, r.y, r.width, r.height);
+        ctx.restore();
+        const vg = ctx.createLinearGradient(0, 0, 0, h);
+        vg.addColorStop(0, "rgba(255,255,255,0.04)");
+        vg.addColorStop(1, "rgba(0,0,0,0.16)");
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, w, h);
+      } else if (choice === "office") drawOffice(ctx, w, h);
+      else drawDesk(ctx, w, h);
+    }
     else if (choice === "blur") {
       ctx.save();
       ctx.filter = `blur(${Math.max(8, w * 0.02)}px)`;
@@ -181,6 +206,8 @@ function VideoBackgroundChangerPage() {
     person.height = h;
     const pctx = person.getContext("2d");
     if (!pctx) return;
+    pctx.imageSmoothingEnabled = true;
+    pctx.imageSmoothingQuality = "high";
     pctx.drawImage(video, 0, 0, w, h);
     pctx.globalCompositeOperation = "destination-in";
     pctx.save();
@@ -286,7 +313,7 @@ function VideoBackgroundChangerPage() {
       audioTracks = [];
     }
     const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audioTracks]);
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: EXPORT_VIDEO_BITRATE, audioBitsPerSecond: EXPORT_AUDIO_BITRATE });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
