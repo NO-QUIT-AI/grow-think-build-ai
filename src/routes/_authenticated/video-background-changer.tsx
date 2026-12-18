@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, ImageIcon, ShieldCheck, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { reportHealth } from "@/lib/health-client";
 
 import { CommunityShell } from "@/components/community/CommunityShell";
 import { Button } from "@/components/ui/button";
@@ -149,7 +150,7 @@ function VideoBackgroundChangerPage() {
       return seg;
     } catch {
       setModelState("failed");
-      toast.error(text.modelFailed);
+      reportHealth("tool_failure", "video-background-changer", "tool failed"); toast.error(text.modelFailed);
       return null;
     }
   }

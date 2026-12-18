@@ -22,6 +22,7 @@ import { registerAppOfflineScreen } from "@/lib/pwa-registration";
 import { SecuritySafeguards } from "@/components/SecuritySafeguards";
 import { supabase } from "@/integrations/supabase/client";
 import { clearPrivateCaches } from "@/lib/local-cache";
+import { reportHealth } from "@/lib/health-client";
 
 function NotFoundComponent() {
   return (
@@ -50,6 +51,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    reportHealth("error", "app", error.message || "page failed to load");
   }, [error]);
 
   return (
@@ -179,16 +181,9 @@ function RootComponent() {
   // Error telemetry: client errors owner ko auto-report hote hain (fire-and-forget,
   // sirf sanitized message/stack — koi PII nahi). App ko kabhi block nahi karta.
   useEffect(() => {
-    const send = (message: string, stack?: string) => {
-      fetch("/api/public/error-report", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, stack, route: window.location.pathname }),
-      }).catch(() => {});
-    };
-    const onError = (e: ErrorEvent) => send(e.message || "window error", e.error instanceof Error ? e.error.stack : undefined);
+    const onError = (e: ErrorEvent) => reportHealth("error", "app", e.message || "window error");
     const onRejection = (e: PromiseRejectionEvent) =>
-      send(e.reason instanceof Error ? e.reason.message : String(e.reason), e.reason instanceof Error ? e.reason.stack : undefined);
+      reportHealth("unhandled_rejection", "app", e.reason instanceof Error ? e.reason.message : String(e.reason));
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
     return () => {

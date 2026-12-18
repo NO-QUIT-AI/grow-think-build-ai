@@ -1,0 +1,28 @@
+import type { HealthKind } from "@/lib/health-report";
+
+/**
+ * Fire-and-forget self-health reporting from the browser.
+ * Deduped per session, capped, never blocks or breaks the app,
+ * and sends no personal data (server sanitizes again).
+ */
+const seen = new Set<string>();
+let sent = 0;
+const MAX_PER_SESSION = 5;
+
+export function reportHealth(kind: HealthKind, tool: string, message: string): void {
+  try {
+    if (typeof window === "undefined" || sent >= MAX_PER_SESSION) return;
+    const key = `${kind}|${tool}|${message.slice(0, 120)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    sent += 1;
+    void fetch("/api/public/health-report", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({ kind, tool, message, route: window.location.pathname }),
+    }).catch(() => {});
+  } catch {
+    /* health reporting must never break the app */
+  }
+}

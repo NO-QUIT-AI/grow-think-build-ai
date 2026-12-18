@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, ImagePlus, Loader2, Printer, RotateCcw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { reportHealth } from "@/lib/health-client";
 
 import { CommunityShell } from "@/components/community/CommunityShell";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ function downloadCanvas(
   canvas.toBlob(
     (blob) => {
       if (!blob) {
-        toast.error(failedMessage);
+        reportHealth("tool_failure", "passport-photo", "tool failed"); toast.error(failedMessage);
         return;
       }
       const url = URL.createObjectURL(blob);

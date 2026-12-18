@@ -49,3 +49,4 @@
 - User-scope message/voice caches; sign-out cancels queries and clears private caches.
 
 - Repository tools share completeRepositoryTree at a pinned selected-branch SHA; truncated recursive results walk subtrees, and exact new-file proposals reuse safe path/import validation and immutable storage — prevents partial listings and blind overwrites.
+- Self-health monitor: app reports sanitized errors/tool failures (no PII, guest rate-limited) to app_health_reports via /api/public/health-report; owner reviews at /admin/health. App never changes its own code — fixes ship only via reviewed publish.

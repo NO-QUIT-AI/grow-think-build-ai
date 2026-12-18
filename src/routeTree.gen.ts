@@ -70,6 +70,7 @@ import { Route as ApiJalsaAiRouteImport } from './routes/api/jalsa-ai'
 import { Route as ApiMindRouteImport } from './routes/api/mind'
 import { Route as ApiNasaApodRouteImport } from './routes/api/nasa-apod'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
+import { Route as ApiOwnerHealthRouteImport } from './routes/api/owner-health'
 import { Route as ApiR2UploadRouteImport } from './routes/api/r2-upload'
 import { Route as ApiRunwayVideoRouteImport } from './routes/api/runway-video'
 import { Route as ApiScoutRouteImport } from './routes/api/scout'
@@ -84,6 +85,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as SSubdomainRouteImport } from './routes/s.$subdomain'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as AuthenticatedAdminAdsRouteImport } from './routes/_authenticated/admin.ads'
+import { Route as AuthenticatedAdminHealthRouteImport } from './routes/_authenticated/admin.health'
 import { Route as AuthenticatedAdminLibraryRouteImport } from './routes/_authenticated/admin.library'
 import { Route as AuthenticatedAdminOwnerRouteImport } from './routes/_authenticated/admin.owner'
 import { Route as AuthenticatedCallRoomIdRouteImport } from './routes/_authenticated/call.$roomId'
@@ -91,6 +93,7 @@ import { Route as ApiMindThinkRouteImport } from './routes/api/mind/think'
 import { Route as ApiPublicAccountDeletionRouteImport } from './routes/api/public/account-deletion'
 import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/error-report'
 import { Route as ApiPublicGithubReturnRouteImport } from './routes/api/public/github-return'
+import { Route as ApiPublicHealthReportRouteImport } from './routes/api/public/health-report'
 import { Route as ApiPublicR2VideoRouteImport } from './routes/api/public/r2-video'
 import { Route as ApiPublicJobsDailyReportRouteImport } from './routes/api/public/jobs/daily-report'
 import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
@@ -412,6 +415,11 @@ const ApiOwnerRoute = ApiOwnerRouteImport.update({
   path: '/api/owner',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOwnerHealthRoute = ApiOwnerHealthRouteImport.update({
+  id: '/api/owner-health',
+  path: '/api/owner-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiR2UploadRoute = ApiR2UploadRouteImport.update({
   id: '/api/r2-upload',
   path: '/api/r2-upload',
@@ -482,6 +490,12 @@ const AuthenticatedAdminAdsRoute = AuthenticatedAdminAdsRouteImport.update({
   path: '/admin/ads',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminHealthRoute =
+  AuthenticatedAdminHealthRouteImport.update({
+    id: '/admin/health',
+    path: '/admin/health',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminLibraryRoute =
   AuthenticatedAdminLibraryRouteImport.update({
     id: '/admin/library',
@@ -517,6 +531,11 @@ const ApiPublicErrorReportRoute = ApiPublicErrorReportRouteImport.update({
 const ApiPublicGithubReturnRoute = ApiPublicGithubReturnRouteImport.update({
   id: '/api/public/github-return',
   path: '/api/public/github-return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHealthReportRoute = ApiPublicHealthReportRouteImport.update({
+  id: '/api/public/health-report',
+  path: '/api/public/health-report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicR2VideoRoute = ApiPublicR2VideoRouteImport.update({
@@ -598,6 +617,7 @@ export interface FileRoutesByFullPath {
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
+  '/api/owner-health': typeof ApiOwnerHealthRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
   '/api/runway-video': typeof ApiRunwayVideoRoute
   '/api/scout': typeof ApiScoutRoute
@@ -612,6 +632,7 @@ export interface FileRoutesByFullPath {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
+  '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -619,6 +640,7 @@ export interface FileRoutesByFullPath {
   '/api/public/account-deletion': typeof ApiPublicAccountDeletionRoute
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
+  '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
@@ -684,6 +706,7 @@ export interface FileRoutesByTo {
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
+  '/api/owner-health': typeof ApiOwnerHealthRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
   '/api/runway-video': typeof ApiRunwayVideoRoute
   '/api/scout': typeof ApiScoutRoute
@@ -698,6 +721,7 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/blog': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
+  '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -705,6 +729,7 @@ export interface FileRoutesByTo {
   '/api/public/account-deletion': typeof ApiPublicAccountDeletionRoute
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
+  '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
@@ -772,6 +797,7 @@ export interface FileRoutesById {
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
+  '/api/owner-health': typeof ApiOwnerHealthRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
   '/api/runway-video': typeof ApiRunwayVideoRoute
   '/api/scout': typeof ApiScoutRoute
@@ -786,6 +812,7 @@ export interface FileRoutesById {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/_authenticated/admin/ads': typeof AuthenticatedAdminAdsRoute
+  '/_authenticated/admin/health': typeof AuthenticatedAdminHealthRoute
   '/_authenticated/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/_authenticated/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/_authenticated/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -793,6 +820,7 @@ export interface FileRoutesById {
   '/api/public/account-deletion': typeof ApiPublicAccountDeletionRoute
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
+  '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
@@ -860,6 +888,7 @@ export interface FileRouteTypes {
     | '/api/mind'
     | '/api/nasa-apod'
     | '/api/owner'
+    | '/api/owner-health'
     | '/api/r2-upload'
     | '/api/runway-video'
     | '/api/scout'
@@ -874,6 +903,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/admin/ads'
+    | '/admin/health'
     | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
@@ -881,6 +911,7 @@ export interface FileRouteTypes {
     | '/api/public/account-deletion'
     | '/api/public/error-report'
     | '/api/public/github-return'
+    | '/api/public/health-report'
     | '/api/public/r2-video'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
@@ -946,6 +977,7 @@ export interface FileRouteTypes {
     | '/api/mind'
     | '/api/nasa-apod'
     | '/api/owner'
+    | '/api/owner-health'
     | '/api/r2-upload'
     | '/api/runway-video'
     | '/api/scout'
@@ -960,6 +992,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog'
     | '/admin/ads'
+    | '/admin/health'
     | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
@@ -967,6 +1000,7 @@ export interface FileRouteTypes {
     | '/api/public/account-deletion'
     | '/api/public/error-report'
     | '/api/public/github-return'
+    | '/api/public/health-report'
     | '/api/public/r2-video'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
@@ -1033,6 +1067,7 @@ export interface FileRouteTypes {
     | '/api/mind'
     | '/api/nasa-apod'
     | '/api/owner'
+    | '/api/owner-health'
     | '/api/r2-upload'
     | '/api/runway-video'
     | '/api/scout'
@@ -1047,6 +1082,7 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/_authenticated/admin/ads'
+    | '/_authenticated/admin/health'
     | '/_authenticated/admin/library'
     | '/_authenticated/admin/owner'
     | '/_authenticated/call/$roomId'
@@ -1054,6 +1090,7 @@ export interface FileRouteTypes {
     | '/api/public/account-deletion'
     | '/api/public/error-report'
     | '/api/public/github-return'
+    | '/api/public/health-report'
     | '/api/public/r2-video'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
@@ -1099,6 +1136,7 @@ export interface RootRouteChildren {
   ApiMindRoute: typeof ApiMindRouteWithChildren
   ApiNasaApodRoute: typeof ApiNasaApodRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
+  ApiOwnerHealthRoute: typeof ApiOwnerHealthRoute
   ApiR2UploadRoute: typeof ApiR2UploadRoute
   ApiRunwayVideoRoute: typeof ApiRunwayVideoRoute
   ApiScoutRoute: typeof ApiScoutRoute
@@ -1115,6 +1153,7 @@ export interface RootRouteChildren {
   ApiPublicAccountDeletionRoute: typeof ApiPublicAccountDeletionRoute
   ApiPublicErrorReportRoute: typeof ApiPublicErrorReportRoute
   ApiPublicGithubReturnRoute: typeof ApiPublicGithubReturnRoute
+  ApiPublicHealthReportRoute: typeof ApiPublicHealthReportRoute
   ApiPublicR2VideoRoute: typeof ApiPublicR2VideoRoute
   ApiPublicJobsDailyReportRoute: typeof ApiPublicJobsDailyReportRoute
   ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
@@ -1549,6 +1588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOwnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/owner-health': {
+      id: '/api/owner-health'
+      path: '/api/owner-health'
+      fullPath: '/api/owner-health'
+      preLoaderRoute: typeof ApiOwnerHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/r2-upload': {
       id: '/api/r2-upload'
       path: '/api/r2-upload'
@@ -1647,6 +1693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAdsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/health': {
+      id: '/_authenticated/admin/health'
+      path: '/admin/health'
+      fullPath: '/admin/health'
+      preLoaderRoute: typeof AuthenticatedAdminHealthRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/library': {
       id: '/_authenticated/admin/library'
       path: '/admin/library'
@@ -1694,6 +1747,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/github-return'
       fullPath: '/api/public/github-return'
       preLoaderRoute: typeof ApiPublicGithubReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/health-report': {
+      id: '/api/public/health-report'
+      path: '/api/public/health-report'
+      fullPath: '/api/public/health-report'
+      preLoaderRoute: typeof ApiPublicHealthReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/r2-video': {
@@ -1744,6 +1804,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
   AuthenticatedWhatsappOrderMakerRoute: typeof AuthenticatedWhatsappOrderMakerRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
+  AuthenticatedAdminHealthRoute: typeof AuthenticatedAdminHealthRoute
   AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
   AuthenticatedCallRoomIdRoute: typeof AuthenticatedCallRoomIdRoute
@@ -1774,6 +1835,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWebsiteMakerRoute: AuthenticatedWebsiteMakerRoute,
   AuthenticatedWhatsappOrderMakerRoute: AuthenticatedWhatsappOrderMakerRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
+  AuthenticatedAdminHealthRoute: AuthenticatedAdminHealthRoute,
   AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,
   AuthenticatedCallRoomIdRoute: AuthenticatedCallRoomIdRoute,
@@ -1833,6 +1895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMindRoute: ApiMindRouteWithChildren,
   ApiNasaApodRoute: ApiNasaApodRoute,
   ApiOwnerRoute: ApiOwnerRoute,
+  ApiOwnerHealthRoute: ApiOwnerHealthRoute,
   ApiR2UploadRoute: ApiR2UploadRoute,
   ApiRunwayVideoRoute: ApiRunwayVideoRoute,
   ApiScoutRoute: ApiScoutRoute,
@@ -1849,6 +1912,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAccountDeletionRoute: ApiPublicAccountDeletionRoute,
   ApiPublicErrorReportRoute: ApiPublicErrorReportRoute,
   ApiPublicGithubReturnRoute: ApiPublicGithubReturnRoute,
+  ApiPublicHealthReportRoute: ApiPublicHealthReportRoute,
   ApiPublicR2VideoRoute: ApiPublicR2VideoRoute,
   ApiPublicJobsDailyReportRoute: ApiPublicJobsDailyReportRoute,
   ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,

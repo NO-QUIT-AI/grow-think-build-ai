@@ -17,6 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
+import { reportHealth } from "@/lib/health-client";
 
 import { CommunityShell } from "@/components/community/CommunityShell";
 import { Button } from "@/components/ui/button";
@@ -374,7 +375,7 @@ function BackgroundRemoverPage() {
       if (runRef.current !== run) return;
       setStatus("error");
       const percent = modelPercentRef.current;
-      toast.error(percent !== null && percent < 100 ? text.modelFailed : text.tryAnotherPhoto);
+      reportHealth("tool_failure", "background-remover", "tool failed"); toast.error(percent !== null && percent < 100 ? text.modelFailed : text.tryAnotherPhoto);
     } finally {
       if (runRef.current === run) updateModelPercent(null);
     }
