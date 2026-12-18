@@ -38,6 +38,7 @@ import {
   type OrderCurrency,
   type OrderThemeId,
 } from "@/lib/whatsapp-order";
+import { isGuestUserId } from "@/lib/guest-tools";
 import { publishWhatsappOrderFn } from "@/lib/whatsapp-order.functions";
 import { cn } from "@/lib/utils";
 
@@ -156,6 +157,10 @@ function WhatsappOrderMakerPage() {
   };
 
   const submit = () => {
+    if (isGuestUserId(user.id)) {
+      toast.error(text.loginNeeded);
+      return;
+    }
     const problems = orderProblems(order);
     if (problems.includes("name")) {
       toast.error(text.nameNeeded);
@@ -172,9 +177,14 @@ function WhatsappOrderMakerPage() {
     publishing.mutate();
   };
 
-  const copy = (link: string) => {
-    void navigator.clipboard?.writeText(link);
-    toast.success(text.copied);
+  const copy = async (link: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(link);
+      toast.success(text.copied);
+    } catch {
+      toast.error(text.copyFailed);
+    }
   };
 
   const card = "rounded-2xl border border-border bg-card p-5";
@@ -187,7 +197,7 @@ function WhatsappOrderMakerPage() {
           type="button"
           variant="outline"
           aria-label={text.copyLink}
-          onClick={() => copy(link)}
+          onClick={() => void copy(link)}
         >
           <Copy className="h-4 w-4" />
         </Button>

@@ -35,6 +35,7 @@ import {
   renderCardPreviewHtml,
   type CardDesignId,
 } from "@/lib/business-card";
+import { isGuestUserId } from "@/lib/guest-tools";
 import { publishCardFn } from "@/lib/business-card.functions";
 import { renderCardPng } from "@/lib/business-card-png";
 import { cn } from "@/lib/utils";
@@ -207,6 +208,10 @@ function BusinessCardMakerPage() {
     set: React.Dispatch<React.SetStateAction<Upload>>,
   ) => {
     if (!file) return;
+    if (isGuestUserId(user.id)) {
+      toast.error(text.loginNeeded);
+      return;
+    }
     set({ state: "busy" });
     try {
       set({ state: "own", url: await uploadImage(file) });
@@ -226,6 +231,14 @@ function BusinessCardMakerPage() {
       toast.error(text.phoneNeeded);
       return false;
     }
+    if (form.email.trim() && !card.email) {
+      toast.error(text.emailInvalid);
+      return false;
+    }
+    if (form.website.trim() && !card.website) {
+      toast.error(text.websiteInvalid);
+      return false;
+    }
     return true;
   };
 
@@ -239,7 +252,7 @@ function BusinessCardMakerPage() {
       a.href = url;
       a.download = `${card.name || "business-card"}-card-${side}.png`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       remember();
     } catch {
       toast.error(text.pngFailed);
@@ -284,9 +297,14 @@ function BusinessCardMakerPage() {
     else toast.error(text.failed);
   };
 
-  const copy = (link: string) => {
-    void navigator.clipboard?.writeText(link);
-    toast.success(text.copied);
+  const copy = async (link: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(link);
+      toast.success(text.copied);
+    } catch {
+      toast.error(text.copyFailed);
+    }
   };
 
   const cardBox = "rounded-2xl border border-border bg-card p-5";
@@ -376,7 +394,7 @@ function BusinessCardMakerPage() {
                     type="button"
                     variant="outline"
                     aria-label={text.copyLink}
-                    onClick={() => copy(pageLink)}
+                    onClick={() => void copy(pageLink)}
                   >
                     <Copy className="h-4 w-4" />
                   </Button>
@@ -388,10 +406,20 @@ function BusinessCardMakerPage() {
                     <MessageCircle className="h-4 w-4" /> {text.shareWhatsapp}
                   </a>
                 </Button>
-                <Button type="button" variant="outline" onClick={() => void downloadPng("front")}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={downloading !== null || logo.state === "busy" || photo.state === "busy"}
+                  onClick={() => void downloadPng("front")}
+                >
                   <Download className="h-4 w-4" /> {text.downloadFront}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => void downloadPng("back")}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={downloading !== null || logo.state === "busy" || photo.state === "busy"}
+                  onClick={() => void downloadPng("back")}
+                >
                   <Download className="h-4 w-4" /> {text.downloadBack}
                 </Button>
                 <Button asChild variant="outline">
@@ -557,7 +585,7 @@ function BusinessCardMakerPage() {
           <Button
             size="lg"
             className="w-full"
-            disabled={downloading !== null}
+            disabled={downloading !== null || logo.state === "busy" || photo.state === "busy"}
             onClick={() => void downloadPng("front")}
           >
             {downloading === "front" ? (
@@ -572,7 +600,7 @@ function BusinessCardMakerPage() {
               type="button"
               size="lg"
               variant="outline"
-              disabled={downloading !== null}
+              disabled={downloading !== null || logo.state === "busy" || photo.state === "busy"}
               onClick={() => void downloadPng("back")}
             >
               {downloading === "back" ? (
@@ -587,7 +615,13 @@ function BusinessCardMakerPage() {
                 href={shareLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => checkReady() && remember()}
+                onClick={(e) => {
+                  if (!checkReady()) {
+                    e.preventDefault();
+                    return;
+                  }
+                  remember();
+                }}
               >
                 <MessageCircle className="h-4 w-4" /> {text.shareWhatsapp}
               </a>
@@ -599,7 +633,13 @@ function BusinessCardMakerPage() {
             variant="secondary"
             className="w-full"
             disabled={publishing.isPending || logo.state === "busy" || photo.state === "busy"}
-            onClick={() => checkReady() && publishing.mutate()}
+            onClick={() => {
+              if (isGuestUserId(user.id)) {
+                toast.error(text.loginNeeded);
+                return;
+              }
+              if (checkReady()) publishing.mutate();
+            }}
           >
             {publishing.isPending ? (
               <>

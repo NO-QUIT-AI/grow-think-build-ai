@@ -20,6 +20,9 @@ test("normalizePhone handles international, 00, local 0 and bare numbers", () =>
   assert.equal(normalizePhone("971", "123"), null);
   assert.equal(normalizePhone("971", ""), null);
   assert.equal(normalizePhone("999", "050 123 4567"), "971501234567"); // unknown country -> UAE
+  assert.equal(normalizePhone("92", "+971501234567"), null); // explicit intl, wrong country
+  assert.equal(normalizePhone("92", "00971501234567"), null);
+  assert.equal(normalizePhone("971", "12345"), null); // implausibly short subscriber part
 });
 
 test("orderLink builds wa.me with encoded message and default fallback", () => {

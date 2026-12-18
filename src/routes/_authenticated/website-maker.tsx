@@ -54,6 +54,7 @@ function PhotoSlot({ label, photo, onChange, text }: { label: string; photo: Pho
   const input = useRef<HTMLInputElement>(null);
   const pick = async (file: File | undefined) => {
     if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 30 * 1024 * 1024) { toast.error(text.photoFailed); return; }
     onChange({ state: "busy" });
     try { onChange({ state: "own", url: await uploadPhoto(file) }); }
     catch { onChange({ state: "empty" }); toast.error(text.photoFailed); }
@@ -134,6 +135,12 @@ function WebsiteMakerPage() {
   const submit = () => {
     if (form.name.trim().length < 2) { toast.error(text.nameNeeded); return; }
     if (mode === "own" && !design?.spec) { toast.error(text.designNeeded); return; }
+    if (items.some((item) => !item.name.trim() && (item.price.trim() || item.photo.state === "own"))) { toast.error(text.itemNameNeeded); return; }
+    const badPhone = [form.phone, form.whatsapp].some((value) => {
+      const digits = value.replace(/\D/g, "");
+      return value.trim() !== "" && (digits.length < 7 || digits.length > 15);
+    });
+    if (badPhone) { toast.error(text.phoneInvalid); return; }
     making.mutate();
   };
   const busy = making.isPending || reading.isPending || hero.state === "busy" || items.some((item) => item.photo.state === "busy");
@@ -154,7 +161,17 @@ function WebsiteMakerPage() {
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Check className="h-5 w-5 text-primary" /> {text.readyTitle}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{text.readyText}</p>
           <p className="mt-1 text-sm text-muted-foreground" data-testid="photo-summary">{photos.own} {text.photosOwn} · {photos.stock + photos.sample} {text.photosAdded}</p>
-          <Button className="mt-4" variant="outline" onClick={() => making.reset()}>{text.again}</Button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => making.reset()}>{text.again}</Button>
+            <Button onClick={() => {
+              const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "my-website.html";
+              link.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+            }}>{text.downloadSite}</Button>
+          </div>
         </section>
         <iframe title={text.readyTitle} data-testid="site-preview" sandbox="" srcDoc={html} className="mt-4 h-[75vh] w-full rounded-2xl border border-border bg-white" />
       </CommunityShell>
@@ -177,7 +194,7 @@ function WebsiteMakerPage() {
             <h2 className="font-display text-base font-semibold">{text.designTitle}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{text.designHint}</p>
             <input ref={designInput} type="file" accept="image/*" className="hidden" aria-label={text.uploadDesign}
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) reading.mutate(file); e.target.value = ""; }} />
+              onChange={(e) => { const file = e.target.files?.[0]; if (file && /^image\/(png|jpeg|webp)$/.test(file.type) && file.size <= 30 * 1024 * 1024) reading.mutate(file); else if (file) toast.error(text.designFailed); e.target.value = ""; }} />
             <div className="mt-4 grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-start">
               {design ? <img src={design.preview} alt="" className="max-h-56 w-full rounded-xl border border-border object-cover object-top" /> : null}
               <div className="min-w-0 space-y-3">

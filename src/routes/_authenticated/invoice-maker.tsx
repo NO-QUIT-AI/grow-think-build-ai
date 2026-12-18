@@ -42,6 +42,7 @@ import {
   type InvoiceCurrency,
   type InvoiceThemeId,
 } from "@/lib/invoice";
+import { isGuestUserId } from "@/lib/guest-tools";
 import { publishInvoiceFn } from "@/lib/invoice.functions";
 import { renderInvoicePng } from "@/lib/invoice-png";
 import { cn } from "@/lib/utils";
@@ -204,6 +205,10 @@ function InvoiceMakerPage() {
 
   const pickLogo = async (file: File | undefined) => {
     if (!file) return;
+    if (isGuestUserId(user.id)) {
+      toast.error(text.loginNeeded);
+      return;
+    }
     setLogo({ state: "busy" });
     try {
       setLogo({ state: "own", url: await uploadLogo(file) });
@@ -223,6 +228,14 @@ function InvoiceMakerPage() {
       toast.error(text.itemsNeeded);
       return false;
     }
+    if (problems.includes("amounts")) {
+      toast.error(text.amountsNeeded);
+      return false;
+    }
+    if (problems.includes("dates")) {
+      toast.error(text.datesNeeded);
+      return false;
+    }
     return true;
   };
 
@@ -236,7 +249,7 @@ function InvoiceMakerPage() {
       a.href = url;
       a.download = `${invoice.businessName || "invoice"}-${invoice.number}.png`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       remember(invoice.number);
     } catch {
       toast.error(text.pngFailed);
@@ -293,9 +306,14 @@ function InvoiceMakerPage() {
     else toast.error(text.failed);
   };
 
-  const copy = (link: string) => {
-    void navigator.clipboard?.writeText(link);
-    toast.success(text.copied);
+  const copy = async (link: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(link);
+      toast.success(text.copied);
+    } catch {
+      toast.error(text.copyFailed);
+    }
   };
 
   const card = "rounded-2xl border border-border bg-card p-5";
@@ -336,7 +354,7 @@ function InvoiceMakerPage() {
                     type="button"
                     variant="outline"
                     aria-label={text.copyLink}
-                    onClick={() => copy(pageLink)}
+                    onClick={() => void copy(pageLink)}
                   >
                     <Copy className="h-4 w-4" />
                   </Button>
@@ -350,7 +368,12 @@ function InvoiceMakerPage() {
                     </a>
                   </Button>
                 ) : null}
-                <Button type="button" variant="outline" onClick={() => void downloadPng()}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={downloading || logo.state === "busy"}
+                  onClick={() => void downloadPng()}
+                >
                   <Download className="h-4 w-4" /> {text.downloadPng}
                 </Button>
                 <Button asChild variant="outline">
@@ -726,7 +749,7 @@ function InvoiceMakerPage() {
           <Button
             size="lg"
             className="w-full"
-            disabled={downloading}
+            disabled={downloading || logo.state === "busy"}
             onClick={() => void downloadPng()}
           >
             {downloading ? (
@@ -737,7 +760,13 @@ function InvoiceMakerPage() {
             {text.downloadPng}
           </Button>
           <div className="grid grid-cols-2 gap-3">
-            <Button type="button" size="lg" variant="outline" onClick={printPdf}>
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              disabled={logo.state === "busy"}
+              onClick={printPdf}
+            >
               <Printer className="h-4 w-4" /> {text.printPdf}
             </Button>
             {whatsappLink ? (
@@ -746,7 +775,13 @@ function InvoiceMakerPage() {
                   href={whatsappLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => remember(invoice.number)}
+                  onClick={(e) => {
+                    if (!checkReady()) {
+                      e.preventDefault();
+                      return;
+                    }
+                    remember(invoice.number);
+                  }}
                 >
                   <MessageCircle className="h-4 w-4" /> {text.whatsappCustomer}
                 </a>
@@ -768,7 +803,13 @@ function InvoiceMakerPage() {
             variant="secondary"
             className="w-full"
             disabled={publishing.isPending || logo.state === "busy"}
-            onClick={() => checkReady() && publishing.mutate()}
+            onClick={() => {
+              if (isGuestUserId(user.id)) {
+                toast.error(text.loginNeeded);
+                return;
+              }
+              if (checkReady()) publishing.mutate();
+            }}
           >
             {publishing.isPending ? (
               <>

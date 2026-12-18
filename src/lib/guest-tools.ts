@@ -12,6 +12,10 @@ export const GUEST_TOOL_PATHS = [
   "cv",
   "qr-shop-maker",
   "qr-menu-maker",
+  "whatsapp-order-maker",
+  "invoice-maker",
+  "business-card-maker",
+  "logo-maker",
 ] as const;
 
 export function isGuestToolPath(pathname: string): boolean {
@@ -21,4 +25,10 @@ export function isGuestToolPath(pathname: string): boolean {
 
 export function isGuestUserId(userId: string | null | undefined): boolean {
   return userId === GUEST_USER_ID;
+}
+
+/** Guests may use the tools, but nothing may be loaded from or saved to
+ *  an account for them (the literal "guest" id has no database row). */
+export function shouldPersistForUser(userId: string | null | undefined): boolean {
+  return !isGuestUserId(userId);
 }

@@ -18,6 +18,7 @@ import {
   COLOR_CHOICES, CV_TEMPLATES, DEFAULT_COLOR, WEBSITE_TEMPLATES, WORK_SUGGESTIONS, loadSelections, normalizeColor, readableOn,
   resolveBrand, saveSelection, type BrandForm, type TemplateInfo,
 } from "@/lib/template-studio";
+import { isGuestUserId, shouldPersistForUser } from "@/lib/guest-tools";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/template-studio")({
@@ -55,10 +56,14 @@ function TemplateStudioPage() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<BrandForm>({ name: "", work: "", color: DEFAULT_COLOR });
   const [open, setOpen] = useState<TemplateInfo | null>(null);
+  // Local highlight so guests (whose choice is never saved) still see
+  // which card they picked, per tab kind.
+  const [localSelected, setLocalSelected] = useState<Partial<Record<TemplateInfo["kind"], string>>>({});
+  const isGuest = isGuestUserId(user.id);
   const touched = useRef(false);
 
   const queryKey = ["template-selections", user.id];
-  const { data: selections } = useQuery({ queryKey, queryFn: () => loadSelections(user.id) });
+  const { data: selections } = useQuery({ queryKey, queryFn: () => loadSelections(user.id), enabled: shouldPersistForUser(user.id) });
 
   // Bring back the details from the person's last saved choice, unless they already started typing.
   useEffect(() => {
@@ -83,13 +88,15 @@ function TemplateStudioPage() {
   });
 
   const select = (template: TemplateInfo) => {
+    setLocalSelected((current) => ({ ...current, [template.kind]: template.id }));
     setOpen(template);
-    save.mutate(template);
+    // Guests get the preview only; saving needs a real account.
+    if (shouldPersistForUser(user.id)) save.mutate(template);
   };
 
   const kind = tab === "cv" ? "cv" : "website";
   const templates = kind === "cv" ? CV_TEMPLATES : WEBSITE_TEMPLATES;
-  const selectedId = selections?.find((row) => row.kind === kind)?.template_id;
+  const selectedId = localSelected[kind] ?? selections?.find((row) => row.kind === kind)?.template_id;
   const tabClass = (active: boolean) =>
     cn("flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors",
       active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground");
@@ -169,7 +176,7 @@ function TemplateStudioPage() {
         <DialogContent className="flex max-h-[92vh] w-[96vw] max-w-4xl flex-col gap-3 p-4">
           <DialogHeader>
             <DialogTitle>{open ? `${open.name} — ${open.kind === "cv" ? text.cvLabel : text.websiteLabel}` : ""}</DialogTitle>
-            <DialogDescription>{save.isPending ? text.previewSaving : save.isError ? text.saveFailed : text.previewNote}</DialogDescription>
+            <DialogDescription>{isGuest ? text.previewGuest : save.isPending ? text.previewSaving : save.isError ? text.saveFailed : text.previewNote}</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-border" data-testid="template-large-preview">
             {open ? <Design template={open} form={form} crop={false} /> : null}

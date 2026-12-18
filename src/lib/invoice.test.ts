@@ -90,6 +90,42 @@ test("normalize + problems: defaults, item filtering, date fallback", () => {
   assert.deepEqual(invoiceProblems(ok), []);
 });
 
+test("problems: garbage rate/qty, >100% and due-before-date flagged; free rate ok", () => {
+  const garbage = normalizeInvoice({
+    businessName: "Shop",
+    items: [{ description: "Thing", qty: "1", rate: "abc" }],
+  });
+  assert.deepEqual(invoiceProblems(garbage), ["amounts"]);
+  const badQty = normalizeInvoice({
+    businessName: "Shop",
+    items: [{ description: "Thing", qty: "0", rate: "5" }],
+  });
+  assert.deepEqual(invoiceProblems(badQty), ["amounts"]);
+  const free = normalizeInvoice({
+    businessName: "Shop",
+    items: [{ description: "Gift", qty: "1", rate: "0" }],
+  });
+  assert.deepEqual(invoiceProblems(free), []);
+  const overPercent = normalizeInvoice({
+    ...base,
+    discountType: "percent",
+    discountValue: "150",
+  });
+  assert.deepEqual(invoiceProblems(overPercent), ["amounts"]);
+  const earlyDue = normalizeInvoice({ ...base, dueDate: "2026-12-01" });
+  assert.deepEqual(invoiceProblems(earlyDue), ["dates"]);
+  // Impossible dates are dropped, unknown country falls back to UAE.
+  const impossible = normalizeInvoice({
+    ...base,
+    date: "2026-02-31",
+    dueDate: "2026-02-31",
+    country: "999" as never,
+  });
+  assert.notEqual(impossible.date, "2026-02-31");
+  assert.equal(impossible.dueDate, undefined);
+  assert.equal(impossible.country, "971");
+});
+
 test("whatsapp link carries total, balance and page link; bad number -> null", () => {
   const invoice = normalizeInvoice({
     ...base,

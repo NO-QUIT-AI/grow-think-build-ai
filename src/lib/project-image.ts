@@ -11,6 +11,21 @@ export function mentionsLogo(request: string) {
   return /logo|favicon|لوگو|लोगो/i.test(request);
 }
 
+/**
+ * The user is pointing at a logo they already have ("mera logo laga do",
+ * "yeh wala logo use karo", "attached logo") rather than asking for a new
+ * one to be created. Only then may an attachment be treated as their exact
+ * logo. A plain creation request — the "Create a logo for my shop" chip —
+ * must never claim an earlier, unrelated photo (e.g. a screenshot sent for
+ * analysis) as the logo, and must be free to generate a new one.
+ */
+export function wantsExistingLogo(request: string) {
+  if (!mentionsLogo(request)) return false;
+  // Possessive must sit close to "logo" ("meri dukaan ka logo"), so that
+  // "meri shop ke liye logo banao" (make a logo FOR my shop) stays creation.
+  return /\b(my|mera|meri|yeh|ye|yehi|isi|this|that|same|attached|uploaded|existing)\s+(?:\S+\s+){0,2}(logo|favicon)\b|\b(logo|favicon)\s+(wala|wali)\b|\b(logo|favicon)\b[^.]{0,40}\b(laga|lagao|lagana|use|attach|header)\b|میرا\s*لوگو|لوگو\s*(لگا|لگاؤ)|मेरा\s*लोगो/i.test(request);
+}
+
 type AssetMessage = { role: string; parts?: readonly { type: string; url?: string }[] };
 
 function fileUrls(messages: readonly AssetMessage[]) {
@@ -32,7 +47,16 @@ export function pickProjectAsset(taskMessages: readonly AssetMessage[], history:
   const fallback = taskImages.length ? [] : fileUrls(history).slice(-1);
   const images = taskImages.length ? taskImages : fallback;
   if (!images.length) return {};
-  if (mentionsLogo(request)) return { logo: taskImages[0] ?? images[0] };
+  // Latest attachment wins: a re-sent/corrected logo supersedes the first.
+  if (wantsExistingLogo(request)) return { logo: images.at(-1) };
+  // A logo attached in this very task for a website/build is theirs to use,
+  // even without "mera/my" wording ("website banao, logo ke sath").
+  if (mentionsLogo(request) && taskImages.length && shouldUseProjectImage(request)) {
+    return { logo: taskImages.at(-1) };
+  }
+  // "Create a logo…" with a photo attached for reference is a creation
+  // request, not permission to reuse that photo as the finished logo.
+  if (mentionsLogo(request)) return {};
   if (shouldUseProjectImage(request)) return { image: images.at(-1) };
   return {};
 }

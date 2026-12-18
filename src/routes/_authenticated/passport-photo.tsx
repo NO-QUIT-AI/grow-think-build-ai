@@ -69,10 +69,13 @@ const BG_LABEL_KEYS = {
   red: "bgRed",
 } as const;
 
-function downloadCanvas(canvas: HTMLCanvasElement, filename: string, type: "image/png" | "image/jpeg") {
+function downloadCanvas(canvas: HTMLCanvasElement, filename: string, type: "image/png" | "image/jpeg", failedMessage: string) {
   canvas.toBlob(
     (blob) => {
-      if (!blob) return;
+      if (!blob) {
+        toast.error(failedMessage);
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -174,6 +177,16 @@ function PassportPhotoPage() {
         if (runRef.current === run) setModelPercent(percent);
       });
       if (runRef.current !== run) return;
+      // Empty cut-out (no person found): error state, not dead downloads.
+      const cutCtx = result.canvas.getContext("2d", { willReadFrequently: true });
+      const found = cutCtx
+        ? alphaBounds(cutCtx.getImageData(0, 0, result.width, result.height).data, result.width, result.height)
+        : null;
+      if (!found) {
+        setStatus("error");
+        toast.error(text.noPerson);
+        return;
+      }
       // Face detection on the EXIF-oriented original, on-device.
       // Coordinates are scaled into cut-out canvas pixels.
       let face: Box | null = null;
@@ -244,13 +257,19 @@ function PassportPhotoPage() {
 
   function downloadPhoto(type: "image/png" | "image/jpeg") {
     const canvas = buildPhoto();
-    if (!canvas) return;
-    downloadCanvas(canvas, `passport-photo-${preset.id}.${type === "image/png" ? "png" : "jpg"}`, type);
+    if (!canvas) {
+      toast.error(text.noPerson);
+      return;
+    }
+    downloadCanvas(canvas, `passport-photo-${preset.id}.${type === "image/png" ? "png" : "jpg"}`, type, text.failed);
   }
 
   function downloadSheet() {
     const photo = buildPhoto();
-    if (!photo) return;
+    if (!photo) {
+      toast.error(text.noPerson);
+      return;
+    }
     const layout = printSheetLayout(photo.width, photo.height);
     const sheet = document.createElement("canvas");
     sheet.width = layout.sheetWidth;
@@ -265,7 +284,7 @@ function PassportPhotoPage() {
       ctx.lineWidth = 2;
       ctx.strokeRect(pos.x, pos.y, photo.width, photo.height);
     }
-    downloadCanvas(sheet, `passport-print-sheet-${preset.id}.png`, "image/png");
+    downloadCanvas(sheet, `passport-print-sheet-${preset.id}.png`, "image/png", text.failed);
   }
 
   const clampZoom = (v: number) => Math.min(1.8, Math.max(0.5, v));

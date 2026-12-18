@@ -273,8 +273,11 @@ export function safeImageUrl(url: string | undefined): string | null {
 
 /** wa.me link from a typed number, or null when it cannot be one. */
 export function whatsappLink(number: string | undefined, shop: string): string | null {
-  const digits = (number ?? "").replace(/\D/g, "");
-  if (digits.length < 7 || digits.length > 15) return null;
+  let digits = (number ?? "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  // A leading 0 means a local number with no country code — wa.me would
+  // silently point at the wrong (or no) person, so reject it.
+  if (digits.startsWith("0") || digits.length < 8 || digits.length > 15) return null;
   const text = encodeURIComponent(`Assalam o alaikum! Main ${shop} se order karna chahta hun.`);
   return `https://wa.me/${digits}?text=${text}`;
 }

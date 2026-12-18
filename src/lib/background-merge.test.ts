@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alphaBounds, autoFitTransform, cleanCutoutEdges, lightFilterCss, shadowEllipse } from "./background-merge";
+import { alphaBounds, autoFitTransform, cleanCutoutEdges, lightFilterCss, mirroredBounds, shadowEllipse } from "./background-merge";
 
 /** 5x5 image: white background, dark 3x3 person in the middle,
  *  semi-transparent pale fringe ring around the person. */
@@ -75,6 +75,24 @@ test("shadowEllipse sits under the feet and follows the placed rect", () => {
   // No bounds: sensible default, never NaN.
   const d = shadowEllipse({ x: 0, y: 0, width: 100, height: 100 }, null);
   assert.ok(Number.isFinite(d.cx + d.cy + d.rx + d.ry));
+});
+
+test("flipped cut-out: shadow cx mirrors within the placed rect", () => {
+  // Person off-centre to the left; after a horizontal flip they are on
+  // the right, so the shadow must move to the right too.
+  const bounds = { left: 0.05, top: 0.1, right: 0.45, bottom: 0.95 };
+  const placed = { x: 100, y: 50, width: 200, height: 400 };
+  const normal = shadowEllipse(placed, bounds);
+  const flipped = shadowEllipse(placed, mirroredBounds(bounds));
+  assert.ok(normal.cx < placed.x + placed.width / 2);
+  assert.ok(Math.abs(flipped.cx - (2 * placed.x + placed.width - normal.cx)) < 1e-9);
+  assert.ok(Math.abs(flipped.rx - normal.rx) < 1e-9);
+  assert.ok(Math.abs(flipped.cy - normal.cy) < 1e-9);
+  assert.equal(mirroredBounds(null), null);
+  // Auto-fit centring mirrors the same way.
+  const fitNormal = autoFitTransform(bounds);
+  const fitFlipped = autoFitTransform(mirroredBounds(bounds));
+  assert.ok(Math.abs(fitFlipped.offset.x + fitNormal.offset.x) < 1e-9);
 });
 
 test("lightFilterCss: din natural, sunset warm, raat darker, brightness clamped", () => {

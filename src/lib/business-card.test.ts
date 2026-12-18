@@ -50,6 +50,13 @@ test("normalize: junk website/email dropped, problems flagged", () => {
   assert.deepEqual(cardProblems(card), ["name", "phone"]);
 });
 
+test("normalize: unknown country falls back to UAE", () => {
+  const card = normalizeCard({ name: "Shop", country: "999" as never, phone: "050 123 4567" });
+  assert.equal(card.country, "971");
+  assert.equal(card.phone, "971501234567");
+  assert.equal(displayPhone(card), "+971 501 234 567");
+});
+
 test("links: wa.me chat, QR target prefers WhatsApp, share link", () => {
   const card = normalizeCard({ ...base, website: "example.com" });
   assert.match(cardWhatsappLink(card)!, /^https:\/\/wa\.me\/971501234567\?text=/);

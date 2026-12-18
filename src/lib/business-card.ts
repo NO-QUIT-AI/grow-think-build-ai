@@ -4,7 +4,7 @@
  * exactly like QR Menu / WhatsApp Order / Invoice. PNG rendering lives in
  * business-card-png.ts; the card preview HTML here mirrors those layouts. */
 import { MENU_THEMES, escapeHtml, type MenuThemeId } from "./qr-menu";
-import { normalizePhone, type OrderCountryCode } from "./whatsapp-order";
+import { ORDER_COUNTRIES, normalizePhone, type OrderCountryCode } from "./whatsapp-order";
 
 export { MENU_THEMES };
 export type CardThemeId = MenuThemeId;
@@ -82,7 +82,9 @@ export function normalizeEmail(raw: string | undefined): string {
 }
 
 export function normalizeCard(input: BusinessCardInput | null | undefined): BusinessCard {
-  const country = (input?.country as OrderCountryCode) || "971";
+  const country = ORDER_COUNTRIES.some((c) => c.code === input?.country)
+    ? (input!.country as OrderCountryCode)
+    : "971";
   const design = CARD_DESIGNS.some((d) => d.id === input?.design)
     ? (input!.design as CardDesignId)
     : "classic-left";

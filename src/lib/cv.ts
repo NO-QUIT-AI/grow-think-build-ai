@@ -48,16 +48,60 @@ export function emptyCv(): CvData {
   };
 }
 
-/** Purane ya adhoore records ko safe shape me le aata hai. */
+const str = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/** Only colours the picker offers (or any plain hex) may reach the CSS. */
+function safeAccent(value: unknown): string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : ACCENTS[0]!;
+}
+
+/** Photo is interpolated into an <img src>, so only embedded images pass. */
+function safePhoto(value: unknown): string {
+  return typeof value === "string" &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+    ? value
+    : "";
+}
+
+/** Purane ya adhoore records ko safe shape me le aata hai. Malformed rows
+ * (null items, missing/non-string fields, a hostile accent/photo) used to
+ * crash renderCvHtml or break out of the style/attribute it is inlined in. */
 export function normalizeCv(raw: unknown): CvData {
   const base = emptyCv();
-  const data = (raw ?? {}) as Partial<CvData>;
+  const data = (raw && typeof raw === "object" ? raw : {}) as Partial<CvData>;
+  const experience = Array.isArray(data.experience)
+    ? data.experience
+        .filter((item) => item && typeof item === "object")
+        .map((item) => ({
+          role: str(item.role),
+          company: str(item.company),
+          period: str(item.period),
+          points: str(item.points),
+        }))
+    : [];
+  const education = Array.isArray(data.education)
+    ? data.education
+        .filter((item) => item && typeof item === "object")
+        .map((item) => ({
+          degree: str(item.degree),
+          school: str(item.school),
+          period: str(item.period),
+        }))
+    : [];
   return {
-    ...base,
-    ...data,
-    experience: Array.isArray(data.experience) && data.experience.length ? data.experience : base.experience,
-    education: Array.isArray(data.education) && data.education.length ? data.education : base.education,
-    accent: data.accent || base.accent,
+    name: str(data.name),
+    role: str(data.role),
+    email: str(data.email),
+    phone: str(data.phone),
+    location: str(data.location),
+    links: str(data.links),
+    photo: safePhoto(data.photo),
+    summary: str(data.summary),
+    experience: experience.length ? experience : base.experience,
+    education: education.length ? education : base.education,
+    skills: str(data.skills),
+    languages: str(data.languages),
+    accent: safeAccent(data.accent),
   };
 }
 
@@ -88,8 +132,10 @@ function chips(value: string) {
 }
 
 /** CV ka clean, print-ready single-file HTML. */
-export function renderCvHtml(data: CvData): string {
-  const accent = data.accent || ACCENTS[0]!;
+export function renderCvHtml(input: CvData): string {
+  // Never trust the caller: accent/photo are inlined unescaped below.
+  const data = normalizeCv(input);
+  const accent = data.accent;
   const contact = [data.email, data.phone, data.location, data.links]
     .map((item) => item.trim())
     .filter(Boolean)
@@ -206,6 +252,9 @@ export function compressPhoto(file: File, maxSide = 600, quality = 0.85): Promis
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext("2d");
         if (!ctx) return reject(new Error("Canvas nahi bana"));
+        // Transparent PNG areas would otherwise turn black in JPEG.
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL("image/jpeg", quality));
       };
@@ -232,19 +281,18 @@ async function r2Fetch(method: string, query = "", body?: unknown) {
 }
 
 export async function listCvs(_userId: string): Promise<CvRecord[]> {
-  try {
-    const { cvs } = (await r2Fetch("GET")) as { cvs: CvRecord[] };
-    return cvs
-      .map((row) => ({
-        id: row.id,
-        title: row.title ?? "Mera CV",
-        data: normalizeCv(row.data),
-        updated_at: row.updated_at,
-      }))
-      .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  } catch {
-    return [];
-  }
+  // Errors propagate: silently returning [] made saved CVs look deleted
+  // (and the next Save created a duplicate instead of updating).
+  const { cvs } = (await r2Fetch("GET")) as { cvs: CvRecord[] };
+  return (Array.isArray(cvs) ? cvs : [])
+    .filter((row) => row && typeof row.id === "string")
+    .map((row) => ({
+      id: row.id,
+      title: typeof row.title === "string" && row.title ? row.title : "Mera CV",
+      data: normalizeCv(row.data),
+      updated_at: typeof row.updated_at === "string" ? row.updated_at : "",
+    }))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
 export async function saveCv(_userId: string, id: string | null, data: CvData) {
@@ -270,5 +318,13 @@ export async function polishCv(data: CvData, lang: Lang): Promise<Partial<CvData
     body: JSON.stringify({ data: { ...data, photo: "" }, lang }),
   });
   if (!response.ok) throw new Error((await response.text()) || "AI se jawab nahi aaya");
-  return (await response.json()) as Partial<CvData>;
+  const result = (await response.json()) as Partial<CvData> | null;
+  if (!result || typeof result !== "object") throw new Error("AI ne sahi jawab nahi diya");
+  // Drop malformed AI rows instead of letting them crash the preview.
+  return {
+    summary: typeof result.summary === "string" ? result.summary : "",
+    experience: Array.isArray(result.experience)
+      ? normalizeCv({ experience: result.experience }).experience
+      : [],
+  };
 }

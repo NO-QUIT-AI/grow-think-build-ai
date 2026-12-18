@@ -47,6 +47,8 @@ test("whatsappLink builds wa.me only for plausible numbers", () => {
   );
   assert.equal(whatsappLink("123", "Bella Roma"), null);
   assert.equal(whatsappLink(undefined, "Bella Roma"), null);
+  assert.equal(whatsappLink("0501234567", "Shop"), null); // local, no country code
+  assert.ok(whatsappLink("00971501234567", "Shop")?.startsWith("https://wa.me/9715"));
 });
 
 test("renderMenuHtml escapes user text and carries items, prices, order button", () => {

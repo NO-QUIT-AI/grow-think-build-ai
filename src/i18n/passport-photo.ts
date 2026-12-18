@@ -28,6 +28,7 @@ const ur = {
   sheetHint: "Print sheet kisi bhi photo shop se 4×6 par print karwao, phir kaat lo.",
   sizeWarning: "Form par likha size zaroor check kar lo, har daftar ke rules alag ho sakte hain.",
   failed: "Photo saaf nahi kati. Dusri saaf photo try karo.",
+  noPerson: "Photo mein koi banda nahi mila. Apni saaf photo lagao.",
   notImage: "Sirf photo wali file chuno.",
 };
 
@@ -61,6 +62,7 @@ const en: Texts = {
   sheetHint: "Print the sheet as 4×6 at any photo shop, then cut the copies out.",
   sizeWarning: "Always check the size printed on your form — every office can have different rules.",
   failed: "The photo could not be cut cleanly. Try another clear photo.",
+  noPerson: "No person was found in this photo. Try a clear photo of yourself.",
   notImage: "Choose a photo file only.",
 };
 
@@ -92,6 +94,7 @@ const hi: Texts = {
   sheetHint: "प्रिंट शीट किसी भी फ़ोटो शॉप से 4×6 पर प्रिंट करवाएं, फिर काट लें।",
   sizeWarning: "फ़ॉर्म पर लिखा साइज़ ज़रूर जांच लें, हर दफ़्तर के नियम अलग हो सकते हैं।",
   failed: "फ़ोटो साफ़ नहीं कटी। दूसरी साफ़ फ़ोटो आज़माएं।",
+  noPerson: "इस फ़ोटो में कोई व्यक्ति नहीं मिला। अपनी साफ़ फ़ोटो लगाएं।",
   notImage: "सिर्फ़ फ़ोटो वाली फ़ाइल चुनें।",
 };
 
@@ -123,6 +126,7 @@ const ar: Texts = {
   sheetHint: "اطبع الورقة بحجم 4×6 في أي محل صور ثم قص النسخ.",
   sizeWarning: "تحقق دائماً من الحجم المكتوب في النموذج — قد تختلف قواعد كل مكتب.",
   failed: "لم تُقص الصورة بشكل نظيف. جرّب صورة واضحة أخرى.",
+  noPerson: "لم يتم العثور على شخص في هذه الصورة. جرّب صورة واضحة لك.",
   notImage: "اختر ملف صورة فقط.",
 };
 

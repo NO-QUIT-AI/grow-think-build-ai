@@ -1,0 +1,198 @@
+import type { Lang } from "./translations";
+
+// Logo Maker strings in every app language. Roman Urdu for ur, matching
+// the rest of the app; full Hindi and Arabic below.
+const en = {
+  title: "Logo Maker",
+  subtitle: "Make a logo for your shop or business, free, right on your phone",
+  privacy: "Your logo is made on this device only — nothing is uploaded, and no account is needed.",
+  name: "Business name",
+  namePlaceholder: "e.g. Al Noor Mart",
+  tagline: "Tagline (optional)",
+  taglinePlaceholder: "e.g. Fresh groceries, every day",
+  iconLabel: "Icon",
+  icons: {
+    monogram: "Letters",
+    star: "Star",
+    bolt: "Bolt",
+    leaf: "Leaf",
+    shield: "Shield",
+    crown: "Crown",
+    shop: "Shop",
+    mountain: "Mountain",
+    sun: "Sun",
+  },
+  colorLabel: "Colours",
+  fontLabel: "Letter style",
+  fonts: {
+    bold: "Bold",
+    serif: "Classic",
+    rounded: "Friendly",
+  },
+  shapeLabel: "Badge shape",
+  shapes: {
+    circle: "Circle",
+    rounded: "Rounded square",
+    none: "No badge",
+  },
+  previewTitle: "Your logo",
+  previewName: "Your Business",
+  previewSolid: "With background",
+  previewTransparent: "Transparent",
+  downloadSolid: "Download PNG (with background)",
+  downloadTransparent: "Download PNG (transparent)",
+  downloadHint:
+    "Transparent suits WhatsApp profile pictures, shop boards and stickers. The background version suits posts and banners.",
+  nameNeeded: "Write your business name first.",
+  failed: "The logo picture could not be made. Try again.",
+  downloaded: "Logo downloaded — check your gallery / downloads.",
+  rememberedNote: "Your choices are remembered on this phone for next time.",
+};
+
+type Texts = typeof en;
+
+const ur: Texts = {
+  title: "Logo Maker",
+  subtitle: "Apni dukaan ya business ka logo banao, free, seedha apne phone par",
+  privacy:
+    "Tumhara logo sirf is device par banta hai — kuch upload nahi hota, aur account bhi nahi chahiye.",
+  name: "Business ka naam",
+  namePlaceholder: "e.g. Al Noor Mart",
+  tagline: "Tagline (optional)",
+  taglinePlaceholder: "e.g. Taaza rashan, har roz",
+  iconLabel: "Icon",
+  icons: {
+    monogram: "Harf",
+    star: "Sitara",
+    bolt: "Bijli",
+    leaf: "Patta",
+    shield: "Dhaal",
+    crown: "Taaj",
+    shop: "Dukaan",
+    mountain: "Pahaar",
+    sun: "Sooraj",
+  },
+  colorLabel: "Rang",
+  fontLabel: "Harfon ka style",
+  fonts: {
+    bold: "Bold",
+    serif: "Classic",
+    rounded: "Friendly",
+  },
+  shapeLabel: "Badge ki shape",
+  shapes: {
+    circle: "Gol",
+    rounded: "Gol konon wala square",
+    none: "Badge nahi",
+  },
+  previewTitle: "Tumhara logo",
+  previewName: "Tumhara Business",
+  previewSolid: "Background ke saath",
+  previewTransparent: "Transparent",
+  downloadSolid: "PNG download karo (background ke saath)",
+  downloadTransparent: "PNG download karo (transparent)",
+  downloadHint:
+    "Transparent wala WhatsApp profile, dukaan ke board aur sticker ke liye best hai. Background wala post aur banner ke liye.",
+  nameNeeded: "Pehle apne business ka naam likho.",
+  failed: "Logo ki picture nahi bani. Dobara try karo.",
+  downloaded: "Logo download ho gaya — gallery / downloads mein dekho.",
+  rememberedNote: "Tumhari pasand is phone par yaad rakhi hai, agli dafa ke liye.",
+};
+
+const hi: Texts = {
+  title: "Logo Maker",
+  subtitle: "अपनी दुकान या व्यवसाय का लोगो बनाएं, मुफ़्त, सीधे अपने फ़ोन पर",
+  privacy: "आपका लोगो सिर्फ़ इसी डिवाइस पर बनता है — कुछ अपलोड नहीं होता, और अकाउंट भी नहीं चाहिए।",
+  name: "व्यवसाय का नाम",
+  namePlaceholder: "जैसे Al Noor Mart",
+  tagline: "टैगलाइन (वैकल्पिक)",
+  taglinePlaceholder: "जैसे ताज़ा राशन, हर दिन",
+  iconLabel: "आइकन",
+  icons: {
+    monogram: "अक्षर",
+    star: "सितारा",
+    bolt: "बिजली",
+    leaf: "पत्ता",
+    shield: "ढाल",
+    crown: "ताज",
+    shop: "दुकान",
+    mountain: "पहाड़",
+    sun: "सूरज",
+  },
+  colorLabel: "रंग",
+  fontLabel: "अक्षरों का स्टाइल",
+  fonts: {
+    bold: "Bold",
+    serif: "Classic",
+    rounded: "Friendly",
+  },
+  shapeLabel: "बैज का आकार",
+  shapes: {
+    circle: "गोल",
+    rounded: "गोल कोनों वाला वर्ग",
+    none: "बैज नहीं",
+  },
+  previewTitle: "आपका लोगो",
+  previewName: "आपका व्यवसाय",
+  previewSolid: "बैकग्राउंड के साथ",
+  previewTransparent: "पारदर्शी",
+  downloadSolid: "PNG डाउनलोड करें (बैकग्राउंड के साथ)",
+  downloadTransparent: "PNG डाउनलोड करें (पारदर्शी)",
+  downloadHint:
+    "पारदर्शी वाला WhatsApp प्रोफ़ाइल, दुकान के बोर्ड और स्टिकर के लिए अच्छा है। बैकग्राउंड वाला पोस्ट और बैनर के लिए।",
+  nameNeeded: "पहले अपने व्यवसाय का नाम लिखें।",
+  failed: "लोगो की तस्वीर नहीं बनी। दोबारा कोशिश करें।",
+  downloaded: "लोगो डाउनलोड हो गया — गैलरी / डाउनलोड में देखें।",
+  rememberedNote: "आपकी पसंद इस फ़ोन पर याद रखी है, अगली बार के लिए।",
+};
+
+const ar: Texts = {
+  title: "Logo Maker",
+  subtitle: "اصنع شعاراً لمتجرك أو عملك، مجاناً، مباشرة على هاتفك",
+  privacy: "يُصنع شعارك على هذا الجهاز فقط — لا يُرفع أي شيء، ولا تحتاج إلى حساب.",
+  name: "اسم النشاط التجاري",
+  namePlaceholder: "مثال: Al Noor Mart",
+  tagline: "الشعار النصي (اختياري)",
+  taglinePlaceholder: "مثال: بقالة طازجة كل يوم",
+  iconLabel: "الأيقونة",
+  icons: {
+    monogram: "حروف",
+    star: "نجمة",
+    bolt: "برق",
+    leaf: "ورقة",
+    shield: "درع",
+    crown: "تاج",
+    shop: "متجر",
+    mountain: "جبل",
+    sun: "شمس",
+  },
+  colorLabel: "الألوان",
+  fontLabel: "أسلوب الحروف",
+  fonts: {
+    bold: "Bold",
+    serif: "Classic",
+    rounded: "Friendly",
+  },
+  shapeLabel: "شكل الشارة",
+  shapes: {
+    circle: "دائرة",
+    rounded: "مربع مستدير الزوايا",
+    none: "بدون شارة",
+  },
+  previewTitle: "شعارك",
+  previewName: "عملك التجاري",
+  previewSolid: "مع الخلفية",
+  previewTransparent: "شفاف",
+  downloadSolid: "تنزيل PNG (مع الخلفية)",
+  downloadTransparent: "تنزيل PNG (شفاف)",
+  downloadHint:
+    "الشفاف مناسب لصورة WhatsApp ولوحات المتاجر والملصقات. ونسخة الخلفية مناسبة للمنشورات واللافتات.",
+  nameNeeded: "اكتب اسم نشاطك التجاري أولاً.",
+  failed: "تعذر إنشاء صورة الشعار. حاول مجدداً.",
+  downloaded: "تم تنزيل الشعار — تحقق من المعرض / التنزيلات.",
+  rememberedNote: "اختياراتك محفوظة على هذا الهاتف للمرة القادمة.",
+};
+
+const all: Record<Lang, Texts> = { en, ur, hi, ar };
+
+export const logoMakerTexts = (lang: Lang): Texts => all[lang];

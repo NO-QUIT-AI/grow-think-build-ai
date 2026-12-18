@@ -54,6 +54,9 @@ const en = {
   photosOwn: "your photos",
   photosAdded: "photos added by us",
   again: "Change and make again",
+  itemNameNeeded: "One item has a price or photo but no name. Write its name, or remove it.",
+  phoneInvalid: "Check the phone / WhatsApp number — it looks incomplete.",
+  downloadSite: "Download website (HTML)",
   types: { shop: "Shop", restaurant: "Restaurant", salon: "Salon", clinic: "Clinic", company: "Company", portfolio: "Portfolio", school: "School", gym: "Gym", other: "Other" },
 };
 
@@ -115,6 +118,9 @@ const all: Record<Lang, Texts> = {
     photosOwn: "آپ کی تصویریں",
     photosAdded: "ہماری لگائی ہوئی تصویریں",
     again: "بدل کر دوبارہ بنائیں",
+    itemNameNeeded: "ایک آئٹم کی قیمت یا تصویر ہے مگر نام نہیں۔ نام لکھیں یا اسے ہٹا دیں۔",
+    phoneInvalid: "فون / واٹس ایپ نمبر چیک کریں — یہ نامکمل لگ رہا ہے۔",
+    downloadSite: "ویب سائٹ ڈاؤن لوڈ کریں (HTML)",
     types: { shop: "دکان", restaurant: "ریسٹورنٹ", salon: "سیلون", clinic: "کلینک", company: "کمپنی", portfolio: "پورٹ فولیو", school: "اسکول", gym: "جم", other: "دیگر" },
   },
   hi: {
@@ -171,6 +177,9 @@ const all: Record<Lang, Texts> = {
     photosOwn: "आपकी फ़ोटो",
     photosAdded: "हमारी लगाई फ़ोटो",
     again: "बदलकर फिर बनाएँ",
+    itemNameNeeded: "एक आइटम की कीमत या फोटो है पर नाम नहीं। नाम लिखें या उसे हटाएँ।",
+    phoneInvalid: "फोन / WhatsApp नंबर जाँचें — यह अधूरा लग रहा है।",
+    downloadSite: "वेबसाइट डाउनलोड करें (HTML)",
     types: { shop: "दुकान", restaurant: "रेस्टोरेंट", salon: "सैलून", clinic: "क्लिनिक", company: "कंपनी", portfolio: "पोर्टफ़ोलियो", school: "स्कूल", gym: "जिम", other: "अन्य" },
   },
   ar: {
@@ -227,6 +236,9 @@ const all: Record<Lang, Texts> = {
     photosOwn: "صورك",
     photosAdded: "صور أضفناها",
     again: "عدّل واصنع من جديد",
+    itemNameNeeded: "عنصر واحد له سعر أو صورة بدون اسم. اكتب اسمه أو احذفه.",
+    phoneInvalid: "تحقق من رقم الهاتف / واتساب — يبدو غير مكتمل.",
+    downloadSite: "تنزيل الموقع (HTML)",
     types: { shop: "متجر", restaurant: "مطعم", salon: "صالون", clinic: "عيادة", company: "شركة", portfolio: "معرض أعمال", school: "مدرسة", gym: "نادٍ رياضي", other: "أخرى" },
   },
 };

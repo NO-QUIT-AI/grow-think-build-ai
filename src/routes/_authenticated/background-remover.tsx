@@ -29,6 +29,7 @@ import {
   autoFitTransform,
   drawSoftShadow,
   lightFilterCss,
+  mirroredBounds,
   shadowEllipse,
   type LightFilter,
 } from "@/lib/background-merge";
@@ -124,6 +125,13 @@ function BackgroundRemoverPage() {
   const bgFileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [modelPercent, setModelPercent] = useState<number | null>(null);
+  // Ref mirror: onPick's catch reads the latest percent, not the stale
+  // closure value from before the pick started.
+  const modelPercentRef = useRef<number | null>(null);
+  const updateModelPercent = (percent: number | null) => {
+    modelPercentRef.current = percent;
+    setModelPercent(percent);
+  };
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [cutout, setCutout] = useState<CutoutResult | null>(null);
   const [backdrop, setBackdrop] = useState<Backdrop>({
@@ -152,18 +160,16 @@ function BackgroundRemoverPage() {
   const snapshot = (): Snapshot => ({ scale, offset, flipped, shadowOn, light, brightness, backdrop });
   const pushHistory = () => setHistory((h) => [...h.slice(-19), snapshot()]);
   function undo() {
-    setHistory((h) => {
-      const prev = h[h.length - 1];
-      if (!prev) return h;
-      setScale(prev.scale);
-      setOffset(prev.offset);
-      setFlipped(prev.flipped);
-      setShadowOn(prev.shadowOn);
-      setLight(prev.light);
-      setBrightness(prev.brightness);
-      setBackdrop(prev.backdrop);
-      return h.slice(0, -1);
-    });
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory(history.slice(0, -1));
+    setScale(prev.scale);
+    setOffset(prev.offset);
+    setFlipped(prev.flipped);
+    setShadowOn(prev.shadowOn);
+    setLight(prev.light);
+    setBrightness(prev.brightness);
+    setBackdrop(prev.backdrop);
   }
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const runRef = useRef(0);
@@ -188,7 +194,7 @@ function BackgroundRemoverPage() {
 
   function autoFit() {
     pushHistory();
-    const t = autoFitTransform(bounds);
+    const t = autoFitTransform(flipped ? mirroredBounds(bounds) : bounds);
     setScale(t.scale);
     setOffset(t.offset);
   }
@@ -234,7 +240,7 @@ function BackgroundRemoverPage() {
       return null;
     }
     const placed = placedRect(width, height, width, height, scale, offset.x, offset.y);
-    if (shadowOn) drawSoftShadow(outCtx, shadowEllipse(placed, bounds));
+    if (shadowOn) drawSoftShadow(outCtx, shadowEllipse(placed, flipped ? mirroredBounds(bounds) : bounds));
     outCtx.drawImage(source, placed.x, placed.y, placed.width, placed.height);
     return out;
   }, [cutout, backdrop, customBg, scale, offset, flipped, shadowOn, bounds]);
@@ -289,8 +295,12 @@ function BackgroundRemoverPage() {
     }
     const run = ++runRef.current;
     setStatus("working");
-    setModelPercent(null);
+    updateModelPercent(null);
     setCutout(null);
+    // New photo: no stale undo/light state from the previous photo.
+    setHistory([]);
+    setLight("din");
+    setBrightness(1);
     // Keep a background photo chosen in Step 1; otherwise start transparent
     // so the tool still works as a plain background remover.
     if (!customBg) setBackdrop({ kind: "preset", choice: { kind: "transparent" } });
@@ -298,7 +308,7 @@ function BackgroundRemoverPage() {
     setOriginalUrl(URL.createObjectURL(file));
     try {
       const result = await removeBackground(file, (percent) => {
-        if (runRef.current === run) setModelPercent(percent);
+        if (runRef.current === run) updateModelPercent(percent);
       });
       if (runRef.current !== run) return;
       setCutout(result);
@@ -306,9 +316,10 @@ function BackgroundRemoverPage() {
     } catch {
       if (runRef.current !== run) return;
       setStatus("error");
-      toast.error(modelPercent !== null && modelPercent < 100 ? text.modelFailed : text.tryAnotherPhoto);
+      const percent = modelPercentRef.current;
+      toast.error(percent !== null && percent < 100 ? text.modelFailed : text.tryAnotherPhoto);
     } finally {
-      if (runRef.current === run) setModelPercent(null);
+      if (runRef.current === run) updateModelPercent(null);
     }
   }
 

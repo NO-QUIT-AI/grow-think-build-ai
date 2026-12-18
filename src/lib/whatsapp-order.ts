@@ -52,15 +52,24 @@ const clean = (v: unknown, max: number) =>
  */
 export function normalizePhone(country: string, raw: string | undefined): string | null {
   const code = ORDER_COUNTRIES.some((c) => c.code === country) ? country : "971";
-  let digits = (raw ?? "").replace(/\D/g, "");
+  const trimmed = (raw ?? "").trim();
+  let digits = trimmed.replace(/\D/g, "");
   if (!digits) return null;
+  const explicitInternational = trimmed.startsWith("+") || trimmed.startsWith("00");
   if (digits.startsWith("00")) digits = digits.slice(2);
+  if (explicitInternational && !digits.startsWith(code)) {
+    // e.g. Pakistan selected but a +971… number typed: do not mangle it by
+    // prepending the selected code — ask for the matching country instead.
+    return null;
+  }
   if (digits.startsWith(code) && digits.length >= code.length + 6) {
     // Already international with the chosen country code.
   } else {
     digits = code + digits.replace(/^0+/, "");
   }
+  const subscriberLength = digits.length - code.length;
   if (digits.length < 8 || digits.length > 15) return null;
+  if (subscriberLength < 7 || subscriberLength > 12) return null;
   return digits;
 }
 

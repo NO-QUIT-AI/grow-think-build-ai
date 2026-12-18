@@ -29,8 +29,13 @@ export const Route = createFileRoute("/api/cv-store")({
         const keys = [...(await res.text()).matchAll(/<Key>(.*?)<\/Key>/g)].map((m) => m[1]!);
         const rows = await Promise.all(
           keys.map(async (key) => {
-            const r = await client.fetch(`${base}/${key}`);
-            return r.ok ? await r.json() : null;
+            // One corrupt/partial record must not hide every saved CV.
+            try {
+              const r = await client.fetch(`${base}/${key}`);
+              return r.ok ? await r.json() : null;
+            } catch {
+              return null;
+            }
           }),
         );
         return Response.json({ cvs: rows.filter(Boolean) });
@@ -38,7 +43,10 @@ export const Route = createFileRoute("/api/cv-store")({
       PUT: async ({ request }) => {
         const uid = await userIdFrom(request);
         if (!uid) return new Response("Unauthorized", { status: 401 });
-        const body = (await request.json()) as { id?: string; title?: string; data?: unknown };
+        const body = (await request.json().catch(() => null)) as { id?: string; title?: string; data?: unknown } | null;
+        if (!body || !body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+          return new Response("CV data is required", { status: 400 });
+        }
         const id = body.id && ID.test(body.id) ? body.id : crypto.randomUUID();
         const record = {
           id,

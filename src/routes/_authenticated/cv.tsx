@@ -31,6 +31,7 @@ import {
   downloadCvPdf,
   emptyCv,
   listCvs,
+  normalizeCv,
   polishCv,
   renderCvHtml,
   saveCv,
@@ -80,11 +81,15 @@ function Field({
   value,
   onChange,
   placeholder,
+  type,
+  autoComplete,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  type?: string;
+  autoComplete?: string;
 }) {
   return (
     <label className="block">
@@ -92,6 +97,9 @@ function Field({
       <Input
         value={value}
         placeholder={placeholder}
+        type={type}
+        inputMode={type === "email" ? "email" : type === "tel" ? "tel" : type === "url" ? "url" : undefined}
+        autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
         className="h-10 rounded-xl text-sm"
       />
@@ -99,36 +107,91 @@ function Field({
   );
 }
 
+const draftKey = (userId: string) => `nqai_cv_draft_${userId}`;
+
+function loadDraft(userId: string): CvData | null {
+  try {
+    // A guest who then logs in keeps the CV they were building.
+    const raw =
+      localStorage.getItem(draftKey(userId)) ??
+      (isGuestUserId(userId) ? null : localStorage.getItem(draftKey(GUEST_USER_ID)));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { data?: unknown };
+    return parsed.data ? normalizeCv(parsed.data) : null;
+  } catch {
+    return null;
+  }
+}
+
 function CvBuilder({ userId }: { userId: string }) {
   const { lang, t } = useLanguage();
   const [saved, setSaved] = useState<CvRecord[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [data, setData] = useState<CvData>(emptyCv());
-  const [busy, setBusy] = useState<"save" | "ai" | "photo" | null>(null);
+  // Restore the on-device draft: a refresh/navigation used to wipe a
+  // guest's whole CV (guests cannot save to the cloud).
+  const [data, setData] = useState<CvData>(() => loadDraft(userId) ?? emptyCv());
+  const [busy, setBusy] = useState<"save" | "ai" | "photo" | "pdf" | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
+  const touchedRef = useRef(loadDraft(userId) !== null);
+  const savedSnapshotRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey(userId), JSON.stringify({ data }));
+      } catch {
+        /* storage full/blocked: cloud save + download still work */
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [data, userId]);
+
+  const isDirty = () =>
+    touchedRef.current &&
+    JSON.stringify(data) !== savedSnapshotRef.current &&
+    JSON.stringify(data) !== JSON.stringify(emptyCv());
+
+  const confirmDiscard = () =>
+    !isDirty() || window.confirm("Unsaved changes hain — woh khatam ho jayenge. Aage badhein?");
 
   useEffect(() => {
     if (isGuestUserId(userId)) return;
-    void listCvs(userId).then((rows) => {
-      setSaved(rows);
-      if (rows[0]) {
-        setActiveId(rows[0].id);
-        setData(rows[0].data);
-      }
-    });
+    let cancelled = false;
+    void listCvs(userId)
+      .then((rows) => {
+        if (cancelled) return;
+        setSaved(rows);
+        // Never overwrite typing/draft that happened while loading.
+        if (rows[0] && !touchedRef.current) {
+          setActiveId(rows[0].id);
+          setData(rows[0].data);
+          savedSnapshotRef.current = JSON.stringify(rows[0].data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Saved CVs load nahi hue — internet check kar ke page dobara kholein");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   const html = useMemo(() => renderCvHtml(data), [data]);
 
   function set<K extends keyof CvData>(key: K, value: CvData[K]) {
+    touchedRef.current = true;
     setData((prev) => ({ ...prev, [key]: value }));
   }
 
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
       toast.error("Sirf image file chunein");
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      toast.error("Photo 30MB se choti honi chahiye");
       return;
     }
     setBusy("photo");
@@ -144,9 +207,11 @@ function CvBuilder({ userId }: { userId: string }) {
 
   async function handleSave() {
     if (isGuestUserId(userId)) { toast.error("Save karne ke liye login karo — download guest mein bhi ho jata hai"); return; }
+    if (!data.name.trim()) { toast.error("Pehle apna naam likhein"); return; }
     setBusy("save");
     try {
       const id = await saveCv(userId, activeId, data);
+      savedSnapshotRef.current = JSON.stringify(data);
       setActiveId(id);
       setSaved(await listCvs(userId));
       toast.success("CV saved — you can update it anytime");
@@ -162,11 +227,19 @@ function CvBuilder({ userId }: { userId: string }) {
     setBusy("ai");
     try {
       const result = await polishCv(data, lang);
+      touchedRef.current = true;
       setData((prev) => ({
         ...prev,
         summary: result.summary || prev.summary,
         experience:
-          result.experience && result.experience.length ? result.experience : prev.experience,
+          result.experience && result.experience.length
+            ? result.experience.map((row, index) => ({
+                role: row.role || prev.experience[index]?.role || "",
+                company: row.company || prev.experience[index]?.company || "",
+                period: row.period || prev.experience[index]?.period || "",
+                points: row.points || prev.experience[index]?.points || "",
+              }))
+            : prev.experience,
       }));
       toast.success("AI ne CV behtar kar diya — Save karna na bhoolein");
     } catch (error) {
@@ -177,12 +250,20 @@ function CvBuilder({ userId }: { userId: string }) {
   }
 
   async function handleDelete(id: string) {
-    await deleteCv(id);
-    const rows = await listCvs(userId);
-    setSaved(rows);
-    if (activeId === id) {
-      setActiveId(rows[0]?.id ?? null);
-      setData(rows[0]?.data ?? emptyCv());
+    if (!window.confirm("Ye saved CV delete kar dein?")) return;
+    try {
+      await deleteCv(id);
+      const rows = await listCvs(userId);
+      setSaved(rows);
+      if (activeId === id) {
+        setActiveId(rows[0]?.id ?? null);
+        setData(rows[0]?.data ?? emptyCv());
+        savedSnapshotRef.current = rows[0] ? JSON.stringify(rows[0].data) : null;
+        touchedRef.current = false;
+      }
+      toast.success("CV delete ho gaya");
+    } catch {
+      toast.error("CV delete nahi hua — dobara try karein");
     }
   }
 
@@ -202,8 +283,11 @@ function CvBuilder({ userId }: { userId: string }) {
             >
               <button
                 onClick={() => {
+                  if (item.id === activeId || !confirmDiscard()) return;
                   setActiveId(item.id);
                   setData(item.data);
+                  savedSnapshotRef.current = JSON.stringify(item.data);
+                  touchedRef.current = false;
                 }}
               >
                 {item.title.slice(0, 24)}
@@ -218,8 +302,11 @@ function CvBuilder({ userId }: { userId: string }) {
             size="sm"
             className="h-8 gap-1 rounded-full text-xs"
             onClick={() => {
+              if (!confirmDiscard()) return;
               setActiveId(null);
               setData(emptyCv());
+              savedSnapshotRef.current = null;
+              touchedRef.current = false;
             }}
           >
             <Plus className="h-3.5 w-3.5" /> {t("newCv")}
@@ -277,12 +364,12 @@ function CvBuilder({ userId }: { userId: string }) {
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
-             <Field label={t("fullName")} value={data.name} onChange={(v) => set("name", v)} placeholder="Ali Ahmad" />
+             <Field label={t("fullName")} autoComplete="name" value={data.name} onChange={(v) => set("name", v)} placeholder="Ali Ahmad" />
              <Field label={t("roleTitle")} value={data.role} onChange={(v) => set("role", v)} placeholder="Graphic Designer" />
-            <Field label="Email" value={data.email} onChange={(v) => set("email", v)} placeholder="ali@gmail.com" />
-             <Field label={t("phone")} value={data.phone} onChange={(v) => set("phone", v)} placeholder="+92 300 1234567" />
+            <Field label="Email" type="email" autoComplete="email" value={data.email} onChange={(v) => set("email", v)} placeholder="ali@gmail.com" />
+             <Field label={t("phone")} type="tel" autoComplete="tel" value={data.phone} onChange={(v) => set("phone", v)} placeholder="+92 300 1234567" />
              <Field label={t("city")} value={data.location} onChange={(v) => set("location", v)} placeholder="Lahore, Pakistan" />
-             <Field label={t("portfolioLink")} value={data.links} onChange={(v) => set("links", v)} />
+             <Field label={t("portfolioLink")} type="url" value={data.links} onChange={(v) => set("links", v)} />
           </div>
 
           <div className="flex items-center gap-2">
@@ -439,6 +526,21 @@ function CvBuilder({ userId }: { userId: string }) {
                   )
                 }
               />
+              {data.education.length > 1 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1 text-[11px] text-muted-foreground"
+                  onClick={() =>
+                    set(
+                      "education",
+                      data.education.filter((_, i) => i !== index),
+                    )
+                  }
+                >
+                   <Trash2 className="h-3 w-3" /> {t("remove")}
+                </Button>
+              )}
             </div>
           ))}
         </div>
@@ -464,10 +566,14 @@ function CvBuilder({ userId }: { userId: string }) {
           <Button
             size="sm"
             className="btn-green h-10 flex-1 gap-1.5 rounded-xl text-xs sm:flex-none"
+            disabled={busy === "pdf"}
             onClick={() => {
+              if (!data.name.trim()) { toast.error("Pehle apna naam likhein"); return; }
+              setBusy("pdf");
               void downloadCvPdf(data)
                 .then(() => showRewardAd())
-                .catch(() => toast.error("Couldn't create PDF"));
+                .catch(() => toast.error("Couldn't create PDF"))
+                .finally(() => setBusy(null));
             }}
           >
              <FileDown className="h-4 w-4" /> {t("downloadPdf")}
@@ -503,7 +609,10 @@ function CvBuilder({ userId }: { userId: string }) {
             size="sm"
             variant="ghost"
             className="h-10 flex-1 gap-1.5 rounded-xl text-xs sm:flex-none"
-            onClick={() => downloadCvHtml(data)}
+            onClick={() => {
+              if (!data.name.trim()) { toast.error("Pehle apna naam likhein"); return; }
+              downloadCvHtml(data);
+            }}
           >
             <FileText className="h-4 w-4" /> HTML
           </Button>

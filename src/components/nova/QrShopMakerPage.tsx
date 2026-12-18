@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { compressToJpeg } from "@/lib/image-compress";
 import {
   isMenuShop,
+  isValidEmail,
   MAX_CATEGORIES,
   MAX_ITEMS_PER_CATEGORY,
   MENU_CURRENCIES,
@@ -41,6 +42,7 @@ import {
   SHOP_TYPES,
   shopDefaultCategories,
   shopTypeConfig,
+  whatsappLink,
   type MenuCurrency,
   type MenuThemeId,
   type ShopTypeId,
@@ -227,6 +229,7 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
 
   const pickLogo = async (file: File | undefined) => {
     if (!file) return;
+    if (isGuestUserId(userId)) { toast.error(text.loginNeeded); return; }
     setLogo({ state: "busy" });
     try {
       setLogo({ state: "own", url: await uploadImage(file, 600) });
@@ -239,6 +242,7 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
   const pickPhoto = async (file: File | undefined) => {
     const target = photoTarget.current;
     if (!file || !target) return;
+    if (isGuestUserId(userId)) { toast.error(text.loginNeeded); return; }
     setItem(target.catId, target.itemId, { photoBusy: true });
     try {
       const url = await uploadImage(file, 800);
@@ -279,7 +283,15 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
   };
 
   const submit = () => {
-    if (isGuestUserId(userId)) { toast.error("Publish karne ke liye login karo — design guest mein ban jata hai"); return; }
+    if (isGuestUserId(userId)) { toast.error(text.loginNeeded); return; }
+    if (form.whatsapp.trim() && !whatsappLink(form.whatsapp, form.name)) {
+      toast.error(text.whatsappInvalid);
+      return;
+    }
+    if (form.email.trim() && !isValidEmail(form.email)) {
+      toast.error(text.emailInvalid);
+      return;
+    }
     const problems = menuProblems(menu);
     if (problems.includes("name")) {
       toast.error(words.nameNeeded);
@@ -326,8 +338,15 @@ export function QrShopMakerPage({ userId }: { userId: string }) {
                     variant="outline"
                     aria-label={text.copyLink}
                     onClick={() => {
-                      void navigator.clipboard?.writeText(link);
-                      toast.success(text.copied);
+                      void (async () => {
+                        try {
+                          if (!navigator.clipboard) throw new Error("clipboard unavailable");
+                          await navigator.clipboard.writeText(link);
+                          toast.success(text.copied);
+                        } catch {
+                          toast.error(text.copyFailed);
+                        }
+                      })();
                     }}
                   >
                     <Copy className="h-4 w-4" />

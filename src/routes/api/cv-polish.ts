@@ -27,8 +27,11 @@ export const Route = createFileRoute("/api/cv-polish")({
         const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
         if (!token || !await userFromRequest(request)) return new Response("Unauthorized", { status: 401 });
 
-        const body = (await request.json()) as Body;
-        if (!body.data) return new Response("CV data is required", { status: 400 });
+        const body = (await request.json().catch(() => null)) as Body | null;
+        if (!body?.data || typeof body.data !== "object") return new Response("CV data is required", { status: 400 });
+        const prompt = JSON.stringify(body.data);
+        // Truncating mid-JSON silently dropped the tail of long CVs.
+        if (prompt.length > 12_000) return new Response("CV bohat lamba hai — kuch kam kar ke try karein", { status: 413 });
 
         try {
           const { text } = await generateText({
@@ -36,11 +39,27 @@ export const Route = createFileRoute("/api/cv-polish")({
             maxRetries: 0,
             abortSignal: request.signal,
             system: `${SYSTEM}\nSelected language: ${LANGUAGE_NAMES[validLang(body.lang)]}. All generated prose must use this language.`,
-            prompt: JSON.stringify(body.data).slice(0, 12_000),
+            prompt,
           });
           const json = text.match(/\{[\s\S]*\}/)?.[0];
           if (!json) return new Response("AI ne sahi jawab nahi diya", { status: 502 });
-          return new Response(json, { headers: { "Content-Type": "application/json" } });
+          // Never forward raw AI JSON: malformed rows crashed the CV preview.
+          let parsed: { summary?: unknown; experience?: unknown };
+          try { parsed = JSON.parse(json) as typeof parsed; } catch {
+            return new Response("AI ne sahi jawab nahi diya", { status: 502 });
+          }
+          const str = (v: unknown) => (typeof v === "string" ? v : "");
+          const experience = Array.isArray(parsed.experience)
+            ? parsed.experience
+                .filter((item) => item && typeof item === "object")
+                .map((item) => {
+                  const row = item as Record<string, unknown>;
+                  return { role: str(row["role"]), company: str(row["company"]), period: str(row["period"]), points: str(row["points"]) };
+                })
+            : [];
+          const summary = str(parsed.summary);
+          if (!summary && !experience.length) return new Response("AI ne sahi jawab nahi diya", { status: 502 });
+          return Response.json({ summary, experience });
         } catch (error) {
           const message = error instanceof Error ? error.message : "AI ruk gaya";
           const credits = /402|Payment Required|credits/i.test(message);

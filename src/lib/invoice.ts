@@ -9,7 +9,12 @@ import {
   type MenuCurrency,
   type MenuThemeId,
 } from "./qr-menu";
-import { normalizePhone, parsePrice, type OrderCountryCode } from "./whatsapp-order";
+import {
+  ORDER_COUNTRIES,
+  normalizePhone,
+  parsePrice,
+  type OrderCountryCode,
+} from "./whatsapp-order";
 
 export { MENU_CURRENCIES, MENU_THEMES };
 export type InvoiceCurrency = MenuCurrency;
@@ -47,8 +52,18 @@ const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "";
 const cleanMultiline = (v: unknown, max: number) =>
   typeof v === "string" ? v.trim().slice(0, max) : "";
-const dateOr = (v: unknown) =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : "";
+const dateOr = (v: unknown) => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return "";
+  const value = v.trim();
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day!));
+  // Reject impossible dates (2026-02-31) that Date would roll over.
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month! - 1 &&
+    date.getUTCDate() === day
+    ? value
+    : "";
+};
 
 export function todayIso(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -90,7 +105,9 @@ export function normalizeInvoice(input: InvoiceInput | null | undefined): Invoic
       : {}),
     ...(clean(input?.customerName, 80) ? { customerName: clean(input?.customerName, 80) } : {}),
     ...(clean(input?.customerPhone, 24) ? { customerPhone: clean(input?.customerPhone, 24) } : {}),
-    country: (input?.country as OrderCountryCode) || "971",
+    country: ORDER_COUNTRIES.some((c) => c.code === input?.country)
+      ? (input!.country as OrderCountryCode)
+      : "971",
     number: clean(input?.number, 30) || "INV-001",
     date: dateOr(input?.date) || todayIso(),
     ...(dateOr(input?.dueDate) ? { dueDate: dateOr(input?.dueDate) } : {}),
@@ -106,11 +123,29 @@ export function normalizeInvoice(input: InvoiceInput | null | undefined): Invoic
   };
 }
 
-/** Publishable/downloadable invoice needs a business name and one item. */
-export function invoiceProblems(invoice: Invoice): ("businessName" | "items")[] {
-  const problems: ("businessName" | "items")[] = [];
+/** Publishable/downloadable invoice needs a business name, one item, valid
+ * amounts (no garbage/blank qty or rate, no >100% discount/VAT) and a due
+ * date that is not before the invoice date. A rate of "0" (free item) is OK. */
+export function invoiceProblems(
+  invoice: Invoice,
+): ("businessName" | "items" | "amounts" | "dates")[] {
+  const problems: ("businessName" | "items" | "amounts" | "dates")[] = [];
   if (invoice.businessName.length < 2) problems.push("businessName");
   if (invoice.items.length === 0) problems.push("items");
+  const optionalBad = (v: string) => v.trim() !== "" && parsePrice(v) === null;
+  const amountsBad =
+    invoice.items.some((item) => {
+      const qty = parsePrice(item.qty);
+      return qty === null || qty <= 0 || parsePrice(item.rate) === null;
+    }) ||
+    optionalBad(invoice.discountValue) ||
+    optionalBad(invoice.vatPercent) ||
+    optionalBad(invoice.delivery) ||
+    optionalBad(invoice.paid) ||
+    (invoice.discountType === "percent" && (parsePrice(invoice.discountValue) ?? 0) > 100) ||
+    (parsePrice(invoice.vatPercent) ?? 0) > 100;
+  if (amountsBad) problems.push("amounts");
+  if (invoice.dueDate && invoice.dueDate < invoice.date) problems.push("dates");
   return problems;
 }
 

@@ -445,4 +445,10 @@
   --tpl-soft: color-mix(in oklab, var(--tpl-accent) 11%, oklch(1 0 0));
   --tpl-dark: color-mix(in oklab, var(--tpl-accent) 30%, oklch(0.17 0.02 260));
   --tpl-on-dark: oklch(0.97 0.005 260);
+  /* Long single-word name/work (up to 80 chars) must wrap inside the
+     fixed-width design instead of overflowing/clipping. Inherited. */
+  overflow-wrap: anywhere;
+}
+.tpl :where(h1, h2, h3, h4, h5, h6, p, span) {
+  overflow-wrap: anywhere;
 }

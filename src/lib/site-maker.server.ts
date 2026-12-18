@@ -164,20 +164,32 @@ export async function makeSite(request: Request | undefined, supabase: SupabaseC
     supabase.from("artifacts").insert({ user_id: userId, kind: "website", title: name, content }).select("id").single(),
     supabase.from("memories").insert({ user_id: userId, prompt: `${name}: ${summary}`, project_type: "website", code: html, summary, blueprint: { name, summary } }).select("id").single(),
   ]);
-  if (artifact.error || memory.error || !memory.data) return { saved: false as const };
+  if (artifact.error || memory.error || !artifact.data || !memory.data) {
+    // Roll back whichever half landed, or a retry duplicates the site and
+    // an orphan draft shows up in Builds with no matching memory.
+    if (artifact.data) await supabase.from("artifacts").delete().eq("id", artifact.data.id).eq("user_id", userId);
+    if (memory.data) await supabase.from("memories").delete().eq("id", memory.data.id).eq("user_id", userId);
+    return { saved: false as const };
+  }
   try {
     const { r2 } = await import("./r2.server");
     const { client, base } = r2();
     await client.fetch(`${base}/builds/${userId}/${artifact.data.id}.html`, { method: "PUT", body: html, headers: { "content-type": "text/html; charset=utf-8" } });
   } catch { console.warn("[site-maker] file copy failed"); }
-  if (request) {
-    const { scheduleHeavyMirror } = await import("./heavy-mirror.server");
-    scheduleHeavyMirror(request, supabase, userId, { table: "memories", operation: "upsert", ids: [memory.data.id] });
-  }
-  const { saveToLibrary } = await import("./website-library.server");
-  await saveToLibrary({
-    memoryId: memory.data.id, userId, name, summary, request: `${input.siteType} website`, html, fromLibraryId,
-    siteType: input.siteType, origin: input.mode === "own" ? "user_design" : "maker", design,
-  });
+  // The site is already saved above: mirror/library failures must not be
+  // reported as "failed", or the user retries and creates a duplicate.
+  try {
+    if (request) {
+      const { scheduleHeavyMirror } = await import("./heavy-mirror.server");
+      scheduleHeavyMirror(request, supabase, userId, { table: "memories", operation: "upsert", ids: [memory.data.id] });
+    }
+  } catch { console.warn("[site-maker] mirror scheduling failed"); }
+  try {
+    const { saveToLibrary } = await import("./website-library.server");
+    await saveToLibrary({
+      memoryId: memory.data.id, userId, name, summary, request: `${input.siteType} website`, html, fromLibraryId,
+      siteType: input.siteType, origin: input.mode === "own" ? "user_design" : "maker", design,
+    });
+  } catch { console.warn("[site-maker] library save failed"); }
   return { saved: true as const, memoryId: memory.data.id as string, html, photos: counts, reusedDesign: fromLibraryId !== null };
 }

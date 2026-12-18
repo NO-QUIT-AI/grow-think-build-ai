@@ -128,10 +128,18 @@ export interface ShadowEllipse {
   ry: number;
 }
 
+/** Bounds of a horizontally flipped cut-out: left/right mirror, so an
+ *  off-centre person keeps their shadow / auto-fit centre under them. */
+export function mirroredBounds(bounds: AlphaBounds | null): AlphaBounds | null {
+  if (!bounds) return null;
+  return { left: 1 - bounds.right, right: 1 - bounds.left, top: bounds.top, bottom: bounds.bottom };
+}
+
 /**
  * Soft ground shadow under the person's feet for a placed cut-out rect.
  * Follows drag/scale automatically because it derives from the placed
- * rect and the cut-out's visible bounds (flip does not change it).
+ * rect and the cut-out's visible bounds. Pass mirroredBounds(bounds)
+ * when the cut-out is flipped.
  */
 export function shadowEllipse(
   placed: { x: number; y: number; width: number; height: number },
