@@ -14,15 +14,13 @@ import {
   MAX_DURATION_S,
   clampExportEnd,
   coverRect,
-  drawDesk,
-  drawOffice,
   drawSolid,
   exportSize720,
-  maskToRgba,
+  maskToRgbaWithBounds,
+  validatePhoto,
   validateVideo,
   personGrade,
   bgBlurPx,
-  personBounds,
   contactShadow,
   type BgChoice,
 } from "@/lib/video-background-changer";
@@ -76,12 +74,17 @@ function loadSegmenter(): Promise<Segmenter> {
       };
     };
     const fileset = await vision.FilesetResolver.forVisionTasks(`${TASKS_CDN}/wasm`);
-    return vision.ImageSegmenter.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+    const opts = (delegate: string) => ({
+      baseOptions: { modelAssetPath: MODEL_URL, delegate },
       runningMode: "VIDEO",
       outputCategoryMask: true,
       outputConfidenceMasks: true,
     });
+    try {
+      return await vision.ImageSegmenter.createFromOptions(fileset, opts("GPU"));
+    } catch {
+      return vision.ImageSegmenter.createFromOptions(fileset, opts("CPU"));
+    }
   })().catch((e) => {
     segmenterPromise = null;
     throw e;
@@ -113,12 +116,15 @@ function VideoBackgroundChangerPage() {
   const rafRef = useRef(0);
   const cancelRef = useRef(false);
   const lastTsRef = useRef(-1);
+  const lastFrameTimeRef = useRef(-1);
+  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const personCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const maskBufRef = useRef<Uint8ClampedArray<ArrayBuffer> | undefined>(undefined);
+  const bgCacheRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
 
   useEffect(() => () => {
     cancelAnimationFrame(rafRef.current);
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-    if (customUrl) URL.revokeObjectURL(customUrl);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    cancelRef.current = true;
   }, []);
 
   async function ensureModel() {
@@ -136,31 +142,49 @@ function VideoBackgroundChangerPage() {
     }
   }
 
+  // Photo backgrounds are static: pre-render blur+vignette once per
+  // choice/size instead of a full-frame blur filter every frame.
+  function photoBgCanvas(choice: BgChoice, img: HTMLImageElement, w: number, h: number) {
+    const key = `${choice}:${img.src.slice(-24)}:${w}x${h}`;
+    if (bgCacheRef.current?.key === key) return bgCacheRef.current.canvas;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const cx = c.getContext("2d");
+    if (!cx) return c;
+    const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
+    cx.save();
+    cx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98) contrast(1.0) brightness(0.99)`;
+    cx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
+    cx.restore();
+    const vg = cx.createLinearGradient(0, 0, 0, h);
+    vg.addColorStop(0, "rgba(255,255,255,0.04)");
+    vg.addColorStop(1, "rgba(0,0,0,0.16)");
+    cx.fillStyle = vg;
+    cx.fillRect(0, 0, w, h);
+    bgCacheRef.current = { key, canvas: c };
+    return c;
+  }
+
   function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, video: HTMLVideoElement) {
     const choice = bgRef.current;
     if (choice === "office" || choice === "desk") {
       let img = bgImgRef.current[choice];
       if (!img) {
         img = new Image();
-        img.onload = () => void renderStillFrame();
+        img.onload = () => { bgCacheRef.current = null; void renderStillFrame(); };
         bgImgRef.current[choice] = img;
         void import("@/lib/bg-images").then((m) => {
           img!.src = choice === "office" ? m.OFFICE_BG : m.DESK_BG;
         });
       }
       if (img.complete && img.naturalWidth) {
-        const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
-        ctx.save();
-        ctx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98) contrast(1.0) brightness(0.99)`;
-        ctx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
-        ctx.restore();
-        const vg = ctx.createLinearGradient(0, 0, 0, h);
-        vg.addColorStop(0, "rgba(255,255,255,0.04)");
-        vg.addColorStop(1, "rgba(0,0,0,0.16)");
-        ctx.fillStyle = vg;
-        ctx.fillRect(0, 0, w, h);
-      } else if (choice === "office") drawOffice(ctx, w, h);
-      else drawDesk(ctx, w, h);
+        ctx.drawImage(photoBgCanvas(choice, img, w, h), 0, 0);
+      } else {
+        // Neutral gradient while the HD photo loads — no cartoon flash.
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "#334155"); g.addColorStop(1, "#0f172a");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      }
     }
     else if (choice === "blur") {
       ctx.save();
@@ -169,13 +193,12 @@ function VideoBackgroundChangerPage() {
       ctx.drawImage(video, r.x - w * 0.04, r.y - h * 0.04, r.width, r.height);
       ctx.restore();
     } else if (choice === "custom" && customImgRef.current) {
-      const img = customImgRef.current;
-      const r = coverRect(img.naturalWidth, img.naturalHeight, w * 1.03, h * 1.03);
-      ctx.save();
-      ctx.filter = `blur(${bgBlurPx(choice, w)}px) saturate(0.98)`;
-      ctx.drawImage(img, r.x - w * 0.015, r.y - h * 0.015, r.width, r.height);
-      ctx.restore();
-    } else if (choice === "custom") drawOffice(ctx, w, h);
+      ctx.drawImage(photoBgCanvas(choice, customImgRef.current, w, h), 0, 0);
+    } else if (choice === "custom") {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#334155"); g.addColorStop(1, "#0f172a");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }
     else drawSolid(ctx, w, h, choice);
   }
 
@@ -199,17 +222,19 @@ function VideoBackgroundChangerPage() {
     const mh = mask?.height ?? cat?.height ?? 0;
     if (!mw || !mh) return;
     const rawMask = mask ? mask.getAsFloat32Array() : cat!.getAsUint8Array();
-    const rgba = maskToRgba(rawMask, mask ? "confidence" : "category");
-    const maskCanvas = document.createElement("canvas");
-    maskCanvas.width = mw;
-    maskCanvas.height = mh;
+    const { rgba, bounds } = maskToRgbaWithBounds(rawMask, mw, mh, mask ? "confidence" : "category", maskBufRef.current);
+    maskBufRef.current = rgba;
+    const maskCanvas = maskCanvasRef.current ?? document.createElement("canvas");
+    maskCanvasRef.current = maskCanvas;
+    if (maskCanvas.width !== mw || maskCanvas.height !== mh) { maskCanvas.width = mw; maskCanvas.height = mh; }
     const mctx = maskCanvas.getContext("2d");
     if (!mctx) return;
     mctx.putImageData(new ImageData(rgba, mw, mh), 0, 0);
 
-    const person = document.createElement("canvas");
-    person.width = w;
-    person.height = h;
+    const person = personCanvasRef.current ?? document.createElement("canvas");
+    personCanvasRef.current = person;
+    if (person.width !== w || person.height !== h) { person.width = w; person.height = h; }
+    else person.getContext("2d")?.clearRect(0, 0, w, h);
     const pctx = person.getContext("2d");
     if (!pctx) return;
     pctx.imageSmoothingEnabled = true;
@@ -228,7 +253,6 @@ function VideoBackgroundChangerPage() {
 
     const photoBg = bgRef.current === "office" || bgRef.current === "desk" || bgRef.current === "custom";
     if (photoBg) {
-      const bounds = personBounds(rawMask, mw, mh, mask ? "confidence" : "category");
       // Contact shadow: soft dark pool under the person grounds them in the room.
       if (bounds) {
         const sh = contactShadow(bounds, w, h);
@@ -279,10 +303,7 @@ function VideoBackgroundChangerPage() {
     const ts = Math.max(performance.now(), lastTsRef.current + 1);
     lastTsRef.current = ts;
     try {
-      seg.segmentForVideo(video, ts, (r) => {
-        composite(r);
-        r.close?.();
-      });
+      seg.segmentForVideo(video, ts, (r) => { composite(r); closeResult(r); });
     } catch {
       /* play loop will retry */
     }
@@ -298,23 +319,24 @@ function VideoBackgroundChangerPage() {
     const tick = () => {
       const video = videoRef.current;
       const seg = segmenterRef.current;
-      if (video && seg && video.readyState >= 2 && !video.paused && !video.ended) {
-        const ts = performance.now();
-        if (ts > lastTsRef.current) {
-          lastTsRef.current = ts;
-          try {
-            seg.segmentForVideo(video, ts, (r) => {
-              composite(r);
-              r.close?.();
-            });
-          } catch {
-            /* next frame retries */
-          }
-        }
+      if (!video || video.paused || video.ended) return; // onPlay restarts
+      if (seg && video.readyState >= 2 && video.currentTime !== lastFrameTimeRef.current) {
+        lastFrameTimeRef.current = video.currentTime;
+        const ts = Math.max(performance.now(), lastTsRef.current + 1);
+        lastTsRef.current = ts;
+        try {
+          seg.segmentForVideo(video, ts, (r) => { composite(r); closeResult(r); });
+        } catch { /* next frame retries */ }
       }
       rafRef.current = requestAnimationFrame(tick);
     };
     tick();
+  }
+
+  function closeResult(r: SegmentResult) {
+    r.categoryMask?.close?.();
+    r.confidenceMasks?.forEach((m) => m.close?.());
+    r.close?.();
   }
 
   function onPick(file: File | undefined) {
@@ -330,15 +352,19 @@ function VideoBackgroundChangerPage() {
 
   function onPickPhoto(file: File | undefined) {
     if (!file) return;
-    if (customUrl) URL.revokeObjectURL(customUrl);
+    const verdict = validatePhoto(file);
+    if (verdict !== "ok") { toast.error(verdict === "too-big" ? text.tooBig : text.notVideo); return; }
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
+      if (customUrl) URL.revokeObjectURL(customUrl);
       customImgRef.current = img;
+      bgCacheRef.current = null;
+      setCustomUrl(url);
       setBg("custom");
     };
+    img.onerror = () => { URL.revokeObjectURL(url); toast.error(text.failed); };
     img.src = url;
-    setCustomUrl(url);
   }
 
   async function exportVideo() {
@@ -372,6 +398,7 @@ function VideoBackgroundChangerPage() {
     setExporting(true);
     setProgress(0);
     cancelRef.current = false;
+    const wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
     try {
       video.pause();
       video.currentTime = 0;
@@ -384,8 +411,10 @@ function VideoBackgroundChangerPage() {
       recorder.start(250);
       await video.play();
       await new Promise<void>((resolve) => {
+        let lastPct = -1;
         const check = () => {
-          setProgress(endAt ? Math.min(100, Math.round((video.currentTime / endAt) * 100)) : 0);
+          const pct = endAt ? Math.min(100, Math.round((video.currentTime / endAt) * 100)) : 0;
+          if (pct !== lastPct) { lastPct = pct; setProgress(pct); }
           if (cancelRef.current || video.ended || video.currentTime >= endAt) return resolve();
           requestAnimationFrame(check);
         };
@@ -406,6 +435,7 @@ function VideoBackgroundChangerPage() {
     } catch {
       toast.error(text.failed);
     } finally {
+      void wakeLock?.release().catch(() => undefined);
       setExporting(false);
       setProgress(0);
     }
@@ -428,7 +458,7 @@ function VideoBackgroundChangerPage() {
           <Upload className="h-6 w-6 text-primary" />
           <span className="font-medium">{videoUrl ? text.change : text.choose}</span>
           {fileName ? <span className="max-w-full truncate text-xs text-muted-foreground">{fileName}</span> : null}
-          <input type="file" accept="video/*" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} />
+          <input type="file" accept="video/*" className="hidden" disabled={exporting} onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
 
         {videoUrl ? (
@@ -436,14 +466,14 @@ function VideoBackgroundChangerPage() {
             {modelState === "loading" ? <p className="text-sm text-muted-foreground">{text.loadingModel}</p> : null}
             {modelState === "ready" ? <p className="text-sm text-muted-foreground">{text.ready}</p> : null}
 
-            <div className="relative overflow-hidden rounded-2xl bg-black">
-              <canvas ref={canvasRef} className="max-h-[60vh] w-full" />
+            <div className="overflow-hidden rounded-2xl bg-black">
+              <canvas ref={canvasRef} className="mx-auto block h-auto max-h-[60vh] w-auto max-w-full" />
               <video
                 ref={videoRef}
                 src={videoUrl}
                 controls
                 playsInline
-                className="absolute inset-x-0 bottom-0 h-14 w-full opacity-90"
+                className="h-14 w-full"
                 onLoadedMetadata={(e) => {
                   const v = e.currentTarget;
                   setDuration(v.duration || 0);
@@ -475,6 +505,7 @@ function VideoBackgroundChangerPage() {
                     type="button"
                     variant={bg === choice ? "default" : "outline"}
                     size="sm"
+                    disabled={exporting}
                     onClick={() => setBg(choice)}
                   >
                     {labels[choice]}
@@ -484,7 +515,7 @@ function VideoBackgroundChangerPage() {
               <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                 <ImageIcon className="h-4 w-4 text-primary" />
                 {text.choosePhoto}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => onPickPhoto(e.target.files?.[0])} />
+                <input type="file" accept="image/*" className="hidden" disabled={exporting} onChange={(e) => { onPickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
               <p className="text-xs leading-relaxed text-muted-foreground">{text.honestNote}</p>
             </div>

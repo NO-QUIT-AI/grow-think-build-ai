@@ -36,9 +36,9 @@ export function transcriptToCues(transcript: string, durationS: number, maxWords
   return chunks.map((text) => {
     const span = Math.max(0.8, (usable * text.split(" ").length) / totalWords);
     const start = Math.min(cursor, Math.max(0, durationS - 0.4));
-    const end = Math.min(durationS, start + span);
+    const end = Math.min(durationS, Math.max(start + 0.3, start + span));
     cursor = end;
-    return { id: newCueId(), start: round2(start), end: round2(Math.max(end, start + 0.3)), text };
+    return { id: newCueId(), start: round2(start), end: round2(end), text };
   });
 }
 
@@ -47,7 +47,12 @@ function round2(n: number): number {
 }
 
 export function activeCue(cues: CaptionCue[], timeS: number): CaptionCue | null {
-  return cues.find((c) => timeS >= c.start && timeS < c.end) ?? null;
+  // Latest-starting active cue wins when cues overlap (user-edited timings).
+  let best: CaptionCue | null = null;
+  for (const c of cues) {
+    if (timeS >= c.start && timeS < c.end && (!best || c.start >= best.start)) best = c;
+  }
+  return best;
 }
 
 export function sortCues(cues: CaptionCue[]): CaptionCue[] {
@@ -56,18 +61,18 @@ export function sortCues(cues: CaptionCue[]): CaptionCue[] {
 
 /** Clamp a cue into [0, duration] and keep end after start. */
 export function clampCue(cue: CaptionCue, durationS: number): CaptionCue {
-  const max = durationS > 0 ? durationS : Math.max(cue.end, 1);
-  const start = Math.min(Math.max(0, cue.start || 0), Math.max(0, max - 0.3));
-  const end = Math.min(Math.max(start + 0.3, cue.end || start + 0.3), max);
+  const max = Number.isFinite(durationS) && durationS > 0 ? durationS : Math.max(cue.end || 0, 1);
+  const start = Math.min(Math.max(0, Number.isFinite(cue.start) ? cue.start : 0), Math.max(0, max - 0.3));
+  const end = Math.min(Math.max(start + 0.3, Number.isFinite(cue.end) ? cue.end : start + 0.3), max);
   return { ...cue, start: round2(start), end: round2(end), text: cue.text.trim() };
 }
 
 export function formatTimestamp(seconds: number, vtt = false): string {
-  const s = Math.max(0, seconds || 0);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = Math.floor(s % 60);
-  const ms = Math.round((s - Math.floor(s)) * 1000);
+  const totalMs = Math.round(Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 1000);
+  const h = Math.floor(totalMs / 3600000);
+  const m = Math.floor((totalMs % 3600000) / 60000);
+  const sec = Math.floor((totalMs % 60000) / 1000);
+  const ms = totalMs % 1000;
   const sep = vtt ? "." : ",";
   const pad = (n: number, w = 2) => String(n).padStart(w, "0");
   return `${pad(h)}:${pad(m)}:${pad(sec)}${sep}${pad(ms, 3)}`;
@@ -90,7 +95,8 @@ export function cuesToVtt(cues: CaptionCue[]): string {
 
 /** Wrap caption text into at most `maxLines` lines of ~`maxChars`. */
 export function wrapCaption(text: string, maxChars = 34, maxLines = 2): string[] {
-  const words = text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const words = text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean)
+    .flatMap((w) => w.length > maxChars ? (w.match(new RegExp(`.{1,${maxChars}}`, "g")) ?? [w]) : [w]);
   if (!words.length) return [];
   const lines: string[] = [];
   let line = "";
@@ -193,6 +199,7 @@ export function extensionForMime(mime: string | null): string {
 }
 
 export function validateVideoFile(file: { type: string; size: number }): "ok" | "not-video" | "too-big" {
+  if (!file.size) return "not-video";
   if (file.size > MAX_VIDEO_BYTES) return "too-big";
   if (file.type && !file.type.startsWith("video/")) return "not-video";
   return "ok";

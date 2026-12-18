@@ -89,3 +89,18 @@ test("file validation rejects non-video and oversize", () => {
   assert.equal(validateVideoFile({ type: "image/png", size: 1000 }), "not-video");
   assert.equal(validateVideoFile({ type: "video/mp4", size: 201 * 1024 * 1024 }), "too-big");
 });
+
+test("polish: timestamp rounding, overlap cue, long word wrap, cue end clamp", () => {
+  assert.equal(formatTimestamp(1.9999), "00:00:02,000");
+  assert.equal(formatTimestamp(59.9996), "00:01:00,000");
+  const cues = [
+    { id: "a", start: 0, end: 5, text: "a" },
+    { id: "b", start: 2, end: 4, text: "b" },
+  ];
+  assert.equal(activeCue(cues, 3)?.id, "b");
+  assert.ok(wrapCaption("x".repeat(50), 20, 3).every((l) => l.length <= 20));
+  for (const c of transcriptToCues("one two three four five six seven eight nine ten", 1)) {
+    assert.ok(c.end <= 1 && c.end > c.start);
+  }
+  assert.equal(validateVideoFile({ type: "video/mp4", size: 0 }), "not-video");
+});

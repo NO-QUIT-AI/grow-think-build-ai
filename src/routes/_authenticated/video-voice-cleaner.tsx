@@ -101,7 +101,8 @@ function VideoVoiceCleanerPage() {
   const [listening, setListening] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [now, setNow] = useState(0);
+  const nowRef = useRef(0);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const graphRef = useRef<AudioGraph | null>(null);
@@ -113,7 +114,7 @@ function VideoVoiceCleanerPage() {
   settingsRef.current = cleanSettings(strength, boost);
 
   const recognitionSupported = typeof window !== "undefined" && getSpeechRecognition() !== null;
-  const currentCue = activeCue(cues, now);
+  const currentCue = cues.find((c) => c.id === activeId) ?? null;
 
   useEffect(() => {
     return () => {
@@ -186,16 +187,24 @@ function VideoVoiceCleanerPage() {
       ctx, highpass, lowShelf, presence, compressor, analyser, gate, makeup, dest,
     };
     graphRef.current = graph;
-    // Noise-gate loop: mute pauses, open fast for speech.
-    const samples = new Float32Array(analyser.fftSize);
+    return graph;
+  }
+
+  // Noise-gate loop runs only while the video plays (battery/CPU on phones).
+  function startGateLoop() {
+    cancelAnimationFrame(gateRafRef.current);
+    const g = graphRef.current;
+    const video = videoRef.current;
+    if (!g || !video) return;
+    const samples = new Float32Array(g.analyser.fftSize);
     const tick = () => {
-      analyser.getFloatTimeDomainData(samples);
+      if (video.paused || video.ended) return; // onPlay restarts
+      g.analyser.getFloatTimeDomainData(samples);
       gateGainRef.current = gateGainStep(gateGainRef.current, rmsOf(samples), settingsRef.current);
-      gate.gain.setTargetAtTime(gateGainRef.current, ctx.currentTime, 0.015);
+      g.gate.gain.setTargetAtTime(gateGainRef.current, g.ctx.currentTime, 0.015);
       gateRafRef.current = requestAnimationFrame(tick);
     };
     tick();
-    return graph;
   }
 
   function onPick(file: File | undefined) {
@@ -208,7 +217,7 @@ function VideoVoiceCleanerPage() {
     setFileName(file.name);
     setCues([]);
     setTranscript("");
-    setNow(0);
+    nowRef.current = 0; setActiveId(null);
   }
 
   function makeCuesFromTranscript() {
@@ -245,7 +254,8 @@ function VideoVoiceCleanerPage() {
         );
       }
     };
-    rec.onerror = () => {
+    rec.onerror = (e?: { error?: string }) => {
+      if (e?.error === "no-speech" || e?.error === "aborted") return;
       setListening(false);
       toast.error(text.autoUnsupported);
     };
@@ -272,6 +282,7 @@ function VideoVoiceCleanerPage() {
 
   function stopAutoCaptions() {
     recognitionRef.current?.stop();
+    videoRef.current?.pause();
     setListening(false);
   }
 
@@ -319,13 +330,14 @@ function VideoVoiceCleanerPage() {
       ...canvas.captureStream(30).getVideoTracks(),
       ...graph.dest.stream.getAudioTracks(),
     ]);
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000, audioBitsPerSecond: 192_000 });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
     setExporting(true);
     setProgress(0);
     cancelExportRef.current = false;
+    const wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
     const wasMuted = video.muted;
     try {
       video.pause();
@@ -343,11 +355,14 @@ function VideoVoiceCleanerPage() {
       });
       recorder.start(250);
       await video.play();
+      startGateLoop();
       await new Promise<void>((resolve) => {
+        let lastPct = -1;
         const frame = () => {
           ctx2d.drawImage(video, 0, 0, width, height);
           drawCaption(ctx2d, width, height, activeCue(cues, video.currentTime));
-          setProgress(duration ? Math.min(100, Math.round((video.currentTime / duration) * 100)) : 0);
+          const pct = duration ? Math.min(100, Math.round((video.currentTime / duration) * 100)) : 0;
+          if (pct !== lastPct) { lastPct = pct; setProgress(pct); }
           if (cancelExportRef.current || video.ended) return resolve();
           requestAnimationFrame(frame);
         };
@@ -368,6 +383,7 @@ function VideoVoiceCleanerPage() {
     } catch {
       toast.error(text.failed);
     } finally {
+      void wakeLock?.release().catch(() => undefined);
       video.muted = wasMuted;
       setExporting(false);
       setProgress(0);
@@ -402,7 +418,8 @@ function VideoVoiceCleanerPage() {
             type="file"
             accept="video/*"
             className="hidden"
-            onChange={(e) => onPick(e.target.files?.[0])}
+            disabled={exporting}
+            onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ""; }}
           />
         </label>
 
@@ -417,14 +434,21 @@ function VideoVoiceCleanerPage() {
                 className="max-h-[60vh] w-full"
                 onLoadedMetadata={(e) => {
                   const v = e.currentTarget;
-                  setDuration(v.duration || 0);
-                  if ((v.duration || 0) > SOFT_DURATION_LIMIT_S) toast(text.tooLong);
+                  const d = Number.isFinite(v.duration) ? v.duration : 0;
+                  setDuration(d);
+                  if (d > SOFT_DURATION_LIMIT_S) toast(text.tooLong);
                 }}
                 onPlay={() => {
                   const g = ensureGraph();
                   void g?.ctx.resume().catch(() => undefined);
+                  startGateLoop();
                 }}
-                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+                onTimeUpdate={(e) => {
+                  const t = e.currentTarget.currentTime;
+                  nowRef.current = t;
+                  const id = activeCue(cues, t)?.id ?? null;
+                  if (id !== activeId) setActiveId(id);
+                }}
               />
               {currentCue ? (
                 <div className="pointer-events-none absolute inset-x-3 bottom-12 flex justify-center">
@@ -572,8 +596,8 @@ function VideoVoiceCleanerPage() {
                     setCues((prev) => [
                       ...prev,
                       clampCue(
-                        { id: newCueId(), start: now, end: now + 2, text: "" },
-                        duration || now + 2,
+                        { id: newCueId(), start: nowRef.current, end: nowRef.current + 2, text: "" },
+                        duration || nowRef.current + 2,
                       ),
                     ])
                   }

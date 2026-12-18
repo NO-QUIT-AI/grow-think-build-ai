@@ -64,3 +64,22 @@ describe("realism", () => {
     expect(personBounds(new Float32Array(4), 2, 2, "confidence")).toBeNull();
   });
 });
+
+import { maskToRgbaWithBounds, validatePhoto } from "./video-background-changer";
+describe("polish", () => {
+  test("single-pass mask+bounds reuses buffer", () => {
+    const m = new Float32Array(16); m[5]=m[6]=0.9;
+    const a = maskToRgbaWithBounds(m,4,4,"confidence");
+    expect(a.bounds?.x0).toBe(0.25); expect(a.rgba[5*4+3]).toBe(255);
+    const b = maskToRgbaWithBounds(m,4,4,"confidence",a.rgba);
+    expect(b.rgba).toBe(a.rgba);
+    expect(maskToRgbaWithBounds(new Float32Array(4),2,2,"confidence").bounds).toBeNull();
+  });
+  test("photo validation + infinity duration", () => {
+    expect(validatePhoto({type:"image/png",size:10})).toBe("ok");
+    expect(validatePhoto({type:"video/mp4",size:10})).toBe("not-image");
+    expect(validatePhoto({type:"image/png",size:26*1024*1024})).toBe("too-big");
+    expect(clampExportEnd(Infinity)).toBe(30);
+    expect(validateVideo({type:"video/mp4",size:0})).toBe("not-video");
+  });
+});

@@ -11,6 +11,7 @@ export type BgChoice = "office" | "desk" | "blur" | "white" | "black" | "green" 
 export const BG_CHOICES: BgChoice[] = ["office", "desk", "blur", "white", "black", "green", "custom"];
 
 export function validateVideo(file: { type: string; size: number }): "ok" | "not-video" | "too-big" {
+  if (!file.size) return "not-video";
   if (file.size > MAX_VIDEO_BYTES) return "too-big";
   if (file.type && !file.type.startsWith("video/")) return "not-video";
   return "ok";
@@ -30,7 +31,14 @@ export function exportSize720(videoW: number, videoH: number): { width: number; 
 
 export function clampExportEnd(durationS: number): number {
   if (!(durationS > 0)) return 0;
-  return Math.min(durationS, MAX_DURATION_S);
+  return Math.min(durationS, MAX_DURATION_S); // Infinity (some WebM) -> 30
+}
+
+export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+export function validatePhoto(file: { type: string; size: number }): "ok" | "not-image" | "too-big" {
+  if (!file.size || (file.type && !file.type.startsWith("image/"))) return "not-image";
+  if (file.size > MAX_PHOTO_BYTES) return "too-big";
+  return "ok";
 }
 
 /** Soft alpha from a confidence value: feathered edge around threshold. */
@@ -212,6 +220,25 @@ export function personBounds(mask: ArrayLike<number>, mw: number, mh: number, ki
   return { x0: x0 / mw, y0: y0 / mh, x1: (x1 + 1) / mw, y1: (y1 + 1) / mh };
 }
 /** Contact-shadow ellipse under the person (frame px). */
+/** One pass over the mask: RGBA pixels + person bounds (was two full scans
+ *  per frame). Pass a previous buffer to avoid per-frame allocation. */
+export function maskToRgbaWithBounds(
+  mask: ArrayLike<number>, mw: number, mh: number,
+  kind: "category" | "confidence", reuse?: Uint8ClampedArray<ArrayBuffer>,
+): { rgba: Uint8ClampedArray<ArrayBuffer>; bounds: PersonBounds | null } {
+  const rgba = reuse && reuse.length === mask.length * 4 ? reuse : new Uint8ClampedArray(mask.length * 4);
+  let x0 = mw, y0 = mh, x1 = -1, y1 = -1;
+  for (let i = 0; i < mask.length; i++) {
+    const v = mask[i] ?? 0;
+    rgba[i * 4] = 255; rgba[i * 4 + 1] = 255; rgba[i * 4 + 2] = 255;
+    rgba[i * 4 + 3] = kind === "category" ? (v === 1 ? 255 : 0) : maskAlpha(v);
+    if (kind === "category" ? v === 1 : v > 0.6) {
+      const x = i % mw, y = (i / mw) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  return { rgba, bounds: x1 < 0 ? null : { x0: x0 / mw, y0: y0 / mh, x1: (x1 + 1) / mw, y1: (y1 + 1) / mh } };
+}
 export function contactShadow(b: PersonBounds, w: number, h: number) {
   const cx = ((b.x0 + b.x1) / 2) * w;
   const width = Math.max(w * 0.18, (b.x1 - b.x0) * w * 0.92);
