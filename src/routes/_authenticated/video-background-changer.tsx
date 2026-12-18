@@ -1,0 +1,409 @@
+import { useEffect, useRef, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Download, ImageIcon, ShieldCheck, Upload } from "lucide-react";
+import { toast } from "sonner";
+
+import { CommunityShell } from "@/components/community/CommunityShell";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { videoBackgroundChangerTexts } from "@/i18n/video-background-changer";
+import {
+  BG_CHOICES,
+  MAX_DURATION_S,
+  clampExportEnd,
+  coverRect,
+  drawDesk,
+  drawOffice,
+  drawSolid,
+  exportSize720,
+  maskToRgba,
+  validateVideo,
+  type BgChoice,
+} from "@/lib/video-background-changer";
+import { extensionForMime, pickExportMime } from "@/lib/video-voice-cleaner";
+
+// Video Background Changer — on-device MediaPipe Selfie Segmenter.
+// Library + model lazy-load from CDN on first use (like Background
+// Remover's ORT), video itself never leaves the device. Guest-open.
+// Export: canvas composite + original audio -> MediaRecorder, realtime,
+// max 30s / 720p in v1.
+
+export const Route = createFileRoute("/_authenticated/video-background-changer")({
+  head: () => ({
+    meta: [
+      { title: "Video Background Changer — NO QUIT AI" },
+      {
+        name: "description",
+        content: "Change your video background to office, desk, blur or your photo — free on your phone, no account, nothing uploaded.",
+      },
+      { property: "og:title", content: "Video Background Changer — NO QUIT AI" },
+      { property: "og:description", content: "Car se office ek click mein. No coding, no account." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: VideoBackgroundChangerPage,
+});
+
+const TASKS_VERSION = "0.10.14";
+const TASKS_CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${TASKS_VERSION}`;
+const MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+
+type SegmentResult = {
+  categoryMask?: { getAsUint8Array(): Uint8Array; width: number; height: number; close?: () => void };
+  confidenceMasks?: { getAsFloat32Array(): Float32Array; width: number; height: number; close?: () => void }[];
+  close?: () => void;
+};
+type Segmenter = {
+  segmentForVideo(video: HTMLVideoElement, ts: number, cb: (r: SegmentResult) => void): void;
+  close?: () => void;
+};
+
+let segmenterPromise: Promise<Segmenter> | null = null;
+function loadSegmenter(): Promise<Segmenter> {
+  segmenterPromise ??= (async () => {
+    const vision = (await import(/* @vite-ignore */ `${TASKS_CDN}/vision_bundle.mjs`)) as {
+      FilesetResolver: { forVisionTasks(wasm: string): Promise<unknown> };
+      ImageSegmenter: {
+        createFromOptions(fileset: unknown, opts: unknown): Promise<Segmenter>;
+      };
+    };
+    const fileset = await vision.FilesetResolver.forVisionTasks(`${TASKS_CDN}/wasm`);
+    return vision.ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+      runningMode: "VIDEO",
+      outputCategoryMask: true,
+      outputConfidenceMasks: true,
+    });
+  })().catch((e) => {
+    segmenterPromise = null;
+    throw e;
+  });
+  return segmenterPromise;
+}
+
+function VideoBackgroundChangerPage() {
+  const { user } = Route.useRouteContext();
+  const { lang } = useLanguage();
+  const text = videoBackgroundChangerTexts(lang);
+
+  const [fileName, setFileName] = useState("");
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [duration, setDuration] = useState(0);
+  const [bg, setBg] = useState<BgChoice>("office");
+  const [customUrl, setCustomUrl] = useState<string | null>(null);
+  const [modelState, setModelState] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  const [exporting, setExporting] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const segmenterRef = useRef<Segmenter | null>(null);
+  const bgRef = useRef<BgChoice>("office");
+  bgRef.current = bg;
+  const customImgRef = useRef<HTMLImageElement | null>(null);
+  const rafRef = useRef(0);
+  const cancelRef = useRef(false);
+  const lastTsRef = useRef(-1);
+
+  useEffect(() => () => {
+    cancelAnimationFrame(rafRef.current);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    if (customUrl) URL.revokeObjectURL(customUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function ensureModel() {
+    if (segmenterRef.current) return segmenterRef.current;
+    setModelState("loading");
+    try {
+      const seg = await loadSegmenter();
+      segmenterRef.current = seg;
+      setModelState("ready");
+      return seg;
+    } catch {
+      setModelState("failed");
+      toast.error(text.modelFailed);
+      return null;
+    }
+  }
+
+  function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, video: HTMLVideoElement) {
+    const choice = bgRef.current;
+    if (choice === "office") drawOffice(ctx, w, h);
+    else if (choice === "desk") drawDesk(ctx, w, h);
+    else if (choice === "blur") {
+      ctx.save();
+      ctx.filter = `blur(${Math.max(8, w * 0.02)}px)`;
+      const r = coverRect(video.videoWidth, video.videoHeight, w * 1.08, h * 1.08);
+      ctx.drawImage(video, r.x - w * 0.04, r.y - h * 0.04, r.width, r.height);
+      ctx.restore();
+    } else if (choice === "custom" && customImgRef.current) {
+      const img = customImgRef.current;
+      const r = coverRect(img.naturalWidth, img.naturalHeight, w, h);
+      ctx.drawImage(img, r.x, r.y, r.width, r.height);
+    } else if (choice === "custom") drawOffice(ctx, w, h);
+    else drawSolid(ctx, w, h, choice);
+  }
+
+  function composite(result: SegmentResult) {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return;
+    const { width: w, height: h } = exportSize720(video.videoWidth, video.videoHeight);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawBackground(ctx, w, h, video);
+
+    // Person layer: video frame masked by segmentation.
+    const mask = result.confidenceMasks?.[result.confidenceMasks.length - 1] ?? null;
+    const cat = result.categoryMask ?? null;
+    const mw = mask?.width ?? cat?.width ?? 0;
+    const mh = mask?.height ?? cat?.height ?? 0;
+    if (!mw || !mh) return;
+    const rgba = mask
+      ? maskToRgba(mask.getAsFloat32Array(), "confidence")
+      : maskToRgba(cat!.getAsUint8Array(), "category");
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = mw;
+    maskCanvas.height = mh;
+    const mctx = maskCanvas.getContext("2d");
+    if (!mctx) return;
+    mctx.putImageData(new ImageData(rgba, mw, mh), 0, 0);
+
+    const person = document.createElement("canvas");
+    person.width = w;
+    person.height = h;
+    const pctx = person.getContext("2d");
+    if (!pctx) return;
+    pctx.drawImage(video, 0, 0, w, h);
+    pctx.globalCompositeOperation = "destination-in";
+    pctx.save();
+    pctx.filter = "blur(1.5px)"; // feather edges, less flicker
+    pctx.drawImage(maskCanvas, 0, 0, w, h);
+    pctx.restore();
+    ctx.drawImage(person, 0, 0);
+  }
+
+  function startPreviewLoop() {
+    cancelAnimationFrame(rafRef.current);
+    const tick = () => {
+      const video = videoRef.current;
+      const seg = segmenterRef.current;
+      if (video && seg && video.readyState >= 2 && !video.paused && !video.ended) {
+        const ts = performance.now();
+        if (ts > lastTsRef.current) {
+          lastTsRef.current = ts;
+          try {
+            seg.segmentForVideo(video, ts, (r) => {
+              composite(r);
+              r.close?.();
+            });
+          } catch {
+            /* next frame retries */
+          }
+        }
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  function onPick(file: File | undefined) {
+    if (!file) return;
+    const verdict = validateVideo(file);
+    if (verdict === "not-video") { toast.error(text.notVideo); return; }
+    if (verdict === "too-big") { toast.error(text.tooBig); return; }
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    setVideoUrl(URL.createObjectURL(file));
+    setFileName(file.name);
+    void ensureModel().then((seg) => seg && startPreviewLoop());
+  }
+
+  function onPickPhoto(file: File | undefined) {
+    if (!file) return;
+    if (customUrl) URL.revokeObjectURL(customUrl);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      customImgRef.current = img;
+      setBg("custom");
+    };
+    img.src = url;
+    setCustomUrl(url);
+  }
+
+  async function exportVideo() {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !videoUrl) { toast.error(text.needVideo); return; }
+    if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+      toast.error(text.noRecorder);
+      return;
+    }
+    const mime = pickExportMime((m) => MediaRecorder.isTypeSupported(m));
+    if (!mime) { toast.error(text.noRecorder); return; }
+    const seg = await ensureModel();
+    if (!seg) return;
+    startPreviewLoop();
+
+    const endAt = clampExportEnd(duration || video.duration || MAX_DURATION_S);
+    // Original audio: captureStream track where available.
+    let audioTracks: MediaStreamTrack[] = [];
+    try {
+      const stream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
+      audioTracks = stream?.getAudioTracks() ?? [];
+    } catch {
+      audioTracks = [];
+    }
+    const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audioTracks]);
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+
+    setExporting(true);
+    setProgress(0);
+    cancelRef.current = false;
+    try {
+      video.pause();
+      video.currentTime = 0;
+      await new Promise<void>((resolve) => {
+        const onSeeked = () => { video.removeEventListener("seeked", onSeeked); resolve(); };
+        video.addEventListener("seeked", onSeeked);
+        setTimeout(resolve, 800);
+      });
+      const finished = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
+      recorder.start(250);
+      await video.play();
+      await new Promise<void>((resolve) => {
+        const check = () => {
+          setProgress(endAt ? Math.min(100, Math.round((video.currentTime / endAt) * 100)) : 0);
+          if (cancelRef.current || video.ended || video.currentTime >= endAt) return resolve();
+          requestAnimationFrame(check);
+        };
+        check();
+      });
+      video.pause();
+      recorder.stop();
+      await finished;
+      if (cancelRef.current) return;
+      const blob = new Blob(chunks, { type: mime });
+      if (!blob.size) throw new Error("empty");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `noquit-background.${extensionForMime(mime)}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast.success(text.done);
+    } catch {
+      toast.error(text.failed);
+    } finally {
+      setExporting(false);
+      setProgress(0);
+    }
+  }
+
+  const labels: Record<BgChoice, string> = {
+    office: text.office, desk: text.desk, blur: text.blur,
+    white: text.white, black: text.black, green: text.green, custom: text.custom,
+  };
+
+  return (
+    <CommunityShell userId={user.id} title={text.title} subtitle={text.subtitle}>
+      <div className="mx-auto grid w-full max-w-3xl gap-5 px-1 pb-10">
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          {text.privacy}
+        </p>
+
+        <label className="grid cursor-pointer place-items-center gap-2 rounded-2xl border border-dashed border-border bg-card/60 p-6 text-center">
+          <Upload className="h-6 w-6 text-primary" />
+          <span className="font-medium">{videoUrl ? text.change : text.choose}</span>
+          {fileName ? <span className="max-w-full truncate text-xs text-muted-foreground">{fileName}</span> : null}
+          <input type="file" accept="video/*" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} />
+        </label>
+
+        {videoUrl ? (
+          <>
+            {modelState === "loading" ? <p className="text-sm text-muted-foreground">{text.loadingModel}</p> : null}
+            {modelState === "ready" ? <p className="text-sm text-muted-foreground">{text.ready}</p> : null}
+
+            <div className="relative overflow-hidden rounded-2xl bg-black">
+              <canvas ref={canvasRef} className="max-h-[60vh] w-full" />
+              <video
+                ref={videoRef}
+                src={videoUrl}
+                controls
+                playsInline
+                className="absolute inset-x-0 bottom-0 h-14 w-full opacity-90"
+                onLoadedMetadata={(e) => {
+                  const v = e.currentTarget;
+                  setDuration(v.duration || 0);
+                  if ((v.duration || 0) > MAX_DURATION_S) toast(text.tooLong);
+                  const { width, height } = exportSize720(v.videoWidth, v.videoHeight);
+                  if (canvasRef.current) {
+                    canvasRef.current.width = width;
+                    canvasRef.current.height = height;
+                    const ctx = canvasRef.current.getContext("2d");
+                    if (ctx) drawBackground(ctx, width, height, v);
+                  }
+                }}
+                onPlay={() => {
+                  void ensureModel().then((seg) => seg && startPreviewLoop());
+                }}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">{text.previewNote}</p>
+
+            <div className="grid gap-3 rounded-2xl border border-border bg-card/60 p-4">
+              <h2 className="font-semibold">{text.chooseBg}</h2>
+              <div className="flex flex-wrap gap-2">
+                {BG_CHOICES.map((choice) => (
+                  <Button
+                    key={choice}
+                    type="button"
+                    variant={bg === choice ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setBg(choice)}
+                  >
+                    {labels[choice]}
+                  </Button>
+                ))}
+              </div>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <ImageIcon className="h-4 w-4 text-primary" />
+                {text.choosePhoto}
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => onPickPhoto(e.target.files?.[0])} />
+              </label>
+              <p className="text-xs leading-relaxed text-muted-foreground">{text.honestNote}</p>
+            </div>
+
+            <div className="grid gap-2">
+              {exporting ? (
+                <>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+                  </div>
+                  <p className="text-sm text-muted-foreground">{text.exporting} {progress}%</p>
+                  <Button type="button" variant="destructive" onClick={() => { cancelRef.current = true; }}>
+                    {text.cancel}
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" size="lg" className="btn-green" onClick={() => void exportVideo()}>
+                  <Download className="mr-2 h-5 w-5" /> {text.export}
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground">{text.exportNote}</p>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </CommunityShell>
+  );
+}

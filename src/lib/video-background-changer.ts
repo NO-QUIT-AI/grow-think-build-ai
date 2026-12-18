@@ -1,0 +1,181 @@
+// Video Background Changer — pure helpers + procedural backgrounds.
+// Segmentation (MediaPipe Selfie Segmenter) runs on-device in the route;
+// backgrounds below are original code-drawn scenes, no stock assets.
+
+export const MAX_DURATION_S = 30;
+export const MAX_HEIGHT = 720;
+export const MAX_WIDTH = 1280;
+export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+
+export type BgChoice = "office" | "desk" | "blur" | "white" | "black" | "green" | "custom";
+export const BG_CHOICES: BgChoice[] = ["office", "desk", "blur", "white", "black", "green", "custom"];
+
+export function validateVideo(file: { type: string; size: number }): "ok" | "not-video" | "too-big" {
+  if (file.size > MAX_VIDEO_BYTES) return "too-big";
+  if (file.type && !file.type.startsWith("video/")) return "not-video";
+  return "ok";
+}
+
+/** Export size capped at 720p (1280x720), aspect kept, even dimensions. */
+export function exportSize720(videoW: number, videoH: number): { width: number; height: number } {
+  const w = Math.max(2, Math.round(videoW) || 720);
+  const h = Math.max(2, Math.round(videoH) || 1280);
+  const scale = Math.min(1, MAX_WIDTH / w, MAX_HEIGHT / h);
+  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+  return { width: even(w * scale), height: even(h * scale) };
+}
+
+export function clampExportEnd(durationS: number): number {
+  if (!(durationS > 0)) return 0;
+  return Math.min(durationS, MAX_DURATION_S);
+}
+
+/** Soft alpha from a confidence value: feathered edge around threshold. */
+export function maskAlpha(confidence: number, threshold = 0.5, feather = 0.18): number {
+  const lo = threshold - feather / 2;
+  const hi = threshold + feather / 2;
+  if (confidence <= lo) return 0;
+  if (confidence >= hi) return 255;
+  return Math.round(((confidence - lo) / feather) * 255);
+}
+
+/** Build RGBA mask pixels (white, alpha=person) from category mask (1=person)
+ *  or confidence mask (0..1). Pure so it is unit-testable. */
+export function maskToRgba(
+  mask: ArrayLike<number>,
+  kind: "category" | "confidence",
+): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(mask.length * 4);
+  for (let i = 0; i < mask.length; i++) {
+    const v = mask[i] ?? 0;
+    const a = kind === "category" ? (v === 1 ? 255 : 0) : maskAlpha(v);
+    out[i * 4] = 255;
+    out[i * 4 + 1] = 255;
+    out[i * 4 + 2] = 255;
+    out[i * 4 + 3] = a;
+  }
+  return out;
+}
+
+export function coverRect(srcW: number, srcH: number, frameW: number, frameH: number) {
+  const scale = Math.max(frameW / Math.max(1, srcW), frameH / Math.max(1, srcH));
+  const width = srcW * scale;
+  const height = srcH * scale;
+  return { x: (frameW - width) / 2, y: (frameH - height) / 2, width, height };
+}
+
+// --- Procedural office / desk backgrounds (original code) ------------------
+function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+export function drawOffice(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#dbeafe");
+  g.addColorStop(0.62, "#eff6ff");
+  g.addColorStop(0.63, "#cbd5e1");
+  g.addColorStop(1, "#94a3b8");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // Windows with city light
+  for (let i = 0; i < 3; i++) {
+    const x = w * (0.06 + i * 0.32);
+    const y = h * 0.08;
+    const ww = w * 0.26;
+    const wh = h * 0.46;
+    ctx.fillStyle = "#ffffff";
+    rr(ctx, x - 4, y - 4, ww + 8, wh + 8, 10);
+    ctx.fill();
+    const wg = ctx.createLinearGradient(0, y, 0, y + wh);
+    wg.addColorStop(0, "#7dd3fc");
+    wg.addColorStop(1, "#e0f2fe");
+    ctx.fillStyle = wg;
+    rr(ctx, x, y, ww, wh, 8);
+    ctx.fill();
+    ctx.fillStyle = "rgba(100,116,139,0.55)";
+    for (let b = 0; b < 4; b++) {
+      const bw = ww * 0.18;
+      const bh = wh * (0.25 + ((b * 37) % 40) / 100);
+      ctx.fillRect(x + ww * 0.06 + b * ww * 0.23, y + wh - bh, bw, bh);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = Math.max(2, w * 0.004);
+    ctx.beginPath();
+    ctx.moveTo(x + ww / 2, y);
+    ctx.lineTo(x + ww / 2, y + wh);
+    ctx.stroke();
+  }
+  // Desk line + plant + shelf
+  ctx.fillStyle = "#78716c";
+  ctx.fillRect(0, h * 0.86, w, h * 0.14);
+  ctx.fillStyle = "#a8a29e";
+  ctx.fillRect(0, h * 0.86, w, h * 0.018);
+  ctx.fillStyle = "#166534";
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.ellipse(w * 0.9 + Math.cos(i) * w * 0.035, h * 0.72 - Math.abs(Math.sin(i * 2)) * h * 0.05, w * 0.018, h * 0.07, i * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#b45309";
+  ctx.fillRect(w * 0.875, h * 0.78, w * 0.05, h * 0.08);
+}
+
+export function drawDesk(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#fef3c7");
+  g.addColorStop(0.55, "#fde68a");
+  g.addColorStop(0.56, "#92400e");
+  g.addColorStop(1, "#78350f");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // Wall frame + clock
+  ctx.fillStyle = "#fffbeb";
+  rr(ctx, w * 0.08, h * 0.1, w * 0.3, h * 0.34, 12);
+  ctx.fill();
+  ctx.fillStyle = "#38bdf8";
+  rr(ctx, w * 0.1, h * 0.12, w * 0.26, h * 0.3, 8);
+  ctx.fill();
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(w * 0.29, h * 0.2, Math.min(w, h) * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#16a34a";
+  ctx.beginPath();
+  ctx.moveTo(w * 0.1, h * 0.42);
+  ctx.lineTo(w * 0.22, h * 0.26);
+  ctx.lineTo(w * 0.3, h * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(w * 0.82, h * 0.22, Math.min(w, h) * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = Math.max(2, w * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(w * 0.82, h * 0.22);
+  ctx.lineTo(w * 0.82, h * 0.16);
+  ctx.moveTo(w * 0.82, h * 0.22);
+  ctx.lineTo(w * 0.86, h * 0.24);
+  ctx.stroke();
+  // Table surface + laptop silhouette + mug
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.fillRect(0, h * 0.56, w, h * 0.02);
+  ctx.fillStyle = "#1f2937";
+  rr(ctx, w * 0.68, h * 0.62, w * 0.22, h * 0.18, 8);
+  ctx.fill();
+  ctx.fillStyle = "#60a5fa";
+  rr(ctx, w * 0.695, h * 0.635, w * 0.19, h * 0.15, 5);
+  ctx.fill();
+  ctx.fillStyle = "#111827";
+  ctx.fillRect(w * 0.66, h * 0.8, w * 0.26, h * 0.025);
+  ctx.fillStyle = "#dc2626";
+  rr(ctx, w * 0.12, h * 0.74, w * 0.07, h * 0.1, 8);
+  ctx.fill();
+}
+
+export function drawSolid(ctx: CanvasRenderingContext2D, w: number, h: number, choice: BgChoice) {
+  ctx.fillStyle = choice === "white" ? "#ffffff" : choice === "black" ? "#000000" : "#00b140";
+  ctx.fillRect(0, 0, w, h);
+}

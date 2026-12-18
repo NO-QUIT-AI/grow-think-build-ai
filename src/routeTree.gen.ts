@@ -51,6 +51,7 @@ import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
+import { Route as AuthenticatedVideoBackgroundChangerRouteImport } from './routes/_authenticated/video-background-changer'
 import { Route as AuthenticatedVideoVoiceCleanerRouteImport } from './routes/_authenticated/video-voice-cleaner'
 import { Route as AuthenticatedWebsiteMakerRouteImport } from './routes/_authenticated/website-maker'
 import { Route as AuthenticatedWhatsappOrderMakerRouteImport } from './routes/_authenticated/whatsapp-order-maker'
@@ -310,6 +311,12 @@ const AuthenticatedTemplateStudioRoute =
   AuthenticatedTemplateStudioRouteImport.update({
     id: '/template-studio',
     path: '/template-studio',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVideoBackgroundChangerRoute =
+  AuthenticatedVideoBackgroundChangerRouteImport.update({
+    id: '/video-background-changer',
+    path: '/video-background-changer',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedVideoVoiceCleanerRoute =
@@ -572,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
   '/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
@@ -657,6 +665,7 @@ export interface FileRoutesByTo {
   '/security-center': typeof AuthenticatedSecurityCenterRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
   '/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
@@ -744,6 +753,7 @@ export interface FileRoutesById {
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/_authenticated/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
   '/_authenticated/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/_authenticated/website-maker': typeof AuthenticatedWebsiteMakerRoute
   '/_authenticated/whatsapp-order-maker': typeof AuthenticatedWhatsappOrderMakerRoute
@@ -831,6 +841,7 @@ export interface FileRouteTypes {
     | '/security-center'
     | '/studio'
     | '/template-studio'
+    | '/video-background-changer'
     | '/video-voice-cleaner'
     | '/website-maker'
     | '/whatsapp-order-maker'
@@ -916,6 +927,7 @@ export interface FileRouteTypes {
     | '/security-center'
     | '/studio'
     | '/template-studio'
+    | '/video-background-changer'
     | '/video-voice-cleaner'
     | '/website-maker'
     | '/whatsapp-order-maker'
@@ -1002,6 +1014,7 @@ export interface FileRouteTypes {
     | '/_authenticated/security-center'
     | '/_authenticated/studio'
     | '/_authenticated/template-studio'
+    | '/_authenticated/video-background-changer'
     | '/_authenticated/video-voice-cleaner'
     | '/_authenticated/website-maker'
     | '/_authenticated/whatsapp-order-maker'
@@ -1403,6 +1416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTemplateStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/video-background-changer': {
+      id: '/_authenticated/video-background-changer'
+      path: '/video-background-changer'
+      fullPath: '/video-background-changer'
+      preLoaderRoute: typeof AuthenticatedVideoBackgroundChangerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/video-voice-cleaner': {
       id: '/_authenticated/video-voice-cleaner'
       path: '/video-voice-cleaner'
@@ -1719,6 +1739,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
+  AuthenticatedVideoBackgroundChangerRoute: typeof AuthenticatedVideoBackgroundChangerRoute
   AuthenticatedVideoVoiceCleanerRoute: typeof AuthenticatedVideoVoiceCleanerRoute
   AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
   AuthenticatedWhatsappOrderMakerRoute: typeof AuthenticatedWhatsappOrderMakerRoute
@@ -1747,6 +1768,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
+  AuthenticatedVideoBackgroundChangerRoute:
+    AuthenticatedVideoBackgroundChangerRoute,
   AuthenticatedVideoVoiceCleanerRoute: AuthenticatedVideoVoiceCleanerRoute,
   AuthenticatedWebsiteMakerRoute: AuthenticatedWebsiteMakerRoute,
   AuthenticatedWhatsappOrderMakerRoute: AuthenticatedWhatsappOrderMakerRoute,

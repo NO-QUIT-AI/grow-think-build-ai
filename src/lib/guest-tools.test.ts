@@ -4,7 +4,7 @@ import { GUEST_USER_ID, isGuestToolPath, isGuestUserId, shouldPersistForUser } f
 
 describe("guest tools", () => {
   test("free on-device tools open for guests", () => {
-    for (const p of ["/passport-photo", "/background-remover", "/template-studio", "/cv", "/qr-shop-maker", "/qr-menu-maker", "/whatsapp-order-maker", "/invoice-maker", "/business-card-maker", "/logo-maker", "/video-voice-cleaner"]) {
+    for (const p of ["/passport-photo", "/background-remover", "/template-studio", "/cv", "/qr-shop-maker", "/qr-menu-maker", "/whatsapp-order-maker", "/invoice-maker", "/business-card-maker", "/logo-maker", "/video-voice-cleaner", "/video-background-changer"]) {
       expect(isGuestToolPath(p)).toBe(true);
     }
   });

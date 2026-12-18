@@ -17,6 +17,7 @@ export const GUEST_TOOL_PATHS = [
   "business-card-maker",
   "logo-maker",
   "video-voice-cleaner",
+  "video-background-changer",
 ] as const;
 
 export function isGuestToolPath(pathname: string): boolean {
