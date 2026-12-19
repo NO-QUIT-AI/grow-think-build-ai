@@ -50,3 +50,4 @@
 
 - Repository tools share completeRepositoryTree at a pinned selected-branch SHA; truncated recursive results walk subtrees, and exact new-file proposals reuse safe path/import validation and immutable storage — prevents partial listings and blind overwrites.
 - Self-health monitor: app reports sanitized errors/tool failures (no PII, guest rate-limited) to app_health_reports via /api/public/health-report; owner reviews at /admin/health. App never changes its own code — fixes ship only via reviewed publish.
+- Games (/survival-game) all level up: runner speed/density + shield/heart/magnet/star unlocks by level segment, Pixel Commando 10 levels with new robot kinds/weapon/pickup unlocks, quiz 3 levels x3 scenes with faster timers/streak/time bonus. Keep level configs in src/lib (survival-runner, pixel-shooter, quiz-levels) with tests.

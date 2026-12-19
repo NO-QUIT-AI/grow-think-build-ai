@@ -7,7 +7,7 @@ describe('endless rescue runner', () => {
   it('auto-runs and keeps its track bounded over ten minutes', () => {
     const s = running(); s.nextRow = 0;
     for (let n = 0; n < 600 * 60; n++) { s.health = 3; s.status = 'running'; stepRunner(s, 1 / 60); }
-    assert.ok(s.distance > 6000); assert.ok(s.items.length < 65); assert.equal(s.speed, 15);
+    assert.ok(s.distance > 6000); assert.ok(s.items.length < 90); assert.ok(s.speed > 15);
   });
   it('collects coins for 10 and rescues people for exactly 50 once', () => {
     const s = running(); s.items = [{ id: 1, at: .4, lane: 1, kind: 'person', done: false }, { id: 2, at: .4, lane: 1, kind: 'coin', done: false }];
@@ -64,5 +64,32 @@ describe('runner fairness regressions', () => {
     assert.equal(s.jump, 0); assert.ok(s.slide > 0 && s.slide < .95);
     const b = running(); runnerAction(b, 'slide'); runnerAction(b, 'jump');
     assert.equal(b.slide, 0); assert.equal(b.jump, 1);
+  });
+});
+import { runnerLevelConfig } from './survival-runner';
+describe('runner levels add speed and new pickups', () => {
+  it('speed, density and coin trails rise per level', () => {
+    assert.ok(runnerLevelConfig(3).speedBonus > runnerLevelConfig(2).speedBonus);
+    assert.ok(runnerLevelConfig(4).rowSpacing < runnerLevelConfig(1).rowSpacing);
+    assert.ok(runnerLevelConfig(5).coinTrail > runnerLevelConfig(1).coinTrail);
+    assert.match(runnerLevelConfig(2).unlock, /Shield/);
+    assert.match(runnerLevelConfig(5).unlock, /Star/);
+  });
+  it('shield blocks one hit, heart heals, magnet and star activate', () => {
+    const s = running();
+    s.items = [
+      { id: 1, at: .4, lane: 1, kind: 'shield', done: false },
+      { id: 2, at: .4, lane: 1, kind: 'heart', done: false },
+      { id: 3, at: .4, lane: 1, kind: 'magnet', done: false },
+      { id: 4, at: .4, lane: 1, kind: 'star', done: false },
+    ]; s.health = 3; stepRunner(s, .05);
+    assert.equal(s.shield, true); assert.equal(s.health, 4); assert.ok(s.magnet > 7); assert.ok(s.star > 9);
+    s.items = [{ id: 5, at: s.distance + .2, lane: 1, kind: 'rubble', done: false }]; stepRunner(s, .05);
+    assert.equal(s.health, 4); assert.equal(s.shield, false);
+  });
+  it('higher level runs faster', () => {
+    const a = running(); stepRunner(a, .05);
+    const b = running(); b.level = 5; b.distance = 1200; stepRunner(b, .05);
+    assert.ok(b.speed > a.speed + 3);
   });
 });

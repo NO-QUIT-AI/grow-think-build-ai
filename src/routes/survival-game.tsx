@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ActionGame } from "@/components/survival/ActionGame";
 import { PixelShooter } from "@/components/survival/PixelShooter";
 import { GAMES, type GameMode, sceneImage } from "@/lib/survival-game";
+import { quizLevelConfig, quizScore, QUIZ_MAX_LEVEL } from "@/lib/quiz-levels";
 import survivalCover from "@/assets/survival-rescue-cover.jpg.asset.json";
 
 export const Route = createFileRoute("/survival-game")({
@@ -29,6 +30,9 @@ function SurvivalGame() {
   const [picked, setPicked] = useState<number | null>(null);
   const [action, setAction] = useState<GameMode | null>(null);
   const [shooter, setShooter] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(30);
+  const [levelBreak, setLevelBreak] = useState(false);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -37,7 +41,14 @@ function SurvivalGame() {
   }, []);
 
   const game = GAMES.find((g) => g.id === mode);
-  const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); };
+  const reset = (m: GameMode | null) => { setMode(m); setStep(0); setScore(0); setPicked(null); setStreak(0); setLevelBreak(false); setSecondsLeft(quizLevelConfig(1).secondsPerQuestion); };
+  const quizLevel = Math.min(QUIZ_MAX_LEVEL, Math.floor(step / 3) + 1);
+  useEffect(() => { // quiz timer: higher level = less time
+    if (!mode || picked !== null || levelBreak || step >= 9) return;
+    if (secondsLeft <= 0) { setPicked(-1); setStreak(0); return; }
+    const id = window.setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [mode, picked, levelBreak, secondsLeft, step]);
 
   if (shooter) return <main className="mx-auto min-h-screen w-full max-w-4xl"><PixelShooter onExit={() => setShooter(false)} /></main>;
   if (action) return <main className="mx-auto min-h-screen w-full max-w-6xl"><ActionGame key={action} mode={action} onExit={() => setAction(null)} /></main>;
@@ -63,7 +74,7 @@ function SurvivalGame() {
               <div className="mt-1 text-muted-foreground">{g.blurb}</div>
               <div className="mt-4 grid gap-2">
                 <Button size="lg" className="h-14 text-lg" onClick={() => setAction(g.id)}>🎮 Play endless runner</Button>
-                <Button size="lg" variant="outline" className="h-12" onClick={() => reset(g.id)}>📝 Quiz</Button>
+                <Button size="lg" variant="outline" className="h-12" onClick={() => reset(g.id)}>📝 Quiz · 3 levels</Button>
               </div>
             </div>
           ))}
@@ -74,14 +85,14 @@ function SurvivalGame() {
 
   const done = step >= game.scenes.length;
   if (done) {
-    const max = game.scenes.length * 10;
+    const max = 300;
     return (
       <main className="mx-auto min-h-screen max-w-3xl px-4 py-8">
         <div className="rounded-2xl border-2 border-primary/50 bg-card p-6 text-center">
           <Trophy className="mx-auto size-14 text-primary" />
           <h1 className="mt-2 font-display text-3xl font-bold">Survival Score</h1>
-          <p className="mt-2 font-display text-5xl font-bold text-primary">{score} / {max}</p>
-          <p className="mt-2 text-lg">{score === max ? "Perfect! You are a survival hero!" : score >= max / 2 ? "Good job! Keep practicing." : "Keep learning — try again!"}</p>
+          <p className="mt-2 font-display text-5xl font-bold text-primary">{score} points</p><p className="text-muted-foreground">3 levels completed · faster timer each level</p>
+          <p className="mt-2 text-lg">{score >= 200 ? "Perfect! You are a survival hero!" : score >= 90 ? "Good job! Keep practicing." : "Keep learning — try again!"}</p>
         </div>
         <section className="mt-6 rounded-2xl border bg-card p-6">
           <h2 className="font-display text-2xl font-bold">{game.emoji} Survival Tips</h2>
@@ -99,9 +110,18 @@ function SurvivalGame() {
 
   const scene = game.scenes[step];
   if (!scene) return null;
+  if (levelBreak) return (
+    <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><div className="rounded-2xl border-2 border-primary/50 bg-card p-6 text-center">
+      <Trophy className="mx-auto size-14 text-primary" />
+      <h1 className="mt-2 font-display text-3xl font-bold">Level {quizLevel - 1} complete!</h1>
+      <p className="mt-2 text-lg">Score {score} · Next: {quizLevelConfig(quizLevel).unlock}</p>
+      <p className="mt-1 text-muted-foreground">Only {quizLevelConfig(quizLevel).secondsPerQuestion} seconds per question — faster!</p>
+      <Button size="lg" className="mt-5 h-14 w-full text-lg" onClick={() => { setLevelBreak(false); setSecondsLeft(quizLevelConfig(quizLevel).secondsPerQuestion); }}>Start level {quizLevel} →</Button>
+    </div></main>
+  );
   const answered = picked !== null;
   const right = picked === scene.correct;
-  const choose = (i: number) => { if (answered) return; setPicked(i); if (i === scene.correct) setScore((s) => s + 10); };
+  const choose = (i: number) => { if (answered) return; setPicked(i); if (i === scene.correct) { setScore((s) => s + quizScore(quizLevel, secondsLeft, streak)); setStreak((s) => s + 1); } else setStreak(0); };
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-6">
@@ -109,7 +129,7 @@ function SurvivalGame() {
         <button onClick={() => reset(null)} className="inline-flex min-w-0 items-center gap-2 text-muted-foreground"><ArrowLeft className="size-4 shrink-0" /><span className="truncate">{game.emoji} {game.title}</span></button>
         <div className="shrink-0 rounded-full bg-primary/15 px-4 py-1 font-bold text-primary">⭐ {score} points</div>
       </div>
-      <p className="text-sm text-muted-foreground">Scene {step + 1} of {game.scenes.length}</p>
+      <p className="text-sm text-muted-foreground">Level {quizLevel} of {QUIZ_MAX_LEVEL} · Scene {(step % 3) + 1} of 3 · ⏱️ {secondsLeft}s{streak > 1 ? ` · 🔥 streak ${streak}` : ""}</p>
       <div className="mt-2 aspect-video overflow-hidden rounded-2xl border bg-secondary">
         <img key={scene.image} src={sceneImage(scene.image)} alt={scene.text} className="size-full object-cover" loading="eager" />
       </div>
@@ -128,11 +148,11 @@ function SurvivalGame() {
       </div>
       {answered && (
         <div className={`mt-5 rounded-2xl border-2 p-5 ${right ? "border-green-500 bg-green-500/10" : "border-red-500 bg-red-500/10"}`}>
-          <p className="font-display text-2xl font-bold">{right ? "🎉 Well done! You survived! +10 points" : "❌ Wrong! This could cost your life."}</p>
+          <p className="font-display text-2xl font-bold">{right ? `🎉 Well done! You survived! +${quizScore(quizLevel, secondsLeft, Math.max(0, streak - 1))} points` : picked === -1 ? "⏱️ Time up! Faster next level." : "❌ Wrong! This could cost your life."}</p>
           {!right && <p className="mt-2 text-lg">The right answer was: <b>{scene.options[scene.correct]}</b></p>}
           <p className="mt-2 text-lg">{scene.why}</p>
-          <Button size="lg" className="mt-4 h-14 w-full text-lg" onClick={() => { setStep((s) => s + 1); setPicked(null); }}>
-            {step + 1 < game.scenes.length ? "Next scene →" : "See my score 🏆"}
+          <Button size="lg" className="mt-4 h-14 w-full text-lg" onClick={() => { const next = step + 1; setStep(next); setPicked(null); setSecondsLeft(quizLevelConfig(Math.min(QUIZ_MAX_LEVEL, Math.floor(next / 3) + 1)).secondsPerQuestion); if (next > 0 && next % 3 === 0 && next < game.scenes.length) setLevelBreak(true); }}>
+            {(step + 1) % 3 === 0 && step + 1 < game.scenes.length ? "Level complete →" : step + 1 < game.scenes.length ? "Next scene →" : "See my score 🏆"}
           </Button>
         </div>
       )}

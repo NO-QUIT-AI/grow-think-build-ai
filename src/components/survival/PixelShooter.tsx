@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Heart, Pause, Play, RotateCcw, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { createShooter, stepShooter, LEVEL_LENGTH, MAX_LEVEL, type Shooter, type ShooterInput } from '@/lib/pixel-shooter';
+import { createShooter, stepShooter, shooterLevelConfig, MAX_LEVEL, type Shooter, type ShooterInput } from '@/lib/pixel-shooter';
 import { GameAudio, type Sfx } from '@/lib/game-audio';
 
 const W = 320, H = 180, GROUND = 150;
@@ -18,7 +18,8 @@ function sprite(ctx: CanvasRenderingContext2D, rows: string[], x: number, y: num
 }
 
 function draw(ctx: CanvasRenderingContext2D, s: Shooter) {
-  const cam = Math.max(0, Math.min(LEVEL_LENGTH - W + 60, s.x - 110));
+  const length = shooterLevelConfig(s.level).length;
+  const cam = Math.max(0, Math.min(length - W + 60, s.x - 110));
   ctx.fillStyle = '#1a2230'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#2a3a50'; ctx.fillRect(0, 10, W, 6);
   for (let i = -1; i < 8; i++) { // corridor doors with hazard stripes, parallax 0.6
@@ -32,11 +33,13 @@ function draw(ctx: CanvasRenderingContext2D, s: Shooter) {
   ctx.fillStyle = '#8e99a6'; ctx.fillRect(0, GROUND, W, H - GROUND);
   ctx.fillStyle = '#6b7684'; for (let x = -(cam % 24); x < W; x += 24) { ctx.fillRect(x, GROUND, 1, H - GROUND); ctx.fillRect(x, GROUND + 14, 24, 1); }
   // exit flag
-  const fx = LEVEL_LENGTH - cam; if (fx < W + 10) { ctx.fillStyle = '#c8c8c8'; ctx.fillRect(fx, GROUND - 50, 2, 50); ctx.fillStyle = '#3fe07a'; ctx.fillRect(fx + 2, GROUND - 50, 18, 10); }
-  for (const p of s.pickups) if (!p.taken) { const x = p.x - cam; if (x < -10 || x > W) continue; ctx.fillStyle = '#101018'; ctx.fillRect(x - 5, GROUND - 11, 10, 10); ctx.fillStyle = p.kind === 'med' ? '#f2f2f2' : '#f6c90e'; ctx.fillRect(x - 4, GROUND - 10, 8, 8); if (p.kind === 'med') { ctx.fillStyle = '#c8242c'; ctx.fillRect(x - 1, GROUND - 9, 2, 6); ctx.fillRect(x - 3, GROUND - 7, 6, 2); } }
+  const fx = length - cam; if (fx < W + 10) { ctx.fillStyle = '#c8c8c8'; ctx.fillRect(fx, GROUND - 50, 2, 50); ctx.fillStyle = '#3fe07a'; ctx.fillRect(fx + 2, GROUND - 50, 18, 10); }
+  for (const p of s.pickups) if (!p.taken) { const x = p.x - cam; if (x < -10 || x > W) continue; ctx.fillStyle = '#101018'; ctx.fillRect(x - 5, GROUND - 11, 10, 10); ctx.fillStyle = p.kind === 'med' ? '#f2f2f2' : p.kind === 'shield' ? '#38d6e6' : p.kind === 'star' ? '#ff8a1c' : '#f6c90e'; ctx.fillRect(x - 4, GROUND - 10, 8, 8); if (p.kind === 'med') { ctx.fillStyle = '#c8242c'; ctx.fillRect(x - 1, GROUND - 9, 2, 6); ctx.fillRect(x - 3, GROUND - 7, 6, 2); } }
   for (const e of s.enemies) { const x = e.x - cam; if (x < -30 || x > W + 30) continue;
     if (e.dead) { const r = 4 + e.dead * 30; ctx.fillStyle = '#ff8a1c'; ctx.fillRect(x - r / 2, GROUND - 12 - r / 2, r, r); ctx.fillStyle = '#f6c90e'; ctx.fillRect(x - r / 4, GROUND - 12 - r / 4, r / 2, r / 2); }
-    else sprite(ctx, BOT, x - 10, GROUND - 20 + (Math.floor(s.time * 6 + e.id) % 2), e.dir > 0); }
+    else { const kind = e.kind ?? 'walker'; const scale = kind === 'tank' ? 3 : 2;
+      sprite(ctx, BOT, x - 10 * scale / 2, GROUND - e.y - 10 * scale + (Math.floor(s.time * 6 + e.id) % 2), e.dir > 0, scale);
+      if (kind !== 'walker') { ctx.fillStyle = kind === 'runner' ? '#f6c90e' : kind === 'shooter' ? '#c8242c' : kind === 'tank' ? '#ff8a1c' : '#38d6e6'; ctx.fillRect(x - 3, GROUND - e.y - 10 * scale - 5, 6, 3); } } }
   for (const b of s.bullets) { ctx.fillStyle = b.enemy ? '#c8242c' : '#f6c90e'; ctx.fillRect(b.x - cam - 2, GROUND - b.y - 1, 5, 2); }
   if (s.hurt <= 0 || Math.floor(s.time * 14) % 2) {
     const frame = s.y > 0 ? 1 : Math.floor(s.x / 10) % 2;
@@ -46,7 +49,8 @@ function draw(ctx: CanvasRenderingContext2D, s: Shooter) {
   // HUD
   ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, W, 10); ctx.fillStyle = '#f6c90e'; ctx.font = '8px monospace'; ctx.fillText(`SCORE ${String(s.score).padStart(6, '0')}`, 4, 8); ctx.fillStyle = '#3fe07a'; ctx.fillText(`LV ${s.level}`, 206, 8);
   for (let i = 0; i < 5; i++) { ctx.fillStyle = i < s.hp ? '#c8242c' : '#3a3a3a'; ctx.fillRect(W - 60 + i * 11, 2, 9, 6); }
-  ctx.fillStyle = '#38d6e6'; ctx.fillRect(110, 3, (s.x / LEVEL_LENGTH) * 90, 4); ctx.strokeStyle = '#38d6e6'; ctx.strokeRect(110.5, 2.5, 90, 5);
+  if (s.shield) { ctx.strokeStyle = '#38d6e6'; ctx.strokeRect(s.x - cam - 14, GROUND - s.y - 28, 28, 28); }
+  ctx.fillStyle = '#38d6e6'; ctx.fillRect(110, 3, (s.x / length) * 90, 4); ctx.strokeStyle = '#38d6e6'; ctx.strokeRect(110.5, 2.5, 90, 5);
 }
 
 export function PixelShooter({ onExit }: { onExit: () => void }) {
@@ -89,7 +93,7 @@ export function PixelShooter({ onExit }: { onExit: () => void }) {
       {(!running) && <div className="absolute inset-0 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm"><div className="text-center">
         <Trophy className="mx-auto mb-2 size-9 text-accent"/>
         <h2 className="font-display text-2xl font-bold">{pause ? 'Paused' : status === 'won' ? (result.level < MAX_LEVEL ? `Level ${result.level} complete!` : 'All levels complete!') : status === 'over' ? 'Game over' : 'Pixel Commando'}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{status === 'ready' ? `${MAX_LEVEL} levels. Run right, blast the robots, reach the green flag.` : pause ? 'Take a breath, soldier.' : `Level ${result.level} · Score ${result.score} · ${result.kills} robots`}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{status === 'ready' ? `${MAX_LEVEL} levels — faster every level, new robots & weapons unlock. Reach the green flag.` : pause ? 'Take a breath, soldier.' : `Level ${result.level} · Score ${result.score} · ${result.kills} robots${status === 'won' && result.level < MAX_LEVEL ? ` · New: ${shooterLevelConfig(result.level + 1).unlock}` : ''}`}</p>
         <Button className="mt-4 h-12" onClick={pause ? () => { paused.current = false; setPause(false); } : status === 'won' && result.level < MAX_LEVEL ? () => begin(result.level + 1, result.score) : () => begin()}>{status === 'ready' || pause || (status === 'won' && result.level < MAX_LEVEL) ? <Play/> : <RotateCcw/>}{pause ? 'Resume' : status === 'ready' ? 'Start mission' : status === 'won' && result.level < MAX_LEVEL ? `Start level ${result.level + 1}` : 'Play again'}</Button>
       </div></div>}
     </div>

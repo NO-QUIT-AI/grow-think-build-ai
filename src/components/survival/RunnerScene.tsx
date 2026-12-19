@@ -77,6 +77,30 @@ function Obstacles({ state, palette }: Pick<Props, 'state' | 'palette'>) {
     <group><StaticModel url={crate.url} height={2.1} position={[0, 0, 0]}/></group>
   </group>)}</>;
 }
+
+function Powerups({ state, palette }: Pick<Props, 'state' | 'palette'>) {
+  const groups = useRef<(Group | null)[]>([]);
+  useFrame(() => {
+    const items = state.current.items.filter(i => ['shield','heart','magnet','star'].includes(i.kind) && !i.done);
+    for (let n = 0; n < 6; n++) { const g = groups.current[n], item = items[n]; if (!g) continue; g.visible = Boolean(item); if (!item) continue;
+      g.position.set(item.at - state.current.distance, 1 + Math.sin(state.current.time * 4 + item.id) * .15, laneZ(item.lane));
+      g.rotation.y = state.current.time * 3;
+      g.children.forEach((c, i) => { c.visible = i === (item.kind === 'shield' ? 0 : item.kind === 'heart' ? 1 : item.kind === 'magnet' ? 2 : 3); });
+    }
+  });
+  return <>{Array.from({ length: 6 }, (_, n) => <group key={n} ref={g => { groups.current[n] = g; }}>
+    <mesh><octahedronGeometry args={[.42, 0]}/><meshStandardMaterial color={palette.safe} emissive={palette.safe} emissiveIntensity={.7}/></mesh>
+    <mesh scale={[1, 1.15, .7]}><sphereGeometry args={[.38, 14, 12]}/><meshStandardMaterial color={palette.danger} emissive={palette.danger} emissiveIntensity={.55}/></mesh>
+    <mesh rotation-z={Math.PI}><torusGeometry args={[.34, .13, 8, 16, Math.PI]}/><meshStandardMaterial color={palette.fire} emissive={palette.fire} emissiveIntensity={.6}/></mesh>
+    <mesh><octahedronGeometry args={[.5, 0]}/><meshStandardMaterial color={palette.roadLine} emissive={palette.roadLine} emissiveIntensity={1}/></mesh>
+  </group>)}</>;
+}
+function ShieldBubble({ state, palette }: Pick<Props, 'state' | 'palette'>) {
+  const ref = useRef<Group>(null);
+  useFrame(() => { if (ref.current) { ref.current.visible = state.current.shield; ref.current.position.set(0, 1, laneZ(state.current.visualLane)); } });
+  return <group ref={ref}><mesh><sphereGeometry args={[1.05, 18, 14]}/><meshStandardMaterial color={palette.safe} transparent opacity={.18} depthWrite={false}/></mesh></group>;
+}
+
 function People({ state }: Pick<Props, 'state'>) {
   return <>{[0, 1, 2].map(index => <DynamicModel key={index} url={animation.url} height={1.4} sample={() => { const person = state.current.items.filter(i => i.kind === 'person' && !i.done)[index]; return { position: person ? [person.at - state.current.distance, 0, laneZ(person.lane)] : [0, -20, 0], visible: Boolean(person), animation: 'CharacterArmature|Wave', rotationY: -Math.PI / 2 }; }}/>)}</>;
 }
@@ -138,7 +162,7 @@ function Models({ state, paused, palette, onReady }: Pick<Props, 'state' | 'paus
   const ready = useRef(false);
   useFrame(() => { if (!ready.current) { ready.current = true; onReady(); } });
   return <>
-    <City state={state} palette={palette}/><Obstacles state={state} palette={palette}/><People state={state}/>
+    <City state={state} palette={palette}/><Powerups state={state} palette={palette}/><ShieldBubble state={state} palette={palette}/><Obstacles state={state} palette={palette}/><People state={state}/>
     <DynamicModel url={character.url} height={1.85} sample={() => { const s = state.current; return { position: [0, jumpHeight(s), laneZ(s.visualLane)], rotationY: Math.PI / 2, animation: s.slide > 0 ? 'CharacterArmature|Duck' : jumpHeight(s) > .05 ? 'CharacterArmature|Jump_Idle' : s.status === 'running' ? 'CharacterArmature|Run_Gun' : 'CharacterArmature|Idle_Gun',  visible: paused.current || s.status !== 'running' || s.invincible <= 0 || Math.floor(s.time * 12) % 2 === 0 }; }}/>
     {state.current.mode === 'war' && <WarProps state={state}/>}
   </>;
