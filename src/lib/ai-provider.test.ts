@@ -1,8 +1,8 @@
 // @ts-nocheck -- Bun test runner.
 import { beforeEach, afterEach, expect, test } from "bun:test";
-import { aiCandidates, fallbackModel, createChatModel, isCodingRequest } from "./ai-provider.server";
+import { aiCandidates, fallbackModel, createChatModel, isCodingRequest, AI_FREE_LIMITS, _resetAiUsageForTests } from "./ai-provider.server";
 const saved = { OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY, GROQ_API_KEY: process.env.GROQ_API_KEY, DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY, GEMINI_API_KEY: process.env.GEMINI_API_KEY };
-beforeEach(() => { for (const key of Object.keys(saved)) delete process.env[key]; });
+beforeEach(() => { _resetAiUsageForTests(); for (const key of Object.keys(saved)) delete process.env[key]; });
 afterEach(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
 const options = { prompt: [], abortSignal: new AbortController().signal };
 function mock(name, calls, parts, error = false) {
@@ -11,27 +11,29 @@ function mock(name, calls, parts, error = false) {
     doStream: async () => { calls.push(name); if (error) throw new Error("402"); return { stream: new ReadableStream({ start(c) { parts.forEach(p => c.enqueue(p)); c.close(); } }) }; },
   } };
 }
-test("general order is OpenRouter → Gemini → Groq → DeepSeek; coding leads with DeepSeek", () => {
+test("free-first order with existing keys; paid DeepSeek last", () => {
   process.env.OPENROUTER_API_KEY = "test-or"; process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates().map(c => c.name)).toEqual(["OpenRouter", "Gemini", "Groq", "DeepSeek"]);
-  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["DeepSeek", "OpenRouter", "Gemini", "Groq"]);
-  delete process.env.OPENROUTER_API_KEY;
+  expect(aiCandidates().map(c => `${c.name}:${c.model.modelId}`)).toEqual([
+    "Gemini:gemini-3.5-flash-lite", "Groq:openai/gpt-oss-120b", "OpenRouter:openrouter/free",
+    "Gemini:gemini-3.8-flash", "OpenRouter:openai/gpt-4o-mini", "DeepSeek:deepseek-chat"]);
+  expect(aiCandidates(false, "coding").at(-1).name).toBe("DeepSeek");
+  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter"]);
 });
 test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Groq", "DeepSeek"]);
-  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini"]);
+  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "DeepSeek"]);
+  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini", "Gemini"]);
 });
 test("missing keys are skipped rather than stopping the chain", () => {
   delete process.env.GROQ_API_KEY; delete process.env.DEEPSEEK_API_KEY; process.env.GEMINI_API_KEY = "test";
-  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini"]);
+  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Gemini"]);
 });
-test("coding prioritizes DeepSeek; voice follows the general order", () => {
+test("coding and voice follow free-first order", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["DeepSeek", "Gemini", "Groq"]);
-  expect(aiCandidates(false, "voice").map(c => c.name)).toEqual(["Gemini", "Groq", "DeepSeek"]);
-  expect(aiCandidates().at(0).model.modelId).toBe("gemini-3.8-flash");
-  expect(createChatModel(true).modelId).toBe("deepseek-gemini-groq");
+  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "DeepSeek"]);
+  expect(aiCandidates(false, "voice").map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "DeepSeek"]);
+  expect(aiCandidates().at(0).model.modelId).toBe("gemini-3.5-flash-lite");
+  expect(createChatModel(true).modelId).toBe("gemini-groq-gemini-deepseek");
 });
 test("main chat continues when Gemini key is missing", () => {
   process.env.GROQ_API_KEY = "test-groq"; delete process.env.GEMINI_API_KEY;
@@ -99,4 +101,23 @@ test("all providers unavailable reports a safe final error", async () => {
   for (;;) { const n = await reader.read(); if (n.done) break; got.push(n.value.delta); }
   expect(got.join("")).toBe("<html></html>");
   expect(streamSignal.aborted).toBe(false);
+});
+
+test("free caps skip exhausted provider and large output skips Groq-sized cap", async () => {
+  const calls = [];
+  const capped = { ...mock("Groq", calls, []), rpm: 1, rpd: 90, maxOutputTokens: 4000 };
+  const next = mock("Gemini", calls, []);
+  await fallbackModel([capped, next]).doGenerate(options);
+  await fallbackModel([capped, next]).doGenerate(options); // rpm cap reached -> Gemini only
+  expect(calls).toEqual(["Groq", "Gemini"]);
+  _resetAiUsageForTests(); calls.length = 0;
+  await fallbackModel([capped, next]).doGenerate({ ...options, maxOutputTokens: 8192 });
+  expect(calls).toEqual(["Gemini"]);
+});
+test("429 puts provider in cooldown for the next request", async () => {
+  const calls = [];
+  const limited = mock("Groq", calls, [], true); const next = mock("Gemini", calls, []);
+  await fallbackModel([limited, next]).doGenerate(options);
+  await fallbackModel([limited, next]).doGenerate(options);
+  expect(calls).toEqual(["Groq", "Gemini", "Gemini"]);
 });

@@ -3,7 +3,43 @@ import { generateText, type ModelMessage } from "ai";
 
 type Model = ReturnType<ReturnType<typeof createOpenAICompatible>["chatModel"]>;
 type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer P> ? P : never;
-type Candidate = { name: string; model: Model };
+type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?: number | undefined; rpd?: number | undefined; maxInputTokens?: number | undefined; maxOutputTokens?: number | undefined };
+/** Legitimate free tiers checked 2026-12-19 (provider docs/search). Caps stay below published limits.
+ * Gemini Flash-Lite free ~15/min, 500/day (Flash ~5/min, 20/day); Groq gpt-oss-120b free ~10/min,
+ * 100/day, 8k tokens/min, 200k/day (llama-3.3-70b left Groq free plan); OpenRouter :free/openrouter/free
+ * 20/min, 50/day under $10 lifetime credits (1,000/day after); DeepSeek has no renewing free tier.
+ * Cerebras is only a $5/30-day trial after a payment method, so it is not wired without an existing key. */
+export const AI_FREE_LIMITS = [
+  { provider: "Gemini", model: "gemini-3.5-flash-lite", rpm: 15, rpd: 500, capRpm: 12, capRpd: 450 },
+  { provider: "Groq", model: "openai/gpt-oss-120b", rpm: 10, rpd: 100, capRpm: 8, capRpd: 90, tpm: 8000, tpd: 200000 },
+  { provider: "OpenRouter", model: "openrouter/free", rpm: 20, rpd: 50, capRpm: 15, capRpd: 45 },
+] as const;
+// Per-instance counters + cooldowns: serverless instances each count separately, so these are a
+// safety brake, not a global quota ledger. Provider 429/402 still triggers failover + cooldown.
+const usage = new Map<string, { minute: number; day: number; mCount: number; dCount: number; cooldownUntil: number }>();
+export function _resetAiUsageForTests() { usage.clear(); }
+function reserve(c: Candidate, estInput: number, maxOut?: number): boolean {
+  if (c.maxInputTokens && estInput > c.maxInputTokens) return false;
+  if (c.maxOutputTokens && maxOut && maxOut > c.maxOutputTokens) return false;
+  const now = Date.now(); const minute = Math.floor(now / 60000); const day = Math.floor(now / 86400000);
+  const key = `${c.name}:${c.model.modelId}`;
+  const u = usage.get(key) ?? { minute, day, mCount: 0, dCount: 0, cooldownUntil: 0 };
+  if (u.minute !== minute) { u.minute = minute; u.mCount = 0; }
+  if (u.day !== day) { u.day = day; u.dCount = 0; }
+  if (now < u.cooldownUntil) { usage.set(key, u); return false; }
+  if ((c.rpm && u.mCount >= c.rpm) || (c.rpd && u.dCount >= c.rpd)) { usage.set(key, u); return false; }
+  u.mCount++; u.dCount++; usage.set(key, u); return true;
+}
+function coolDown(c: Candidate, error: unknown) {
+  const text = String((error as { status?: unknown; statusCode?: unknown; message?: unknown })?.status ?? (error as { statusCode?: unknown })?.statusCode ?? (error as Error)?.message ?? error);
+  const ms = /\b402\b|insufficient|balance|quota/i.test(text) ? 3600000 : /\b429\b|rate.?limit|too many/i.test(text) ? 60000 : 0;
+  if (!ms) return;
+  const key = `${c.name}:${c.model.modelId}`; const u = usage.get(key);
+  if (u) { u.cooldownUntil = Date.now() + ms; usage.set(key, u); }
+}
+function estimateInput(options: { prompt?: unknown }): number {
+  try { return Math.ceil(JSON.stringify(options.prompt ?? "").length / 4); } catch { return 0; }
+}
 export type AITask = "chat" | "coding" | "voice";
 const WAIT_MS = 30_000;
 // A whole non-streamed answer (e.g. large JSON) may take minutes; streams are only bounded until first output.
@@ -14,20 +50,30 @@ export function isCodingRequest(text: string) {
 
 // Called only from authenticated server handlers; no keys are read at import time.
 export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[] {
-  // General order: OpenRouter → Gemini → Groq → DeepSeek. Coding always leads with DeepSeek.
-  const configs = [
-    { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1", model: vision ? "google/gemini-3.5-flash-lite" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
-    { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", model: vision ? "gemini-flash-lite-latest" : "gemini-3.8-flash" },
-    { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
-    { name: "DeepSeek", key: process.env["DEEPSEEK_API_KEY"], baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+  // Free-first with existing keys only, paid models last: Gemini Flash-Lite (free) → Groq gpt-oss (free)
+  // → OpenRouter free router → Gemini Flash (tiny free quota) → OpenRouter paid → DeepSeek (paid).
+  // Coding uses the same free-first order; large prompts/outputs skip Groq's 8k TPM free cap in reserve().
+  const gemini = { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai" };
+  const groq = { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1" };
+  const openrouter = { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1" };
+  const deepseek = { name: "DeepSeek", key: process.env["DEEPSEEK_API_KEY"], baseURL: "https://api.deepseek.com/v1" };
+  const configs: Array<{ name: string; key: string | undefined; baseURL: string; model: string; free?: boolean; rpm?: number; rpd?: number; maxInputTokens?: number; maxOutputTokens?: number }> = [
+    { ...gemini, model: process.env["GEMINI_MODEL"] || "gemini-3.5-flash-lite", free: true, rpm: 12, rpd: 450 },
+    { ...groq, model: process.env["GROQ_MODEL"] || "openai/gpt-oss-120b", free: true, rpm: 8, rpd: 90, maxInputTokens: 6000, maxOutputTokens: 4000 },
+    { ...openrouter, model: process.env["OPENROUTER_FREE_MODEL"] || "openrouter/free", free: true, rpm: 15, rpd: 45 },
+    { ...gemini, model: "gemini-3.8-flash", free: true, rpm: 4, rpd: 18 },
+    { ...openrouter, model: vision ? "google/gemini-3.5-flash-lite" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
+    { ...deepseek, model: "deepseek-chat" },
   ];
-  if (task === "coding") configs.sort((a, b) => Number(b.name === "DeepSeek") - Number(a.name === "DeepSeek"));
+  void task;
+  const seen = new Set<string>();
   return configs.flatMap(c => {
-    // DeepSeek chat and Groq's current models do not accept images; do not silently discard attachments.
+    // DeepSeek chat and Groq text models do not accept images; do not silently discard attachments.
     if (!c.key || (vision && (c.name === "DeepSeek" || c.name === "Groq"))) return [];
-    // No fetch-level timeout: it would also cut off long streamed builds mid-way. fallbackModel bounds waiting instead.
+    const id = `${c.name}:${c.model}`; if (seen.has(id)) return []; seen.add(id);
     const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key });
-    return [{ name: c.name, model: provider.chatModel(c.model) }];
+    return [{ name: c.name, model: provider.chatModel(c.model), free: c.free, rpm: c.rpm, rpd: c.rpd,
+      maxInputTokens: c.maxInputTokens, maxOutputTokens: c.maxOutputTokens }];
   });
 }
 
@@ -61,14 +107,15 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
       for (let i = active; i < candidates.length; i++) {
         stopped(options.abortSignal);
         const candidate = candidates[i];
-        if (!candidate) continue;
+        if (!candidate || !reserve(candidate, estimateInput(options), options.maxOutputTokens)) continue;
         try {
           const signal = deadline(options.abortSignal, Math.max(waitMs, GENERATE_MS));
           const result = await bounded(candidate.model.doGenerate({ ...options, abortSignal: signal }), signal);
           if (!result.content.some(p => p.type === "tool-call" || (p.type === "text" && p.text.trim()))) throw new Error("Empty AI response");
           active = i;
           return result;
-        } catch {
+        } catch (error) {
+          coolDown(candidate, error);
           stopped(options.abortSignal);
           console.warn(`[AI] ${candidate.name} unavailable; trying next provider`);
         }
@@ -79,7 +126,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
       for (let i = active; i < candidates.length; i++) {
         stopped(options.abortSignal);
         const candidate = candidates[i];
-        if (!candidate) continue;
+        if (!candidate || !reserve(candidate, estimateInput(options), options.maxOutputTokens)) continue;
         let reader: ReadableStreamDefaultReader<StreamPart> | undefined;
         try {
           const { signal, disarm } = firstOutputDeadline(options.abortSignal);
@@ -106,7 +153,8 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
             },
             cancel(reason) { return source.cancel(reason); },
           }) };
-        } catch {
+        } catch (error) {
+          coolDown(candidate, error);
           await reader?.cancel().catch(() => {});
           stopped(options.abortSignal);
           console.warn(`[AI] ${candidate.name} stream unavailable; trying next provider`);
