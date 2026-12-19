@@ -38,8 +38,10 @@ export function runnerAction(s: Runner, action: RunnerAction) {
   if (s.status !== 'running') return;
   if (action === 'left') s.lane = Math.max(0, s.lane - 1);
   if (action === 'right') s.lane = Math.min(2, s.lane + 1);
-  if (action === 'jump' && s.jump === 0 && s.slide === 0) s.jump = 1;
-  if (action === 'slide' && s.jump === 0 && s.slide === 0) s.slide = .95;
+  // Jump cancels a slide and slide fast-falls out of a jump, so a late
+  // swipe is never swallowed by the previous move.
+  if (action === 'jump' && s.jump === 0) { s.slide = 0; s.jump = 1; }
+  if (action === 'slide' && s.slide === 0) { if (s.jump > 0) s.jump = Math.min(s.jump, .22); s.slide = .95; }
 }
 export function jumpHeight(s: Runner) { return s.jump > 0 ? Math.sin((1 - s.jump) * Math.PI) * 2.5 : 0; }
 export function swipeAction(dx: number, dy: number): RunnerAction | null {
@@ -54,12 +56,16 @@ export function stepRunner(s: Runner, delta: number) {
   s.distance += s.speed * dt;
   s.visualLane += (s.lane - s.visualLane) * (1 - Math.exp(-18 * dt));
   s.jump = Math.max(0, s.jump - dt);
-  s.slide = Math.max(0, s.slide - dt);
+  // A slide queued in the air starts on landing, not mid-flight.
+  if (s.jump === 0) s.slide = Math.max(0, s.slide - dt);
   s.invincible = Math.max(0, s.invincible - dt);
   for (const item of s.items) {
-    if (item.done || item.at < previous - .45 || item.at > s.distance + .45) continue;
+    // Resolve only when the item actually crosses the player plane.
+    // The old ±0.45 m window marked items done before contact, so a
+    // last-moment lane change could still be hit / miss a coin.
+    if (item.done || item.at <= previous || item.at > s.distance) continue;
     item.done = true;
-    if (Math.abs(s.visualLane - item.lane) > .4) continue;
+    if (Math.abs(s.visualLane - item.lane) > (item.kind === 'coin' ? .6 : item.kind === 'person' ? .5 : .4)) continue; // pickups are generous, hazards are exact
     if (item.kind === 'coin') s.coins++;
     else if (item.kind === 'person') s.rescued++;
     else {

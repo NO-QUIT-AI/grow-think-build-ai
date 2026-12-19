@@ -35,7 +35,7 @@ export function ActionGame({ mode, onExit }: { mode: GameMode; onExit: () => voi
       const actions: Record<string, RunnerAction> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'slide', KeyS: 'slide' };
       const action = actions[event.code]; if (action) { event.preventDefault(); if (!event.repeat) act(action); }
     };
-    const blur = () => { if (state.current.status === 'running') { paused.current = true; setPause(true); } };
+    const blur = () => { if (state.current.status === 'running') { paused.current = true; setPause(true); audio.current?.setMuted(true); } };
     const visibility = () => { if (document.hidden) blur(); };
     window.addEventListener('keydown', down); window.addEventListener('blur', blur); document.addEventListener('visibilitychange', visibility);
     if (import.meta.env.DEV) window.__runner = { get state() { return state.current; }, action: act, sim: seconds => { if (!paused.current) for (let i = 0; i < seconds * 60; i++) stepRunner(state.current, 1 / 60); refresh(); } };
@@ -44,8 +44,8 @@ export function ActionGame({ mode, onExit }: { mode: GameMode; onExit: () => voi
       const s = state.current, a = audio.current;
       if (a) { if (s.coins > last.coins) a.play('coin'); if (s.rescued > last.rescued) a.play('rescue'); if (s.health < last.health) a.play('hit'); if (s.status === 'over' && last.status !== 'over') { a.play('over'); a.stopAmbient(); }
         if (s.status === 'running' && !paused.current && s.jump <= 0 && ++last.step % 2 === 0) a.play('step'); }
-      last = { ...last, coins: s.coins, rescued: s.rescued, health: s.health, status: s.status }; if (state.current.status === 'over' && saved !== state.current.best) { saved = state.current.best; try { localStorage.setItem(BEST_KEY, String(saved)); } catch { /* Local score only. */ } } }, 120);
-    return () => { audio.current?.dispose(); audio.current = null; window.clearInterval(timer); window.removeEventListener('keydown', down); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', visibility); delete window.__runner; };
+      last = { ...last, coins: s.coins, rescued: s.rescued, health: s.health, status: s.status }; if (saved !== state.current.best) { saved = state.current.best; try { localStorage.setItem(BEST_KEY, String(saved)); } catch { /* Local score only. */ } } }, 120);
+    return () => { try { localStorage.setItem(BEST_KEY, String(state.current.best)); } catch { /* Local score only. */ } audio.current?.dispose(); audio.current = null; window.clearInterval(timer); window.removeEventListener('keydown', down); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', visibility); delete window.__runner; };
   }, [mode]);
   const game = GAMES.find(g => g.id === mode);
   const disabled = pause || hud.status !== 'running';

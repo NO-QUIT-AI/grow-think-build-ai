@@ -42,3 +42,27 @@ describe('endless rescue runner', () => {
     continueLevel(s); assert.equal(s.status, 'running'); assert.equal(s.health, 3);
   });
 });
+describe('runner fairness regressions', () => {
+  it('does not resolve an obstacle before it reaches the player', () => {
+    const s = running(); s.items = [{ id: 1, at: .44, lane: 1, kind: 'rubble', done: false }];
+    stepRunner(s, 1 / 60); assert.equal(s.health, 3); assert.equal(s.items[0]?.done, false);
+    runnerAction(s, 'left'); for (let i = 0; i < 30; i++) stepRunner(s, 1 / 60);
+    assert.equal(s.health, 3);
+  });
+  it('a last-moment lane change into a coin still collects it', () => {
+    const s = running(); s.lane = 0; s.visualLane = 0;
+    s.items = [{ id: 1, at: .44, lane: 1, kind: 'coin', done: false }];
+    stepRunner(s, 1 / 60); runnerAction(s, 'right');
+    for (let i = 0; i < 30; i++) stepRunner(s, 1 / 60);
+    assert.equal(s.coins, 1);
+  });
+  it('slide fast-falls out of a jump and jump cancels a slide', () => {
+    const s = running(); runnerAction(s, 'jump');
+    for (let i = 0; i < 10; i++) stepRunner(s, 1 / 60);
+    runnerAction(s, 'slide'); assert.ok(s.jump <= .22); assert.ok(s.slide > 0);
+    for (let i = 0; i < 20; i++) stepRunner(s, 1 / 60);
+    assert.equal(s.jump, 0); assert.ok(s.slide > 0 && s.slide < .95);
+    const b = running(); runnerAction(b, 'slide'); runnerAction(b, 'jump');
+    assert.equal(b.slide, 0); assert.equal(b.jump, 1);
+  });
+});
