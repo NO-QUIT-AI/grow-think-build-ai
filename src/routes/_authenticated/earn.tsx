@@ -28,16 +28,16 @@ import {
 export const Route = createFileRoute("/_authenticated/earn")({
   head: () => ({
     meta: [
-      { title: "Earn NQAI Coins — NO QUIT AI" },
+      { title: "NQAI Test Points — NO QUIT AI" },
       {
         name: "description",
         content:
-          "Mine NQAI coins daily on NO QUIT AI, share your invite link for a daily bonus and invite friends to boost mining speed.",
+          "Collect NQAI Test Points daily on NO QUIT AI. Test points have no monetary value.",
       },
-      { property: "og:title", content: "Earn NQAI Coins — NO QUIT AI" },
+      { property: "og:title", content: "NQAI Test Points — NO QUIT AI" },
       {
         property: "og:description",
-        content: "Watch an ad to mine daily NQAI coins and boost your speed by inviting friends.",
+        content: "Collect daily NQAI Test Points and invite friends. Test points have no monetary value.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

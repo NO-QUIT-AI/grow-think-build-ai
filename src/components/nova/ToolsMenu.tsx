@@ -45,13 +45,11 @@ const TOOLS: Tool[] = [
   { id: "security", icon: ShieldCheck, section: "phone" },
   { id: "t2i", icon: ImageIcon, section: "ai" },
   { id: "auto-video", icon: Clapperboard, section: "ai" },
-  { id: "byok-video", icon: Clapperboard, section: "ai" },
   { id: "pdf", icon: FileSearch, section: "ai" },
   { id: "voice", icon: Mic, section: "ai" },
   { id: "scout", icon: Radar, section: "ai" },
   { id: "github", icon: Github, section: "ai" },
   { id: "survival", icon: ShieldCheck, section: "ai" },
-  { id: "space", icon: ImageIcon, section: "ai" },
 ];
 
 /** Ask home page to switch its middle tab. */
@@ -111,9 +109,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "background-remover": onClose(); void navigate({ to: "/background-remover" }); return;
       case "passport-photo": onClose(); void navigate({ to: "/passport-photo" }); return;
       case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
-      case "space": onClose(); void navigate({ to: "/space" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;
-      case "byok-video": onClose(); void navigate({ to: "/byok-video" }); return;
       case "scout": onClose(); void navigate({ to: "/scout" }); return;
       case "github": chat({ github: true }); return;
       case "security": onClose(); void navigate({ to: "/security-center" }); return;

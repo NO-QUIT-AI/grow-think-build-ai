@@ -112,3 +112,15 @@ test("hindi and arabic tool texts are not the english fallback", () => {
     assert.notEqual(texts("ar").subtitle, texts("en").subtitle);
   }
 });
+
+test("hidden tools stay out of the menu and points use the test-points name", () => {
+  for (const lang of LANGS) {
+    const tools = toolsMenuTexts(lang).tools as Record<string, string>;
+    assert.equal(tools["byok-video"], undefined);
+    assert.equal(tools["space"], undefined);
+    assert.equal(tools["player"], undefined);
+    assert.equal(tools["qr-menu"], "QR Shop Maker");
+    assert.equal(translations[lang].earn, "NQAI Test Points");
+    assert.equal(translations[lang].earn_title, "NQAI Test Points");
+  }
+});

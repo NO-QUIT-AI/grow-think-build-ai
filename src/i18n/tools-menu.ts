@@ -50,13 +50,11 @@ const en = {
     security: "Security Center / Hifazat",
     t2i: "Text to Image",
     "auto-video": "Auto Story to Video",
-    "byok-video": "BYOK Movie Maker",
     pdf: "PDF Reader",
     voice: "Voice Tools",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     survival: "Emergency Survival Game",
-    space: "Space Photo (NASA)",
   },
 };
 
@@ -110,13 +108,11 @@ const ur: Texts = {
     security: "Security Center / Hifazat",
     t2i: "Text to Image",
     "auto-video": "Auto Story to Video",
-    "byok-video": "BYOK Movie Maker",
     pdf: "PDF Reader",
     voice: "Voice Tools",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     survival: "Emergency Survival Game",
-    space: "Space Photo (NASA)",
   },
 };
 
@@ -168,13 +164,11 @@ const hi: Texts = {
     security: "सुरक्षा केंद्र / Hifazat",
     t2i: "टेक्स्ट से तस्वीर",
     "auto-video": "Auto Story to Video",
-    "byok-video": "BYOK Movie Maker",
     pdf: "PDF रीडर",
     voice: "वॉइस टूल",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     survival: "आपातकालीन सर्वाइवल गेम",
-    space: "अंतरिक्ष फ़ोटो (NASA)",
   },
 };
 
@@ -226,13 +220,11 @@ const ar: Texts = {
     security: "مركز الأمان / Hifazat",
     t2i: "نص إلى صورة",
     "auto-video": "Auto Story to Video",
-    "byok-video": "BYOK Movie Maker",
     pdf: "قارئ PDF",
     voice: "أدوات الصوت",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     survival: "لعبة البقاء في الطوارئ",
-    space: "صورة الفضاء (NASA)",
   },
 };
 

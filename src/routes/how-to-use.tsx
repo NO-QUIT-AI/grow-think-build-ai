@@ -47,7 +47,7 @@ const GUIDES: Guide[] = [
     steps: ["Menu me Jalsa Mode switch ON karo aur Go to Jalsa Chat dabao.", "Ek phone QR dikhaye, doosra scan kare.", "Connect hone ke baad message bhejo — offline queue khud sync hoti hai."],
     tip: "Dono phones ek hi Wi-Fi/hotspot par hon to connection sabse tez banta hai." },
   { id: "ai-tools", title: "AI Tools", icon: Sparkles,
-    what: "Image, video, PDF, voice aur space photos ke liye free AI tools.",
+    what: "Image, video, PDF aur voice ke liye free AI tools.",
     steps: ["Menu ke AI TOOLS section me jao.", "Tool chuno aur prompt, file ya script do.", "Result preview karo aur download/share karo."],
     tip: "Text to Image me style likho (jaise “cinematic, golden light”) — quality foran barh jati hai.",
     subs: [
@@ -55,7 +55,6 @@ const GUIDES: Guide[] = [
       { name: "Auto Story to Video", what: "Kahani se scenes, captions aur stock clips ke saath MP4 video." },
       { name: "PDF Reader", what: "PDF file ko app me kholkar parho." },
       { name: "Voice Tools", what: "AI se awaaz me baat karo — wo aapki zubaan me jawab deta hai." },
-      { name: "Space Photo NASA", what: "Har din NASA ki nayi space photo aur explanation." },
     ] },
   { id: "memory", title: "Memory (Long-term AI Memory)", icon: Brain,
     what: "AI aapki preferences aur important baatein yaad rakhta hai taake har baar dobara na batana pade.",
@@ -73,9 +72,9 @@ const GUIDES: Guide[] = [
     what: "Apni kahani share karo, Mind se AI ko gehra sochne do, Feed par projects dikhao aur leaderboard par chadho.",
     steps: ["Community page se Feed kholo aur apna project post karo.", "Mind tab me lambe tasks AI ko step-by-step sochne do.", "Doosron ki madad karo aur Top Builders me rank badhao."],
     tip: "Post ke saath screenshot lagao — zyada feedback milta hai." },
-  { id: "mining", title: "Mining (Earn Points)", icon: Coins,
+  { id: "mining", title: "NQAI Test Points", icon: Coins,
     what: "Roz activity se NQAI points kamao: 0.5 coin/hour, 24 ghante ka session.",
-    steps: ["Menu me Earn Points / Mining kholo.", "Start dabao — 24 ghante tak session chalta hai.", "Dosto ko invite karo: har invite +10 aur speed +0.1."],
+    steps: ["Menu me NQAI Test Points kholo.", "Start dabao — 24 ghante tak session chalta hai.", "Dosto ko invite karo: har invite +10 aur speed +0.1."],
     tip: "Session khatam hote hi dobara start karo taake koi ghanta zaya na ho." },
 ];
 
