@@ -14,7 +14,17 @@ import {
   Coins,
   Mail,
   BookOpen,
-  LifeBuoy,
+  ReceiptText,
+  Palette,
+  IdCard,
+  Eraser,
+  QrCode,
+  Mic,
+  Clapperboard,
+  ShieldCheck,
+  Gamepad2,
+  Trophy,
+  User,
   X,
   Send,
   ExternalLink,
@@ -36,14 +46,53 @@ const ICONS: Record<string, LucideIcon> = {
   coins: Coins,
   mail: Mail,
   book: BookOpen,
+  receipt: ReceiptText,
+  palette: Palette,
+  card: IdCard,
+  eraser: Eraser,
+  qr: QrCode,
+  mic: Mic,
+  video: Clapperboard,
+  shield: ShieldCheck,
+  game: Gamepad2,
+  trophy: Trophy,
+  user: User,
 };
+
+/** Small HD robot avatar with blinking eyes (crisp vector, reduced-motion safe). */
+export function RobotAvatar({ size = 34 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="NO QUIT robot assistant" className="shrink-0 drop-shadow">
+      <style>{`@keyframes nqai-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}.nqai-eye{transform-box:fill-box;transform-origin:center;animation:nqai-blink 3.6s infinite}@media (prefers-reduced-motion:reduce){.nqai-eye{animation:none}}`}</style>
+      <defs>
+        <linearGradient id="nqai-bot" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#5eead4" /><stop offset="55%" stopColor="#14b8a6" /><stop offset="100%" stopColor="#0f766e" />
+        </linearGradient>
+      </defs>
+      <line x1="32" y1="6" x2="32" y2="14" stroke="#0f766e" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="32" cy="5" r="3.5" fill="#fbbf24" stroke="#fff" strokeWidth="1.2" />
+      <rect x="8" y="24" width="6" height="14" rx="3" fill="#0f766e" />
+      <rect x="50" y="24" width="6" height="14" rx="3" fill="#0f766e" />
+      <rect x="12" y="13" width="40" height="38" rx="12" fill="url(#nqai-bot)" stroke="#ffffff" strokeOpacity=".65" strokeWidth="1.5" />
+      <rect x="17" y="19" width="30" height="24" rx="9" fill="#042f2e" />
+      <ellipse className="nqai-eye" cx="26" cy="30" rx="3.4" ry="4.6" fill="#5eead4" />
+      <ellipse className="nqai-eye" cx="38" cy="30" rx="3.4" ry="4.6" fill="#5eead4" />
+      <circle cx="27.2" cy="28.4" r="1.1" fill="#fff" />
+      <circle cx="39.2" cy="28.4" r="1.1" fill="#fff" />
+      <path d="M27 38.5 Q32 41.5 37 38.5" fill="none" stroke="#5eead4" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="21" cy="36" r="2" fill="#fda4af" opacity=".8" />
+      <circle cx="43" cy="36" r="2" fill="#fda4af" opacity=".8" />
+      <rect x="24" y="53" width="16" height="5" rx="2.5" fill="#0f766e" />
+    </svg>
+  );
+}
 
 type ChatMsg =
   | { kind: "user"; text: string }
   | { kind: "guide"; entry: HelpEntry }
   | { kind: "fallback"; text: string };
 
-const SUGGESTIONS = ["Build a website", "How do I make a CV?", "How do I earn points?", "What is Jalsa mode?"];
+const SUGGESTIONS = ["Invoice banana hai", "Logo banana hai", "Passport photo chahiye", "Dost ko call karna hai", "Website banana hai", "CV kaise banau?"];
 
 /**
  * Floating help assistant: the user types what they want to do; the assistant
@@ -84,7 +133,7 @@ export function HelpAssistant() {
         ? { kind: "guide", entry }
         : {
             kind: "fallback",
-            text: "Sorry, I didn't understand that. Try: 'build a website', 'make a CV', 'earn points' — or pick a topic below.",
+            text: "Samajh nahi aya bhai. Aise bolo: 'invoice banana hai', 'logo banana hai', 'passport photo', 'dost ko call' — main seedha usi page par le jaunga.",
           },
     ]);
     if (entry) {
@@ -103,13 +152,13 @@ export function HelpAssistant() {
         aria-expanded={open}
         className="fixed right-4 top-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform hover:scale-105"
       >
-        {open ? <X className="h-5 w-5" /> : <LifeBuoy className="h-5 w-5" />}
+        {open ? <X className="h-5 w-5" /> : <RobotAvatar size={36} />}
       </button>
 
       {open && (
         <div className="fixed right-4 top-20 z-50 flex h-[min(28rem,calc(100dvh-6rem))] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           <header className="flex items-center gap-2 border-b border-border bg-primary/10 px-4 py-3">
-            <LifeBuoy className="h-5 w-5 text-primary" />
+            <RobotAvatar size={34} />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">NO QUIT Help Assistant</p>
               <p className="truncate text-[11px] text-muted-foreground">

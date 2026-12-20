@@ -18,3 +18,43 @@ test("unknown text returns null, every entry has 3 steps and a route", () => {
     expect(e.route.startsWith("/")).toBe(true);
   }
 });
+
+test("every tool request routes straight to its own page", () => {
+  const cases: [string, string][] = [
+    ["invoice banana hai", "/invoice-maker"],
+    ["Ahmed ka bill banao", "/invoice-maker"],
+    ["whatsapp order link chahiye", "/whatsapp-order-maker"],
+    ["dukaan ka logo banana hai", "/logo-maker"],
+    ["visiting card banana hai", "/business-card-maker"],
+    ["passport photo chahiye", "/passport-photo"],
+    ["photo ka background hatao", "/background-remover"],
+    ["dukaan ka qr catalog", "/qr-shop-maker"],
+    ["bol kar kaam karo", "/bol-kar-kaam"],
+    ["video ki awaz saaf karo captions lagana", "/video-voice-cleaner"],
+    ["video ka background badlo", "/video-background-changer"],
+    ["story video banana hai", "/auto-video"],
+    ["ready design template chahiye", "/template-studio"],
+    ["dukaan ki website banana hai", "/website-maker"],
+    ["scam report karna hai hifazat", "/security-center"],
+    ["game khelna hai", "/survival-game"],
+    ["top builders ranking dekho", "/leaderboard"],
+    ["login karna hai password bhool gaya", "/auth"],
+    ["dost ko call karna hai", "/messages"],
+    ["cv kaise banau", "/cv"],
+    ["jalsa offline chat", "/jalsa-chat"],
+    ["community mein post karna hai", "/community"],
+    ["nqai test points kaise milte hain", "/earn"],
+    ["tasveer banao sunset ki", "/"],
+    ["انوائس بنانا ہے", "/invoice-maker"],
+    ["لوگو بنانا ہے", "/logo-maker"],
+  ];
+  for (const [q, route] of cases) expect(matchHelpEntry(q)?.route).toBe(route);
+});
+
+test("generic words do not hijack specific tools", () => {
+  expect(matchHelpEntry("whatsapp order")?.id).toBe("whatsapp-order");
+  expect(matchHelpEntry("photo ka background hatao")?.id).toBe("background-remover");
+  expect(matchHelpEntry("website ka naam domain check")?.id).toBe("domains");
+  const ids = HELP_ENTRIES.map((e) => e.id);
+  expect(new Set(ids).size).toBe(ids.length);
+});

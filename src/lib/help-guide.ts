@@ -22,10 +22,155 @@ export type HelpEntry = {
 
 export const HELP_ENTRIES: HelpEntry[] = [
   {
+    id: "invoice", title: "Invoice / Bill Maker", icon: "receipt",
+    keywords: ["invoice", "bill banana", "bill banao", "bill maker", "rasid", "receipt banana", "انوائس", "بل بنانا"],
+    route: "/invoice-maker",
+    what: "Make a bill/invoice for your shop or customer.",
+    steps: ["Open Invoice Maker and write the customer name.", "Add items, quantity and price.", "Check the total and download/share the bill."],
+    tip: "Bol Kar Kaam se bol kar bhi invoice bhar sakte ho.",
+  },
+  {
+    id: "whatsapp-order", title: "WhatsApp Order Link Maker", icon: "message",
+    keywords: ["whatsapp order", "order link", "whatsapp par order", "order lena", "whatsapp shop", "واٹس ایپ آرڈر"],
+    route: "/whatsapp-order-maker",
+    what: "Make a WhatsApp order link for your shop so customers order in one tap.",
+    steps: ["Open WhatsApp Order Link Maker.", "Write your shop name, number and products.", "Copy the link and share it with customers."],
+    tip: "Link ko apni dukaan ke status aur page par lagao.",
+  },
+  {
+    id: "logo", title: "Logo Maker", icon: "palette",
+    keywords: ["logo", "لوگو", "brand mark", "dukaan ka nishan"],
+    route: "/logo-maker",
+    what: "Make a logo for your shop or brand.",
+    steps: ["Open Logo Maker and write your shop/brand name.", "Pick a style and color you like.", "Download the logo."],
+    tip: "Saaf aur chhota naam logo mein sab se acha lagta hai.",
+  },
+  {
+    id: "business-card", title: "Business Card Maker", icon: "card",
+    keywords: ["business card", "visiting card", "card banana", "کارڈ بنانا"],
+    route: "/business-card-maker",
+    what: "Make a business/visiting card with your name and number.",
+    steps: ["Open Business Card Maker.", "Write name, work and phone number.", "Download and share/print the card."],
+    tip: "Number dobara check kar ke download karo.",
+  },
+  {
+    id: "passport", title: "Passport Photo Maker", icon: "card",
+    keywords: ["passport photo", "passport size", "id photo", "visa photo", "پاسپورٹ تصویر"],
+    route: "/passport-photo",
+    what: "Make a passport-size photo from your picture.",
+    steps: ["Open Passport Photo Maker and pick your photo.", "Check your full face is inside the frame.", "Download the passport photo."],
+    tip: "Saaf roshni wali seedhi photo sab se achi banti hai.",
+  },
+  {
+    id: "background-remover", title: "Background Remover", icon: "eraser",
+    keywords: ["background remover", "background hatao", "background remove", "photo ka background", "photo merge", "tasveer ka background", "تصویر کا بیک گراؤنڈ"],
+    route: "/background-remover",
+    what: "Remove a photo background or merge your photo into a new scene.",
+    steps: ["Open Background Remover and pick your photo.", "Wait for the background to be removed.", "Download, or merge into a new background."],
+    tip: "Poora banda saaf nazar aye to result behtar hota hai.",
+  },
+  {
+    id: "qr-shop", title: "QR Shop Maker", icon: "qr",
+    keywords: ["qr shop", "qr catalog", "qr menu", "qr code banana", "dukaan ka qr"],
+    route: "/qr-shop-maker",
+    what: "Make a QR catalog/menu for your shop.",
+    steps: ["Open QR Shop Maker.", "Add your products and prices.", "Download the QR and put it in your shop."],
+    tip: "QR print kar ke counter par lagao, customer scan kar ke dekhega.",
+  },
+  {
+    id: "bol-kar-kaam", title: "Bol Kar Kaam Karo (Speak to Work)", icon: "mic",
+    keywords: ["bol kar kaam", "bol kar", "voice se kaam", "speak to work", "awaz se banana", "بول کر کام"],
+    route: "/bol-kar-kaam",
+    what: "Speak in Roman Urdu and the right tool opens already filled.",
+    steps: ["Open Bol Kar Kaam Karo.", "Tap the mic and say what you need, like 'Ahmed ka invoice 500'.", "Check the filled tool and finish."],
+    tip: "Invoice, WhatsApp order, logo aur CV bol kar ban sakte hain.",
+  },
+  {
+    id: "video-voice-cleaner", title: "Video Voice Cleaner + Captions", icon: "video",
+    keywords: ["video voice cleaner", "video ki awaz", "awaz saaf", "captions lagana", "subtitle lagana", "video captions"],
+    route: "/video-voice-cleaner",
+    what: "Clean the voice in your video and add captions.",
+    steps: ["Open Video Voice Cleaner and pick your video.", "Clean the voice and add captions.", "Download the finished video."],
+    tip: "Chhoti video pehle try karo, phir bari video lagao.",
+  },
+  {
+    id: "video-background", title: "Video Background Changer", icon: "video",
+    keywords: ["video background", "video ka background badlo", "video background changer"],
+    route: "/video-background-changer",
+    what: "Change the background in your video.",
+    steps: ["Open Video Background Changer and pick your video.", "Choose the new background.", "Download the finished video."],
+    tip: "Saaf deewar ke samne wali video ka result behtar hota hai.",
+  },
+  {
+    id: "auto-video", title: "Auto Video (Story Video)", icon: "video",
+    keywords: ["story video", "auto video", "video banana hai", "kahani ki video"],
+    route: "/auto-video",
+    what: "Write a script and render a story video.",
+    steps: ["Open Auto Video and write your story/script.", "Pick the style and start rendering.", "Download the video when it is ready."],
+    tip: "Chhoti aur saaf kahani sab se achi video banati hai.",
+  },
+  {
+    id: "templates", title: "Template Studio", icon: "palette",
+    keywords: ["template", "templates", "design template", "ready design"],
+    route: "/template-studio",
+    what: "Start from a ready-made template design.",
+    steps: ["Open Template Studio.", "Pick a template you like.", "Edit it with your own words and colors."],
+    tip: "Template se shuru karna khali page se asaan hota hai.",
+  },
+  {
+    id: "website-maker", title: "Website Maker", icon: "globe",
+    keywords: ["website maker", "dukaan ki website", "shop website", "business website"],
+    route: "/website-maker",
+    what: "Make a website for your shop or business step by step.",
+    steps: ["Open Website Maker.", "Write your shop/business details.", "Check the preview and publish."],
+    tip: "Apni dukaan ki asal photo aur price likho, website zyada bharosay wali lagegi.",
+  },
+  {
+    id: "security", title: "Security Center", icon: "shield",
+    keywords: ["security", "hifazat", "block karna", "report karna", "scam", "dhoka", "safety", "حفاظت"],
+    route: "/security-center",
+    what: "Safety settings, block and report options.",
+    steps: ["Open Security Center.", "Check your safety settings.", "Block or report anyone who troubles you."],
+    tip: "Kisi ajnabi ke link ya attachment ko kabhi mat kholo.",
+  },
+  {
+    id: "games", title: "Games", icon: "game",
+    keywords: ["game", "khelna", "khel", "survival game", "گیم"],
+    route: "/survival-game",
+    what: "Play games inside NO QUIT AI.",
+    steps: ["Open the Games page.", "Pick a game and level.", "Play and unlock the next level."],
+    tip: "Level poora karne se agla level khulta hai.",
+  },
+  {
+    id: "leaderboard", title: "Leaderboard (Top Builders)", icon: "trophy",
+    keywords: ["leaderboard", "top builders", "ranking", "sab se upar"],
+    route: "/leaderboard",
+    what: "See the top builders ranking.",
+    steps: ["Open the Leaderboard page.", "See who is on top this week.", "Share your work in Community to climb up."],
+    tip: "Roz kaam share karne se ranking upar jati hai.",
+  },
+  {
+    id: "login", title: "Login / Sign Up", icon: "user",
+    keywords: ["login", "sign in", "sign up", "account banana", "password bhool", "forgot password", "لاگ ان"],
+    route: "/auth",
+    what: "Log in or make your NO QUIT AI account.",
+    steps: ["Open the Login page.", "Continue with Google or your email.", "Forgot password? Use the forgot-password link there."],
+    tip: "Wahi account use karo jis se pehle kaam banaya tha.",
+  },
+  {
+    id: "call-friends", title: "Chat & Call with Friends", icon: "phone",
+    keywords: ["dost ko call", "call karna hai", "video call", "audio call", "dost se baat", "کال کرنا"],
+    route: "/messages",
+    what: "Message and call your friends inside the app.",
+    steps: ["Open Messages and pick your friend.", "Tap chat to message, or the call button to call.", "Blocked users cannot message or call you."],
+    tip: "Achi call ke liye acha internet rakho.",
+  },
+
+  {
     id: "chat",
     title: "Quick Chat (AI Assistant)",
     icon: "message",
-    keywords: ["chat", "baat", "ai se", "sawal", "question", "poochna", "help", "madad", "assistant", "talk"],
+    keywords: ["ai chat", "ai se baat", "sawal poochna", "question poochna", "assistant se baat"],
     route: "/",
     tab: "chat",
     what: "Ask the AI anything — websites, code, ideas and more.",
@@ -40,7 +185,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "builds",
     title: "My Builds (Website Builder)",
     icon: "hammer",
-    keywords: ["website", "build", "site", "banana", "banani", "page", "landing", "web"],
+    keywords: ["website banana", "website banani", "app banana", "app banani", "landing page", "build a website", "build an app", "ویب سائٹ بنانا", "ایپ بنانا"],
     route: "/",
     tab: "builds",
     what: "Build a full website from chat and publish it.",
@@ -69,7 +214,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "domains",
     title: "My Domains (Domain Search)",
     icon: "globe",
-    keywords: ["domain", "naam", "name", ".com", "subdomain", "url", "link"],
+    keywords: ["domain", "subdomain", "domain name", "website ka naam", ".com chahiye"],
     route: "/",
     tab: "builds",
     what: "Find and check the right domain name for your idea.",
@@ -84,7 +229,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "phone-tools",
     title: "Phone Tools",
     icon: "phone",
-    keywords: ["whatsapp", "call", "dialer", "music", "flashlight", "camera", "instagram", "phone", "tools"],
+    keywords: ["whatsapp sender", "dialer", "music chalao", "flashlight", "torch", "camera kholo", "instagram kholo", "phone tools"],
     route: "/",
     tab: "chat",
     what: "WhatsApp Sender, Call Dialer, Music, Flashlight, Camera, Instagram — sab ek jagah.",
@@ -127,7 +272,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "ai-tools",
     title: "AI Tools (Image, Video, Research)",
     icon: "sparkles",
-    keywords: ["image", "photo", "tasveer", "video", "story", "research", "scout", "generate", "picture"],
+    keywords: ["image generate", "tasveer banao", "photo banao", "picture banao", "image banana", "تصویر بنانا"],
     route: "/",
     tab: "chat",
     what: "Create images, render story videos, or research any topic with AI.",
@@ -172,7 +317,7 @@ export const HELP_ENTRIES: HelpEntry[] = [
     id: "community",
     title: "Community / Feed / Top Builders",
     icon: "users",
-    keywords: ["community", "feed", "leaderboard", "top builders", "share", "post", "doston"],
+    keywords: ["community", "feed dekho", "post karna", "doston se milna", "کمیونٹی"],
     route: "/community",
     what: "Share your projects, get feedback from other builders and climb the leaderboard.",
     steps: [
@@ -184,17 +329,17 @@ export const HELP_ENTRIES: HelpEntry[] = [
   },
   {
     id: "mining",
-    title: "Earn (Mining & Points)",
+    title: "NQAI Test Points",
     icon: "coins",
-    keywords: ["mining", "earn", "points", "coins", "nqai", "reward", "kamai", "paise"],
+    keywords: ["test points", "nqai points", "points kaise", "mining", "referral", "invite dost", "dost ko invite"],
     route: "/earn",
-    what: "Earn NQAI points with daily activity and boost your speed with invites.",
+    what: "NQAI Test Points from daily activity. These are test points only — no promise of money.",
     steps: [
       "Open the Earn page and start a mining session.",
-      "A session lasts 24 hours and earns 0.5 coin per hour.",
-      "Invite friends — each invite gives +10 points and +0.1 mining speed.",
+      "Points jama karo aur apni progress dekho — ye sirf test points hain.",
+      "Invite friends — har invite par points milte hain.",
     ],
-    tip: "Share your referral code — more invites mean faster mining.",
+    tip: "Apna referral code share karo. Test points paisa nahi hain, koi wada nahi.",
   },
   {
     id: "messages",
@@ -226,15 +371,19 @@ export const HELP_ENTRIES: HelpEntry[] = [
   },
 ];
 
-/** Simple keyword scorer: counts how many entry keywords appear in the query. */
+/** Keyword scorer: word-boundary phrase match (Roman Urdu + English + Urdu),
+ *  longer/more specific phrases win, so "whatsapp order" beats generic chat. */
 export function matchHelpEntry(query: string): HelpEntry | null {
-  const q = query.toLowerCase();
+  const norm = (t: string) =>
+    " " + t.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/\s+/g, " ").trim() + " ";
+  const q = norm(query);
   let best: HelpEntry | null = null;
   let bestScore = 0;
   for (const entry of HELP_ENTRIES) {
     let score = 0;
     for (const kw of entry.keywords) {
-      if (q.includes(kw)) score += kw.length > 3 ? 2 : 1;
+      const k = norm(kw);
+      if (k.trim() && q.includes(k)) score += k.trim().length + k.trim().split(" ").length * 4;
     }
     if (score > bestScore) {
       bestScore = score;
