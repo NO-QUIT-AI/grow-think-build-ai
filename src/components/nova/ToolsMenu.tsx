@@ -8,13 +8,24 @@ import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { useJalsaMode } from "@/hooks/useJalsaMode";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { toolsMenuTexts, type ToolId, type ToolSection } from "@/i18n/tools-menu";
 
 type Tool = { id: ToolId; icon: typeof Plus; section: ToolSection };
+
+/** Mobile-app style tile colours, cycled by position in the grid. */
+const TILE_COLORS = [
+  "bg-emerald-500/15 text-emerald-500",
+  "bg-sky-500/15 text-sky-500",
+  "bg-violet-500/15 text-violet-500",
+  "bg-amber-500/15 text-amber-500",
+  "bg-rose-500/15 text-rose-500",
+  "bg-teal-500/15 text-teal-500",
+  "bg-indigo-500/15 text-indigo-500",
+  "bg-orange-500/15 text-orange-500",
+];
 
 const TOOLS: Tool[] = [
   { id: "new", icon: Plus, section: "builder" },
@@ -65,6 +76,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
   const tx = toolsMenuTexts(lang);
   const enNames = toolsMenuTexts("en").tools;
   const [q, setQ] = useState("");
+  const [cat, setCat] = useState<"all" | ToolSection>("all");
   const [showHistory, setShowHistory] = useState(false);
   const [modal, setModal] = useState<"whatsapp" | "call" | null>(null);
   const [phone, setPhone] = useState("");
@@ -72,7 +84,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
   const { enabled: jalsa, setEnabled: setJalsa } = useJalsaMode();
   const [torch, setTorch] = useState<MediaStreamTrack | null>(null);
 
-  const list = useMemo(() => { const needle = q.toLowerCase().trim(); return TOOLS.filter((t) => tx.tools[t.id].toLowerCase().includes(needle) || enNames[t.id].toLowerCase().includes(needle)); }, [q, tx, enNames]);
+  const list = useMemo(() => { const needle = q.toLowerCase().trim(); return TOOLS.filter((t) => (cat === "all" || t.section === cat) && (tx.tools[t.id].toLowerCase().includes(needle) || enNames[t.id].toLowerCase().includes(needle))); }, [q, cat, tx, enNames]);
   const sections = [...new Set(list.map((t) => t.section))];
 
   const tab = (v: string) => { window.dispatchEvent(new CustomEvent(OPEN_TAB_EVT, { detail: v })); onClose(); };
@@ -157,30 +169,35 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
           <span className="flex-1">{tx.guide}</span>
           <ChevronRight className="h-4 w-4" />
         </Link>
+        <div className="mb-2 flex gap-1.5 px-1">
+          {(["all", "builder", "daily"] as const).map((c) => (
+            <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c}
+              className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${cat === c ? "bg-primary text-primary-foreground" : "bg-secondary/70 text-muted-foreground hover:text-foreground"}`}>
+              {c === "all" ? tx.allTools : tx.sections[c]}
+            </button>
+          ))}
+        </div>
         {sections.map((s) => (
           <div key={s} className="mb-3">
-            <p className="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-widest text-muted-foreground">{tx.sections[s]}</p>
-            {list.filter((t) => t.section === s).map((t) => (
-              <div key={t.id}>
-                {t.id === "jalsa" ? (
-                  <div className="px-2 py-2.5">
-                    <div className="flex items-center gap-3 text-sm">
-                      <Radio className="h-4 w-4 text-primary" />
-                      <span className="flex-1">{tx.tools[t.id]}</span>
-                      <Switch aria-label="Jalsa Mode" checked={jalsa} onCheckedChange={setJalsa} />
-                    </div>
-                    {jalsa && <Button asChild size="sm" variant="outline" className="mt-3 w-full"><Link to="/jalsa-chat" onClick={onClose}>{tx.goJalsa}</Link></Button>}
-                  </div>
-                ) : (
-                <Button variant="ghost" onClick={() => run(t.id)} className="h-11 w-full justify-start gap-3 rounded-lg px-2 text-left text-sm font-normal transition-colors hover:bg-secondary/70">
-                  <t.icon className="h-4 w-4 text-primary" />
-                  <span className="flex-1">{tx.tools[t.id]}</span>
-                    <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${t.id === "history" && showHistory ? "rotate-90" : ""}`} />
-                </Button>
-                )}
-                {t.id === "history" && showHistory && <div className="ml-4 border-l border-border/50 pl-1">{history}</div>}
-              </div>
-            ))}
+            <p className="px-2 pb-2 pt-2 text-[10px] font-semibold tracking-widest text-muted-foreground">{tx.sections[s]}</p>
+            <div className="grid grid-cols-4 gap-x-1 gap-y-3 px-1">
+              {list.filter((t) => t.section === s).map((t, i) => (
+                <button key={t.id} onClick={() => (t.id === "jalsa" ? setJalsa(!jalsa) : run(t.id))}
+                  aria-label={tx.tools[t.id]} aria-pressed={t.id === "jalsa" ? jalsa : undefined}
+                  className="group flex flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 transition-transform active:scale-95">
+                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm transition-shadow group-hover:shadow ${TILE_COLORS[i % TILE_COLORS.length]} ${t.id === "jalsa" && jalsa ? "ring-2 ring-primary" : ""} ${t.id === "history" && showHistory ? "ring-2 ring-primary" : ""}`}>
+                    <t.icon className="h-5 w-5" />
+                  </span>
+                  <span className="line-clamp-2 min-h-6 text-center text-[10px] leading-tight text-foreground/90">{tx.tools[t.id]}</span>
+                </button>
+              ))}
+            </div>
+            {s === "builder" && showHistory && <div className="ml-2 mt-2 border-l border-border/50 pl-1">{history}</div>}
+            {s === "daily" && jalsa && (
+              <Button asChild size="sm" variant="outline" className="mx-1 mt-2 w-[calc(100%-0.5rem)]">
+                <Link to="/jalsa-chat" onClick={onClose}>{tx.goJalsa}</Link>
+              </Button>
+            )}
           </div>
         ))}
         {list.length === 0 && <p className="px-2 py-4 text-xs text-muted-foreground">{tx.noTools}</p>}

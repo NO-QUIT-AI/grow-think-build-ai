@@ -168,3 +168,12 @@ test("clean front prompt and bottom tabs follow the selected language", () => {
     }
   }
 });
+
+test("tools icon grid category chips follow the selected language", () => {
+  assert.equal(toolsMenuTexts("en").allTools, "All");
+  assert.equal(toolsMenuTexts("ur").allTools, "Sab");
+  for (const lang of LANGS) {
+    assert.ok(toolsMenuTexts(lang).allTools.trim().length > 0, `${lang}.allTools empty`);
+    assert.ok(toolsMenuTexts(lang).searchPlaceholder.trim().length > 0);
+  }
+});

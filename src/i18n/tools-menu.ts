@@ -4,6 +4,7 @@ import type { Lang } from "./translations";
 // matching the rest of the app. Tool brand names stay recognizable.
 const en = {
   searchPlaceholder: "Search tools...",
+  allTools: "All",
   guide: "How to Use Guide",
   noTools: "No tools found",
   goJalsa: "Go to Jalsa Chat",
@@ -60,6 +61,7 @@ type Texts = typeof en;
 
 const ur: Texts = {
   searchPlaceholder: "Tools dhoondo...",
+  allTools: "Sab",
   guide: "Istemaal ka Guide",
   noTools: "Koi tool nahi mila",
   goJalsa: "Jalsa Chat par jao",
@@ -114,6 +116,7 @@ const ur: Texts = {
 
 const hi: Texts = {
   searchPlaceholder: "टूल खोजें...",
+  allTools: "सभी",
   guide: "इस्तेमाल का गाइड",
   noTools: "कोई टूल नहीं मिला",
   goJalsa: "Jalsa Chat पर जाएं",
@@ -168,6 +171,7 @@ const hi: Texts = {
 
 const ar: Texts = {
   searchPlaceholder: "ابحث عن الأدوات...",
+  allTools: "الكل",
   guide: "دليل الاستخدام",
   noTools: "لم يتم العثور على أدوات",
   goJalsa: "الذهاب إلى Jalsa Chat",
