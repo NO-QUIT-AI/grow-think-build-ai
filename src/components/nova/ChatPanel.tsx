@@ -28,7 +28,6 @@ import {
 
   Mic,
   Plus,
-  Sparkles,
   Trash2,
   Volume2,
   Wrench,
@@ -52,7 +51,6 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { homeAuthTexts } from "@/i18n/home-auth";
 import type { TranslationKey } from "@/i18n/translations";
 import { paintingFromPollinations, paintingFromSpace } from "@/lib/free-painting";
-import { ButtonWithGuide } from "@/components/nova/ButtonWithGuide";
 import { GUIDE_EVT, GUIDE_ID_PREFIX, isGuideMessageId, saveGuideFeedback } from "@/lib/guide-agent";
 import { GenesisUsage, GenesisToolApproval } from "@/components/nova/GenesisUpgrade";
 import { canAutoResume, isAutoResume, MAX_AUTO_RESUMES, RESUME_TEXT, resumeDelayMs, taskParts } from "@/lib/chat-resume";
@@ -92,27 +90,6 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-website_start": "toolWebsite",
   "tool-website_finish": "toolWebsite",
 };
-
-const SUGGESTION_KEYS: TranslationKey[] = ["chatSuggestionBackgroundRemover", "chatSuggestionBusinessCard", "chatSuggestionInvoice", "chatSuggestionWhatsappOrder", "chatSuggestionQrMenu", "chatSuggestionDomain", "chatSuggestionApp", "chatSuggestionCv", "chatSuggestionLogo"];
-
-// Guide Agent quick actions: hover tooltip + click par Genesis guide message.
-// Naya guided button = bas yahan ek entry add karo.
-const GUIDE_ACTIONS = [
-  {
-    label: "Add custom domain",
-    tooltipText: "Connect your own domain to a Vercel project and get the DNS records",
-    guideMessage:
-      "Send your domain name (for example noquitai.com) and your project name. I will add it on Vercel and give you the DNS records (A record 76.76.21.21, CNAME cname.vercel-dns.com) to set at your domain provider.",
-    prefill: "Add my domain [domain-name] to project [project-name]",
-  },
-  {
-    label: "Domain setup wizard",
-    tooltipText: "Full flow: check project → add domain → verify DNS is live",
-    guideMessage:
-      "This is the full flow: I will check your project, add the domain, then check DNS and tell you whether it is live. Let's start — what is your domain name?",
-    prefill: "Start domain setup. My domain is: ",
-  },
-];
 
 type Thread = { id: string; title: string; updated_at: string };
 
@@ -1054,59 +1031,6 @@ function ChatThread({
       <div className="flex-1 space-y-4 overflow-y-auto px-1 pb-4">
         {vercelOpen && <div className="min-w-0"><div className="flex items-center justify-between"><h3 className="font-semibold">Vercel API Setup</h3><Button variant="ghost" size="icon" aria-label="Close Vercel card" onClick={() => setVercelOpen(false)}><X /></Button></div><VercelApiCard /></div>}
         {githubOpen && <div className="min-w-0"><div className="flex items-center justify-between"><h3 className="font-semibold">GitHub Connect</h3><Button variant="ghost" size="icon" aria-label="Close GitHub card" onClick={() => setGithubOpen(false)}><X /></Button></div><GitHubChatAction output={{ chatAction: "github_connect" }} disabled={busy} onConnected={() => { setGithubOpen(false); void submit("GitHub repository selected in this chat. Check github_connect and tell me which project is ready. Do not make changes yet."); }} /></div>}
-        {messages.length === 0 && (
-          <div className="panel p-5">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-               <Sparkles className="h-4 w-4 text-primary" /> {t("chatReady")}
-            </div>
-            <p className="text-sm text-muted-foreground">
-               {t("chatIntro")}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-               {SUGGESTION_KEYS.map((key) => {
-                 const suggestion = t(key);
-                 const chipClass = "rounded-full border border-border bg-secondary px-3 py-1.5 text-xs text-secondary-foreground transition-colors hover:border-primary";
-                 // The QR shop chip opens the tool itself instead of asking the AI.
-                 if (key === "chatSuggestionQrMenu") return (
-                   <Link key={key} to="/qr-shop-maker" className={chipClass}>{suggestion}</Link>
-                 );
-                 if (key === "chatSuggestionWhatsappOrder") return (
-                   <Link key={key} to="/whatsapp-order-maker" className={chipClass}>{suggestion}</Link>
-                 );
-                 if (key === "chatSuggestionInvoice") return (
-                   <Link key={key} to="/invoice-maker" className={chipClass}>{suggestion}</Link>
-                 );
-                 if (key === "chatSuggestionBusinessCard") return (
-                   <Link key={key} to="/business-card-maker" className={chipClass}>{suggestion}</Link>
-                 );
-                 if (key === "chatSuggestionBackgroundRemover") return (
-                   <Link key={key} to="/background-remover" className={chipClass}>{suggestion}</Link>
-                 );
-                  return (
-                <button
-                   key={key}
-                  onClick={() => submit(suggestion)}
-                  className={chipClass}
-                >
-                  {suggestion}
-                </button>
-                 );
-               })}
-             </div>
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-              {GUIDE_ACTIONS.map((action) => (
-                <ButtonWithGuide
-                  key={action.label}
-                  label={action.label}
-                  tooltipText={action.tooltipText}
-                  guideMessage={action.guideMessage}
-                  onClickAction={() => setInput(action.prefill)}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
         {messages.map((message, messageIndex) => {
           if (isAutoResume(message)) return null;
           const isUser = message.role === "user";
