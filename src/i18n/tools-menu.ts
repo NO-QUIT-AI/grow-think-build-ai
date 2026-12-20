@@ -16,10 +16,8 @@ const en = {
   sendWhatsapp: "Send on WhatsApp",
   createImagePrefill: "Create an image: ",
   sections: {
-    quick: "QUICK CHAT",
-    creations: "MY CREATIONS",
-    phone: "PHONE TOOLS",
-    ai: "AI TOOLS",
+    builder: "APP BANAO",
+    daily: "ROZ KA KAAM + DOST",
   },
   tools: {
     new: "New Chat",
@@ -74,10 +72,8 @@ const ur: Texts = {
   sendWhatsapp: "WhatsApp par bhejo",
   createImagePrefill: "Ek image banao: ",
   sections: {
-    quick: "QUICK CHAT",
-    creations: "MERI CREATIONS",
-    phone: "PHONE TOOLS",
-    ai: "AI TOOLS",
+    builder: "APP BANAO",
+    daily: "ROZ KA KAAM + DOST",
   },
   tools: {
     new: "Nayi Chat",
@@ -130,10 +126,8 @@ const hi: Texts = {
   sendWhatsapp: "WhatsApp पर भेजें",
   createImagePrefill: "एक तस्वीर बनाओ: ",
   sections: {
-    quick: "त्वरित चैट",
-    creations: "मेरी रचनाएं",
-    phone: "फ़ोन टूल",
-    ai: "AI टूल",
+    builder: "ऐप बनाएं",
+    daily: "रोज़ का काम + दोस्त",
   },
   tools: {
     new: "नई चैट",
@@ -186,10 +180,8 @@ const ar: Texts = {
   sendWhatsapp: "إرسال عبر WhatsApp",
   createImagePrefill: "اصنع صورة: ",
   sections: {
-    quick: "محادثة سريعة",
-    creations: "إبداعاتي",
-    phone: "أدوات الهاتف",
-    ai: "أدوات الذكاء الاصطناعي",
+    builder: "اصنع تطبيقاً",
+    daily: "العمل اليومي + الأصدقاء",
   },
   tools: {
     new: "محادثة جديدة",

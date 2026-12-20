@@ -4,6 +4,10 @@ import type { Lang } from "./translations";
 // hardcoded English. Roman Urdu for ur, matching the rest of the app.
 const en = {
   signIn: "Sign in",
+  buildTitle: "App Banao",
+  buildText: "Speak or write and make your website or app",
+  dailyTitle: "Roz Ka Kaam + Dost",
+  dailyText: "Invoice, CV, logo, editing, chat and call",
   guest: "Continue as Guest",
   guestNote: "Free tools — no account needed. Login only to save, sync and earn points.",
   freeTools: "Free tools, no login",
@@ -92,6 +96,10 @@ type Texts = typeof en;
 
 const ur: Texts = {
   signIn: "Sign in karo",
+  buildTitle: "App Banao",
+  buildText: "Bol kar ya likh kar apni website ya app banao",
+  dailyTitle: "Roz Ka Kaam + Dost",
+  dailyText: "Invoice, CV, logo, editing, chat aur call",
   guest: "Guest ban kar chalo",
   guestNote: "Free tools — account ki zaroorat nahi. Login sirf save, sync aur points ke liye.",
   freeTools: "Free tools, bina login",
@@ -178,6 +186,10 @@ const ur: Texts = {
 
 const hi: Texts = {
   signIn: "साइन इन करें",
+  buildTitle: "ऐप बनाएं",
+  buildText: "बोलकर या लिखकर अपनी वेबसाइट या ऐप बनाएं",
+  dailyTitle: "रोज़ का काम + दोस्त",
+  dailyText: "Invoice, CV, logo, editing, chat और call",
   guest: "गेस्ट के रूप में जारी रखें",
   guestNote: "मुफ़्त टूल — खाता ज़रूरी नहीं। लॉगिन सिर्फ़ सेव, सिंक और पॉइंट्स के लिए।",
   freeTools: "मुफ़्त टूल, बिना लॉगिन",
@@ -259,6 +271,10 @@ const hi: Texts = {
 
 const ar: Texts = {
   signIn: "تسجيل الدخول",
+  buildTitle: "اصنع تطبيقاً",
+  buildText: "تحدث أو اكتب واصنع موقعك أو تطبيقك",
+  dailyTitle: "العمل اليومي + الأصدقاء",
+  dailyText: "فواتير، سيرة ذاتية، شعار، تعديل، محادثة ومكالمات",
   guest: "المتابعة كضيف",
   guestNote: "أدوات مجانية — بدون حساب. تسجيل الدخول فقط للحفظ والمزامنة والنقاط.",
   freeTools: "أدوات مجانية بدون تسجيل",

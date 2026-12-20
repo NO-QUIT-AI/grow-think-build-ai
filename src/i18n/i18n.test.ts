@@ -124,3 +124,16 @@ test("hidden tools stay out of the menu and points use the test-points name", ()
     assert.equal(translations[lang].earn_title, "NQAI Test Points");
   }
 });
+
+test("home and menu use the two sections with no third-party builder name", () => {
+  for (const lang of LANGS) {
+    const home = homeAuthTexts(lang);
+    assert.ok(home.buildTitle.trim().length > 0);
+    assert.ok(home.dailyTitle.trim().length > 0);
+    const sections = toolsMenuTexts(lang).sections as Record<string, string>;
+    assert.deepEqual(Object.keys(sections).sort(), ["builder", "daily"]);
+    for (const value of [...Object.values(home), ...Object.values(sections)]) {
+      assert.ok(!/lovable/i.test(value), `${lang}: third-party name in UI text`);
+    }
+  }
+});
