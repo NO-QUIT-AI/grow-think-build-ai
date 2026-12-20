@@ -86,7 +86,7 @@ function Home() {
   // Logged-out visitors see public project navigation instead of a sign-in redirect.
   if (!user) {
     return (
-      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 pb-24 pt-5">
+      <div className="home-light mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 pb-24 pt-5">
         <main className="flex w-full min-w-0 flex-col">
           <header className="mb-4 flex flex-wrap items-center gap-3 pr-14">
             <img
@@ -123,7 +123,7 @@ function Home() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[1280px] flex-col gap-6 px-4 pb-24 pt-5">
+    <div className="home-light mx-auto flex min-h-screen w-full max-w-[1280px] flex-col gap-6 px-4 pb-24 pt-5">
     <main className="flex w-full min-w-0 flex-col">
       <header className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
