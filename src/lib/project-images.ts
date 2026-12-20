@@ -45,6 +45,31 @@ export function collectedImagesFromParts(parts: readonly unknown[]): Map<string,
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
+// Models love using a big emoji (🍔🍕☕) as the card/hero "image" even after
+// real images were collected. An element whose whole content is emoji is a
+// visual placeholder, not copy — swap it for a real <img> in place, so the
+// photo lands where the user looks instead of a gallery at the page bottom.
+// Small inline spans (📞 in a button) stay unless they look like a visual slot.
+const EMOJI_ONLY = /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u;
+const VISUAL_HINT = /icon|image|img|photo|thumb|hero|media|visual|emoji|avatar|banner|product|dish|food|gallery|picture/i;
+const LARGE_FONT = /font-size\s*:\s*(?:[2-9]\d|\d{3,})px|font-size\s*:\s*(?:[1-9]\d*(?:\.\d+)?rem|[2-9](?:\.\d+)?em)/i;
+
+function replaceEmojiVisuals(html: string, nextUrl: () => string | null) {
+  return html.replace(/<(div|span|figure|p|section|article|li)\b([^>]*)>([^<]{1,40})<\/\1>/gi, (whole, tag: string, attrs: string, inner: string) => {
+    const text = inner.trim();
+    if (!text || [...text].length > 12 || !EMOJI_ONLY.test(text) || !/\p{Extended_Pictographic}/u.test(text)) return whole;
+    // Ratings/hearts/checks are copy, not image placeholders.
+    if (/^[⭐★☆❤️♥✔✓✖🔥\uFE0F\s]+$/u.test(text) || /rating|stars?|review|heart|like|badge/i.test(attrs)) return whole;
+    const block = /^(div|figure|p|section|article)$/i.test(tag);
+    if (!block && !VISUAL_HINT.test(attrs) && !LARGE_FONT.test(attrs)) return whole;
+    const url = nextUrl();
+    if (!url) return whole;
+    const cls = attrs.match(/\bclass\s*=\s*"([^"]*)"/i)?.[1] ?? attrs.match(/\bclass\s*=\s*'([^']*)'/i)?.[1];
+    const label = attrs.match(/\b(?:aria-label|title)\s*=\s*"([^"]*)"/i)?.[1] ?? "";
+    return `<img src="${esc(url)}" alt="${esc(label)}" loading="lazy"${cls ? ` class="${esc(cls)}"` : ""} style="width:100%;height:100%;min-height:180px;object-fit:cover;display:block;border-radius:inherit">`;
+  });
+}
+
 /**
  * Swap collected placeholders for real images and GUARANTEE they appear:
  * models/templates often omit placeholders or invent stock URLs, so any
@@ -61,6 +86,20 @@ export function applyProjectImages(html: string, images: ReadonlyMap<string, str
   }
   result = result.replace(/PROJECT_IMG_\d+/gi, FALLBACK);
   const missing = [...images].filter(([ph]) => !placed.has(ph)).map(([, url]) => url);
+  // Emoji-as-image blocks get first claim on unplaced collected images;
+  // leftovers reuse collected images (CSS crop) rather than staying emoji.
+  const all = [...images.values()];
+  let cycle = 0;
+  const nextUrl = () => missing.shift() ?? (all.length ? all[cycle++ % all.length] : null);
+  // JS-rendered cards often carry emoji:"🍔" in data and inject it via
+  // innerHTML; swap that field for a real img tag too.
+  if (/innerHTML/.test(result)) {
+    result = result.replace(/\b(emoji|icon)\s*:\s*(["'`])([\p{Extended_Pictographic}\uFE0F\u200D\s]{1,12})\2/gu, (whole, key: string) => {
+      const url = nextUrl();
+      return url ? `${key}: "<img src=\\"${esc(url)}\\" alt=\\"\\" loading=\\"lazy\\" style=\\"width:100%;height:100%;min-height:180px;object-fit:cover;display:block;border-radius:inherit\\">"` : whole;
+    });
+  }
+  result = replaceEmojiVisuals(result, nextUrl);
   if (!missing.length) return result;
   // Swap into existing imgs that are not the logo (stock/placeholder/gradient art).
   result = result.replace(/<img\b[^>]*>/gi, (tag) => {

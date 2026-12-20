@@ -38,6 +38,28 @@ describe("images-first project flow", () => {
     expect(out).not.toContain("unsplash");
   });
 
+  test("emoji-as-image blocks become real img tags in place", () => {
+    const images = new Map([["PROJECT_IMG_1", "https://img.example/hero.jpg"], ["PROJECT_IMG_2", "https://img.example/burger.jpg"]]);
+    const html = `<main><div class="hero-emoji">🍔</div><div class="card"><span class="thumb">🍕</span><h3>Pizza</h3></div><div class="stars">⭐⭐⭐⭐⭐</div><button><span>📞</span> Call</button></main>`;
+    const out = applyProjectImages(html, images);
+    expect(out).toContain('<img src="https://img.example/hero.jpg"');
+    expect(out).toContain('<img src="https://img.example/burger.jpg"');
+    expect(out).not.toContain("🍔");
+    expect(out).not.toContain("🍕");
+    expect(out).toContain("⭐⭐⭐⭐⭐");
+    expect(out).toContain("📞");
+    expect(out).not.toContain("<section style=\"display:grid");
+  });
+
+  test("emoji cards reuse collected images even when placeholders placed; JS emoji fields swap", () => {
+    const images = new Map([["PROJECT_IMG_1", "https://img.example/hero.jpg"]]);
+    const html = `<img src="PROJECT_IMG_1"><div style="font-size:64px">☕</div><script>const items=[{name:"Burger",emoji:"🍔"}];document.body.innerHTML=items.map(i=>i.emoji).join("")</script>`;
+    const out = applyProjectImages(html, images);
+    expect(out).not.toContain("☕");
+    expect(out).not.toContain("🍔");
+    expect(out.match(/hero\.jpg/g)?.length).toBe(3);
+  });
+
   test("placeholder variants and restore from prior tool output", () => {
     const out = applyProjectImages(`<div style="background:url({{PROJECT_IMG_1}})"></div>`, new Map([["PROJECT_IMG_1", "https://img.example/a.jpg"]]));
     expect(out).toContain("https://img.example/a.jpg");
