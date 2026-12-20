@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Brain, Coins, FileText, LogOut, Users, UserPlus, Radio } from "lucide-react";
+import { ArrowRight, ArrowUp, Coins, FileText, Hammer, Home as HomeIcon, LogOut, Mic, User, Users, UserPlus, Radio, Wrench } from "lucide-react";
 import logoAsset from "@/assets/logo.jpg.asset.json";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import { useJalsaMode } from "@/hooks/useJalsaMode";
 import type { StudioContext } from "@/lib/studio-edit";
 import type { BuildActivity } from "@/lib/build-activity";
 import { LiveBuildProgress } from "@/components/nova/LiveBuildProgress";
+import { OPEN_TOOLS_EVT, CHAT_ACTION_EVT } from "@/components/nova/ToolsMenu";
+import { parseVoiceCommand, storeVoicePrefill, VOICE_TOOL_ROUTES } from "@/lib/voice-command";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -84,7 +86,7 @@ function Home() {
   // Logged-out visitors see public project navigation instead of a sign-in redirect.
   if (!user) {
     return (
-      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 pb-4 pt-5">
+      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 pb-24 pt-5">
         <main className="flex w-full min-w-0 flex-col">
           <header className="mb-4 flex flex-wrap items-center gap-3 pr-14">
             <img
@@ -103,43 +105,14 @@ function Home() {
               <Link to="/auth">{tx.signIn}</Link>
             </Button>
           </header>
-          <section className="mb-6 grid gap-3 sm:grid-cols-2">
-            <Button asChild size="lg" variant="outline" className="h-auto flex-col gap-1 py-4">
-              <Link to="/passport-photo">
-                <span className="text-base font-semibold">{tx.guest}</span>
-                <span className="text-xs font-normal text-muted-foreground">{tx.guestNote}</span>
-              </Link>
-            </Button>
-            <Button asChild size="lg" className="btn-green h-auto flex-col gap-1 py-4">
-              <Link to="/auth">
-                <span className="text-base font-semibold">{tx.signIn}</span>
-                <span className="text-xs font-normal opacity-80">Google / Email</span>
-              </Link>
-            </Button>
-          </section>
-          <section className="mb-6">
-            <h2 className="mb-3 text-sm font-semibold">{tx.freeTools}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {([
-                ["/bol-kar-kaam", `${toolsMenuTexts(lang).tools["bol-kar-kaam"]} 🎙️`],
-                ["/passport-photo", "Passport Photo"],
-                ["/background-remover", "Background Remover"],
-                ["/cv", "CV Maker"],
-                ["/qr-shop-maker", "QR Shop Maker"],
-                ["/template-studio", "Template Studio"],
-                ["/logo-maker", "Logo Maker"],
-                ["/video-voice-cleaner", "Video Voice Cleaner"],
-                ["/video-background-changer", "Video Background Changer"],
-              ] as const).map(([to, label]) => (
-                <Link key={to} to={to} className="rounded-2xl border border-border bg-card/60 p-4 text-sm font-medium transition-colors hover:border-primary/60">
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </section>
+          <HomePrompt guest />
+          <p className="mb-6 text-center text-xs text-muted-foreground">
+            <Link to="/passport-photo" className="underline-offset-2 hover:underline">{tx.guestNote}</Link>
+          </p>
           <SeoContent />
           <LegalFooter />
         </main>
+        <BottomNav guest />
       </div>
     );
   }
@@ -150,7 +123,7 @@ function Home() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[1280px] flex-col gap-6 px-4 pb-4 pt-5">
+    <div className="mx-auto flex min-h-screen w-full max-w-[1280px] flex-col gap-6 px-4 pb-24 pt-5">
     <main className="flex w-full min-w-0 flex-col">
       <header className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -219,6 +192,7 @@ function Home() {
       </div>
 
       <InviteDialog userId={user.id} open={inviteOpen} onOpenChange={setInviteOpen} />
+      <HomePrompt onChat={(text) => { setActiveTab("chat"); window.dispatchEvent(new CustomEvent(CHAT_ACTION_EVT, { detail: { prefill: text } })); }} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mb-3 grid w-full grid-cols-5 gap-0.5">
@@ -259,7 +233,68 @@ function Home() {
       <SeoContent />
       <LegalFooter />
     </main>
+    <BottomNav onMakeApp={() => setActiveTab("chat")} onTools={() => { setActiveTab("chat"); window.dispatchEvent(new Event(OPEN_TOOLS_EVT)); }} />
     </div>
+  );
+}
+
+/** Clean front: one prompt box with mic + 4 small shortcuts (design plan). */
+function HomePrompt({ guest, onChat }: { guest?: boolean; onChat?: (text: string) => void }) {
+  const { lang } = useLanguage();
+  const tx = homeAuthTexts(lang);
+  const tools = toolsMenuTexts(lang).tools;
+  const navigate = useNavigate();
+  const [value, setValue] = useState("");
+  const submit = () => {
+    const text = value.trim();
+    if (!text) { void navigate({ to: "/bol-kar-kaam" }); return; }
+    const parsed = parseVoiceCommand(text);
+    if (parsed.tool && parsed.prefill) { storeVoicePrefill(parsed.prefill); void navigate({ to: VOICE_TOOL_ROUTES[parsed.tool] }); return; }
+    if (onChat) onChat(text); else void navigate({ to: "/bol-kar-kaam" });
+  };
+  const shortcuts = [
+    ["/invoice-maker", tools.invoice],
+    ["/cv", tools.cvs],
+    ["/logo-maker", tools["logo-maker"]],
+    ["/whatsapp-order-maker", tools["whatsapp-order"]],
+  ] as const;
+  return (
+    <section className="mx-auto mb-6 w-full max-w-xl">
+      <h2 className="mb-3 text-center text-xl font-semibold">{tx.promptTitle}</h2>
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex items-center gap-2 rounded-full border border-border bg-card p-1.5 shadow-sm focus-within:border-primary/60">
+        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder={tx.promptPlaceholder} aria-label={tx.promptTitle} className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />
+        <Link to="/bol-kar-kaam" aria-label={tools["bol-kar-kaam"]} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary hover:bg-secondary"><Mic className="h-5 w-5" /></Link>
+        <button type="submit" aria-label={tx.promptGo} className="btn-green flex h-9 w-9 shrink-0 items-center justify-center rounded-full"><ArrowUp className="h-5 w-5" /></button>
+      </form>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {shortcuts.map(([to, label]) => (
+          <Link key={to} to={to} className="rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-xs font-medium transition-colors hover:border-primary/60">{label}</Link>
+        ))}
+      </div>
+      {guest && <p className="mt-3 text-center text-xs text-muted-foreground">{tx.freeTools}</p>}
+    </section>
+  );
+}
+
+/** Bottom 5 tabs: Home / Make an App / Tools / Friends / Profile. */
+function BottomNav({ guest, onMakeApp, onTools }: { guest?: boolean; onMakeApp?: () => void; onTools?: () => void }) {
+  const { lang } = useLanguage();
+  const tx = homeAuthTexts(lang);
+  const item = "flex flex-1 flex-col items-center gap-0.5 px-1 py-1 text-[10px] text-muted-foreground hover:text-primary";
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="mx-auto flex w-full max-w-xl items-center px-2 py-1.5">
+        <Link to="/" className={`${item} text-primary`}><HomeIcon className="h-5 w-5" />{tx.navHome}</Link>
+        {guest
+          ? <Link to="/auth" className={item}><Hammer className="h-5 w-5" />{tx.buildTitle}</Link>
+          : <button type="button" onClick={onMakeApp} className={item}><Hammer className="h-5 w-5" />{tx.buildTitle}</button>}
+        {guest
+          ? <Link to="/bol-kar-kaam" className={item}><Wrench className="h-5 w-5" />{tx.navTools}</Link>
+          : <button type="button" onClick={onTools} className={item}><Wrench className="h-5 w-5" />{tx.navTools}</button>}
+        <Link to="/community" className={item}><Users className="h-5 w-5" />{tx.navFriends}</Link>
+        <Link to={guest ? "/auth" : "/earn"} className={item}><User className="h-5 w-5" />{tx.navProfile}</Link>
+      </div>
+    </nav>
   );
 }
 

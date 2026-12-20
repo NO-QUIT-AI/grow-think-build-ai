@@ -1,7 +1,7 @@
 import { readCache, writeCache, removeCache } from "@/lib/local-cache";
 import { useExternalRead } from "@/lib/use-heavy-read";
 import { messageCacheKey } from "@/lib/paid-video-rules";
-import { ToolsMenu, CHAT_ACTION_EVT } from "@/components/nova/ToolsMenu";
+import { ToolsMenu, CHAT_ACTION_EVT, OPEN_TOOLS_EVT } from "@/components/nova/ToolsMenu";
 import { GitHubChatAction } from "@/components/nova/GitHubChatAction";
 import { ChatProjectCard } from "@/components/nova/ChatProjectCard";
 import { decodeProjectTurn, encodeProjectTurn } from "@/lib/project-card";
@@ -302,6 +302,11 @@ export function ChatPanel({
   const mirrorHeavy = useHeavyMirror();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  useEffect(() => {
+    const openTools = () => setHistoryOpen(true);
+    window.addEventListener(OPEN_TOOLS_EVT, openTools);
+    return () => window.removeEventListener(OPEN_TOOLS_EVT, openTools);
+  }, []);
   // null = draft (naya chat jo abhi save nahi hua)
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);

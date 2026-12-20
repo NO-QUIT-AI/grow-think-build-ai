@@ -56,6 +56,8 @@ const TOOLS: Tool[] = [
 export const OPEN_TAB_EVT = "nqai-open-tab";
 /** Ask chat to prefill input / open voice. */
 export const CHAT_ACTION_EVT = "nqai-chat-action";
+/** Ask chat panel to open the tools sidebar (bottom Tools tab). */
+export const OPEN_TOOLS_EVT = "nqai-open-tools";
 
 export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => void; onClose: () => void; history: ReactNode }) {
   const navigate = useNavigate();

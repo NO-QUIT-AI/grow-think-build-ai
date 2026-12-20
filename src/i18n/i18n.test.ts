@@ -153,3 +153,18 @@ test("two-section labels follow the selected language", () => {
     assert.notEqual(toolsMenuTexts(lang).tools["bol-kar-kaam"], "Bol Kar Kaam Karo");
   }
 });
+
+test("clean front prompt and bottom tabs follow the selected language", () => {
+  assert.equal(homeAuthTexts("en").promptTitle, "What do you want to make?");
+  assert.equal(homeAuthTexts("en").navHome, "Home");
+  assert.equal(homeAuthTexts("en").navFriends, "Friends");
+  assert.equal(homeAuthTexts("ur").promptTitle, "Kya banana hai?");
+  assert.equal(homeAuthTexts("ur").navHome, "Ghar");
+  assert.equal(homeAuthTexts("ur").navFriends, "Dost");
+  for (const lang of LANGS) {
+    const home = homeAuthTexts(lang);
+    for (const key of ["promptTitle", "promptPlaceholder", "navHome", "navTools", "navFriends", "navProfile"] as const) {
+      assert.ok(home[key].trim().length > 0, `${lang}.${key} empty`);
+    }
+  }
+});
