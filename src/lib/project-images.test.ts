@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun test runner.
 import { describe, expect, test } from "bun:test";
-import { applyProjectImages, cleanImageSlots, needsProjectImages, projectImagePlaceholder } from "./project-images";
+import { applyProjectImages, cleanImageSlots, collectedImagesFromParts, needsProjectImages, projectImagePlaceholder } from "./project-images";
 
 describe("images-first project flow", () => {
   test("visual builds collect images first, games/edits skip", () => {
@@ -26,5 +26,23 @@ describe("images-first project flow", () => {
     expect(out).toContain("https://img.example/hero.jpg");
     expect(out).not.toContain("PROJECT_IMG_");
     expect(out).toContain("data:image/svg+xml");
+  });
+
+  test("collected images are guaranteed to appear even if placeholders omitted", () => {
+    const images = new Map([["PROJECT_IMG_1", "https://img.example/hero.jpg"], ["PROJECT_IMG_2", "https://img.example/food.jpg"]]);
+    const template = `<body><header><img class="logo" src="logo.png"></header><main><img src="https://images.unsplash.com/stock.jpg"><h1>Restaurant</h1></main></body>`;
+    const out = applyProjectImages(template, images);
+    expect(out).toContain("https://img.example/hero.jpg");
+    expect(out).toContain("https://img.example/food.jpg");
+    expect(out).toContain('src="logo.png"');
+    expect(out).not.toContain("unsplash");
+  });
+
+  test("placeholder variants and restore from prior tool output", () => {
+    const out = applyProjectImages(`<div style="background:url({{PROJECT_IMG_1}})"></div>`, new Map([["PROJECT_IMG_1", "https://img.example/a.jpg"]]));
+    expect(out).toContain("https://img.example/a.jpg");
+    const restored = collectedImagesFromParts([{ type: "tool-collect_project_images", output: { collected: [{ placeholder: "PROJECT_IMG_1", url: "https://img.example/a.jpg" }, { placeholder: "PROJECT_IMG_2", url: "data:image/jpeg;base64,xx" }] } }]);
+    expect(restored.get("PROJECT_IMG_1")).toBe("https://img.example/a.jpg");
+    expect(restored.size).toBe(1);
   });
 });

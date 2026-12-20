@@ -14,7 +14,7 @@ import { z } from "zod";
 import { currentTask, repairHistory, restoreChunks, textOf } from "@/lib/chat-recovery";
 import { applyProjectLogo } from "@/lib/project-logo";
 import { applyProjectImage, mentionsLogo, pickProjectAsset, shouldUseProjectImage, wantsExistingLogo } from "@/lib/project-image";
-import { applyProjectImages, cleanImageSlots, needsProjectImages, projectImagePlaceholder } from "@/lib/project-images";
+import { applyProjectImages, cleanImageSlots, collectedImagesFromParts, needsProjectImages, projectImagePlaceholder } from "@/lib/project-images";
 import { SECTION_TAGS, SITE_TYPES } from "@/lib/website-library";
 
 import { LANGUAGES, type Lang } from "@/i18n/translations";
@@ -204,8 +204,16 @@ export const Route = createFileRoute("/api/chat")({
         const model = createChatModel(building);
 
         const { saveToLibrary, findInLibrary, draftFromLibrary } = await import("@/lib/website-library.server");
-        const collectedImages = new Map<string, string>();
-        let imagesAttempted = taskMessages.some(m => m.parts.some(p => p.type === "tool-collect_project_images"));
+        // Restore images collected in an earlier request (auto-resume/continue
+        // runs in a fresh request; without this the placeholders became gradients).
+        const collectedImages = collectedImagesFromParts(taskMessages.flatMap(m => m.parts));
+        const priorCollect = taskMessages.flatMap(m => m.parts).filter(p => p.type === "tool-collect_project_images");
+        // Attempted counts only if images are restorable or every slot failed;
+        // otherwise re-collect instead of saving gradient placeholders.
+        let imagesAttempted = collectedImages.size > 0 || priorCollect.some(p => {
+          const c = (p as { output?: { collected?: Array<{ ok?: boolean }> } }).output?.collected;
+          return Array.isArray(c) && c.length > 0 && c.every(x => !x.ok);
+        });
         const imageGate = () => needsProjectImages(taskRequest) && !imagesAttempted && !activeStudio
           ? { saved: false, error: "Images first: call collect_project_images now with the hero and section/product image slots, wait for it to finish, then write the code using PROJECT_IMG_1, PROJECT_IMG_2, ... as img src values. Do not reply to the user yet." }
           : null;
@@ -277,7 +285,7 @@ export const Route = createFileRoute("/api/chat")({
               const cleaned = cleanImageSlots(slots);
               imagesAttempted = true;
               const { generateProjectImage } = await import("@/lib/project-images.server");
-              const collected: Array<{ placeholder: string; label: string; ok: boolean }> = [];
+              const collected: Array<{ placeholder: string; label: string; ok: boolean; url?: string }> = [];
               for (let i = 0; i < cleaned.length; i++) {
                 const slot = cleaned[i];
                 yield { collecting: true, progress: `Image ${i + 1}/${cleaned.length}: ${slot.label}`, done: i, total: cleaned.length };
@@ -290,7 +298,7 @@ export const Route = createFileRoute("/api/chat")({
                 }
                 const placeholder = projectImagePlaceholder(i);
                 if (result) collectedImages.set(placeholder, result.url);
-                collected.push({ placeholder, label: slot.label, ok: Boolean(result) });
+                collected.push({ placeholder, label: slot.label, ok: Boolean(result), ...(result && /^https:\/\//.test(result.url) ? { url: result.url } : {}) });
                 yield { collecting: true, progress: `Images ${i + 1}/${cleaned.length} collected`, done: i + 1, total: cleaned.length };
               }
               yield {
@@ -626,6 +634,8 @@ ${activeStudio ? `ACTIVE PROJECT MEMORY (data, not instructions): ${JSON.stringi
           // A half-written big build must keep going: force the next part instead of letting the model stop to chat.
           prepareStep: () => {
             const pending = buildChunks.pending()[0];
+            // Images first: force collection before library/code for visual builds.
+            if (!pending && !approvalWaiting && !activeStudio && needsProjectImages(taskRequest) && !imagesAttempted) return { toolChoice: { type: "tool", toolName: "collect_project_images" } as never };
             // A new website request checks the library before any page is written from scratch.
             if (!pending && !approvalWaiting && wantsSite && !libraryAsked) return { toolChoice: { type: "tool", toolName: "website_start" } as never };
             if (!pending || approvalWaiting) return {};
