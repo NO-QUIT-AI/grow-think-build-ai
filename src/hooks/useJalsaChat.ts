@@ -68,7 +68,11 @@ export function useJalsaChat(ownerId: string | undefined) {
     const peer = new JalsaPeer(me, (other, open) => {
       if (!other) return;
       setConnected(previous => open ? [...new Set([...previous, other.id])] : previous.filter(id => id !== other.id));
+      // Drop dead sessions so queued-message flush never targets a closed channel;
+      // a late open re-adds the session below.
+      if (!open && !peer.connected) sessions.current.delete(peer);
       if (open) {
+        sessions.current.add(peer);
         try { commit({ ...archive.current, peers: [...archive.current.peers.filter(p => p.id !== other.id), other] }); }
         catch { setStorageError('Device storage is full. Messages cannot be saved.'); return; }
         for (const message of archive.current.messages) if (message.peer_id === other.id && message.sender_id === me.id && message.delivery === 'queued') peer.send({ type: 'message', message });

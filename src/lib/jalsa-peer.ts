@@ -26,7 +26,8 @@ export class JalsaPeer {
     this.pc.ondatachannel = event => this.attach(event.channel);
     this.pc.onconnectionstatechange = () => {
       if (this.closed) return;
-      if (['failed','closed','disconnected'].includes(this.pc.connectionState)) this.onStatus(this.identity, false);
+      // 'disconnected' is often transient on local Wi-Fi; only terminal states drop the peer.
+      if (['failed','closed'].includes(this.pc.connectionState)) this.onStatus(this.identity, false);
     };
   }
   private attach(channel: RTCDataChannel) {
@@ -45,7 +46,9 @@ export class JalsaPeer {
   private async signal() {
     await new Promise<void>((resolve, reject) => {
       if (this.pc.iceGatheringState === 'complete') { resolve(); return; }
-      const timer = setTimeout(() => { this.pc.removeEventListener('icegatheringstatechange', check); reject(new Error('Local connection timed out; try again')); }, 10000);
+      // Some Android WebViews never report gathering complete; ship the
+      // candidates gathered so far instead of failing the whole pairing.
+      const timer = setTimeout(() => { this.pc.removeEventListener('icegatheringstatechange', check); if (this.pc.localDescription?.sdp?.includes('a=candidate')) resolve(); else reject(new Error('Local connection timed out; try again')); }, 4000);
       const check = () => { if (this.pc.iceGatheringState === 'complete') { clearTimeout(timer); this.pc.removeEventListener('icegatheringstatechange', check); resolve(); } };
       this.pc.addEventListener('icegatheringstatechange', check);
       check();

@@ -182,13 +182,13 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
             <p className="px-2 pb-2 pt-2 text-[10px] font-semibold tracking-widest text-muted-foreground">{tx.sections[s]}</p>
             <div className="grid grid-cols-4 gap-x-1 gap-y-3 px-1">
               {list.filter((t) => t.section === s).map((t, i) => (
-                <button key={t.id} onClick={() => (t.id === "jalsa" ? setJalsa(!jalsa) : run(t.id))}
+                <button key={t.id} onClick={() => { if (t.id === "jalsa") { const v = !jalsa; setJalsa(v); toast(v ? tx.jalsaOn : tx.jalsaOff); } else run(t.id); }}
                   aria-label={tx.tools[t.id]} aria-pressed={t.id === "jalsa" ? jalsa : undefined}
                   className="group flex flex-col items-center gap-1.5 rounded-2xl px-0.5 py-1 transition-transform active:scale-95">
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm transition-shadow group-hover:shadow ${TILE_COLORS[i % TILE_COLORS.length]} ${t.id === "jalsa" && jalsa ? "ring-2 ring-primary" : ""} ${t.id === "history" && showHistory ? "ring-2 ring-primary" : ""}`}>
                     <t.icon className="h-5 w-5" />
                   </span>
-                  <span className="line-clamp-2 min-h-6 text-center text-[10px] leading-tight text-foreground/90">{tx.tools[t.id]}</span>
+                  <span className="line-clamp-2 min-h-6 text-center text-[10px] leading-tight text-foreground/90">{tx.tools[t.id]}{t.id === "jalsa" ? (jalsa ? " · ON" : " · OFF") : ""}</span>
                 </button>
               ))}
             </div>
