@@ -15,25 +15,25 @@ test("free-first order with existing keys; paid DeepSeek last", () => {
   process.env.OPENROUTER_API_KEY = "test-or"; process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
   expect(aiCandidates().map(c => `${c.name}:${c.model.modelId}`)).toEqual([
     "Gemini:gemini-3.5-flash-lite", "Groq:openai/gpt-oss-120b", "OpenRouter:openrouter/free",
-    "Gemini:gemini-3.8-flash", "OpenRouter:openai/gpt-4o-mini", "DeepSeek:deepseek-chat"]);
+    "Gemini:gemini-helium", "Gemini:gemini-3.8-flash", "OpenRouter:openai/gpt-4o-mini", "DeepSeek:deepseek-chat"]);
   expect(aiCandidates(false, "coding").at(-1).name).toBe("DeepSeek");
   expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter"]);
 });
 test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "DeepSeek"]);
-  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini", "Gemini"]);
+  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "Gemini", "DeepSeek"]);
+  expect(aiCandidates(true).map(c => c.name)).toEqual(["Gemini", "Gemini", "Gemini"]);
 });
 test("missing keys are skipped rather than stopping the chain", () => {
   delete process.env.GROQ_API_KEY; delete process.env.DEEPSEEK_API_KEY; process.env.GEMINI_API_KEY = "test";
-  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Gemini"]);
+  expect(aiCandidates().map(c => c.name)).toEqual(["Gemini", "Gemini", "Gemini"]);
 });
 test("coding and voice follow free-first order", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
-  expect(aiCandidates(false, "coding").map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "DeepSeek"]);
-  expect(aiCandidates(false, "voice").map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "DeepSeek"]);
+  expect(aiCandidates(false, "coding").map(c => c.model.modelId)).toEqual(["gemini-helium", "gemini-3.5-flash-lite", "openai/gpt-oss-120b", "gemini-3.8-flash", "deepseek-chat"]);
+  expect(aiCandidates(false, "voice").map(c => c.name)).toEqual(["Gemini", "Groq", "Gemini", "Gemini", "DeepSeek"]);
   expect(aiCandidates().at(0).model.modelId).toBe("gemini-3.5-flash-lite");
-  expect(createChatModel(true).modelId).toBe("gemini-groq-gemini-deepseek");
+  expect(createChatModel(true).modelId).toBe("gemini-gemini-groq-gemini-deepseek");
 });
 test("main chat continues when Gemini key is missing", () => {
   process.env.GROQ_API_KEY = "test-groq"; delete process.env.GEMINI_API_KEY;
@@ -120,4 +120,20 @@ test("429 puts provider in cooldown for the next request", async () => {
   await fallbackModel([limited, next]).doGenerate(options);
   await fallbackModel([limited, next]).doGenerate(options);
   expect(calls).toEqual(["Groq", "Gemini", "Gemini"]);
+});
+
+test("Helium thinking is pinned minimal for chat and medium for coding, with conservative caps", () => {
+  process.env.GEMINI_API_KEY = "test-gemini";
+  const chat = aiCandidates().find(c => c.model.modelId === "gemini-helium");
+  const coding = aiCandidates(false, "coding").find(c => c.model.modelId === "gemini-helium");
+  expect(chat.providerOptions).toEqual({ gemini: { reasoningEffort: "minimal" } });
+  expect(coding.providerOptions).toEqual({ gemini: { reasoningEffort: "medium" } });
+  expect([chat.rpm, chat.rpd, chat.free]).toEqual([4, 45, true]);
+});
+test("fallback merges candidate providerOptions into the model call", async () => {
+  const calls = []; let seen;
+  const m = mock("Gemini", calls, []); const orig = m.model.doGenerate;
+  m.model.doGenerate = async (o) => { seen = o.providerOptions; return orig(); };
+  await fallbackModel([{ ...m, providerOptions: { gemini: { reasoningEffort: "minimal" } } }]).doGenerate(options);
+  expect(seen).toEqual({ gemini: { reasoningEffort: "minimal" } });
 });

@@ -3,12 +3,16 @@ import { generateText, type ModelMessage } from "ai";
 
 type Model = ReturnType<ReturnType<typeof createOpenAICompatible>["chatModel"]>;
 type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer P> ? P : never;
-type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?: number | undefined; rpd?: number | undefined; maxInputTokens?: number | undefined; maxOutputTokens?: number | undefined };
+type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?: number | undefined; rpd?: number | undefined; maxInputTokens?: number | undefined; maxOutputTokens?: number | undefined; providerOptions?: Record<string, Record<string, string>> | undefined };
 /** Legitimate free tiers checked 2026-12-19 (provider docs/search). Caps stay below published limits.
  * Gemini Flash-Lite free ~15/min, 500/day (Flash ~5/min, 20/day); Groq gpt-oss-120b free ~10/min,
  * 100/day, 8k tokens/min, 200k/day (llama-3.3-70b left Groq free plan); OpenRouter :free/openrouter/free
  * 20/min, 50/day under $10 lifetime credits (1,000/day after); DeepSeek has no renewing free tier.
- * Cerebras is only a $5/30-day trial after a payment method, so it is not wired without an existing key. */
+ * Cerebras is only a $5/30-day trial after a payment method, so it is not wired without an existing key.
+ * Gemini Helium (gemini-helium, GA 2026-12-18) has free + paid tiers on the existing GEMINI_API_KEY;
+ * free limits are unpublished, so caps stay conservative (4/min, 45/day per instance). Paid tier is
+ * $1.50/1M input, $7.50/1M output incl. thinking, so thinking is pinned minimal (chat) / medium
+ * (coding) instead of the costly high default. Free-tier data may improve Google products. */
 export const AI_FREE_LIMITS = [
   { provider: "Gemini", model: "gemini-3.5-flash-lite", rpm: 15, rpd: 500, capRpm: 12, capRpd: 450 },
   { provider: "Groq", model: "openai/gpt-oss-120b", rpm: 10, rpd: 100, capRpm: 8, capRpd: 90, tpm: 8000, tpd: 200000 },
@@ -50,22 +54,27 @@ export function isCodingRequest(text: string) {
 
 // Called only from authenticated server handlers; no keys are read at import time.
 export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[] {
-  // Free-first with existing keys only, paid models last: Gemini Flash-Lite (free) → Groq gpt-oss (free)
-  // → OpenRouter free router → Gemini Flash (tiny free quota) → OpenRouter paid → DeepSeek (paid).
-  // Coding uses the same free-first order; large prompts/outputs skip Groq's 8k TPM free cap in reserve().
+  // Free-first with existing keys only, paid models last. Chat: Gemini Flash-Lite → Groq gpt-oss →
+  // OpenRouter free router → Gemini Helium (minimal thinking) → Gemini Flash → paid. Coding puts
+  // Helium (medium thinking) first for app-making quality, then the same chain as fallback.
   const gemini = { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai" };
   const groq = { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1" };
   const openrouter = { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1" };
   const deepseek = { name: "DeepSeek", key: process.env["DEEPSEEK_API_KEY"], baseURL: "https://api.deepseek.com/v1" };
-  const configs: Array<{ name: string; key: string | undefined; baseURL: string; model: string; free?: boolean; rpm?: number; rpd?: number; maxInputTokens?: number; maxOutputTokens?: number }> = [
-    { ...gemini, model: process.env["GEMINI_MODEL"] || "gemini-3.5-flash-lite", free: true, rpm: 12, rpd: 450 },
+  type Config = { name: string; key: string | undefined; baseURL: string; model: string; free?: boolean; rpm?: number; rpd?: number; maxInputTokens?: number; maxOutputTokens?: number; providerOptions?: Record<string, Record<string, string>> };
+  const helium: Config = { ...gemini, model: process.env["GEMINI_HELIUM_MODEL"] || "gemini-helium", free: true, rpm: 4, rpd: 45,
+    providerOptions: { gemini: { reasoningEffort: task === "coding" ? "medium" : "minimal" } } };
+  const flashLite: Config = { ...gemini, model: process.env["GEMINI_MODEL"] || "gemini-3.5-flash-lite", free: true, rpm: 12, rpd: 450 };
+  const rest: Config[] = [
     { ...groq, model: process.env["GROQ_MODEL"] || "openai/gpt-oss-120b", free: true, rpm: 8, rpd: 90, maxInputTokens: 6000, maxOutputTokens: 4000 },
     { ...openrouter, model: process.env["OPENROUTER_FREE_MODEL"] || "openrouter/free", free: true, rpm: 15, rpd: 45 },
     { ...gemini, model: "gemini-3.8-flash", free: true, rpm: 4, rpd: 18 },
     { ...openrouter, model: vision ? "google/gemini-3.5-flash-lite" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
     { ...deepseek, model: "deepseek-chat" },
   ];
-  void task;
+  // Coding/app-making gets Helium first (better code, medium thinking); chat keeps the cheapest
+  // free chain first and uses Helium (minimal thinking) only after it, before tiny-quota Flash.
+  const configs: Config[] = task === "coding" ? [helium, flashLite, ...rest] : [flashLite, rest[0]!, rest[1]!, helium, ...rest.slice(2)];
   const seen = new Set<string>();
   return configs.flatMap(c => {
     // DeepSeek chat and Groq text models do not accept images; do not silently discard attachments.
@@ -73,7 +82,7 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
     const id = `${c.name}:${c.model}`; if (seen.has(id)) return []; seen.add(id);
     const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key });
     return [{ name: c.name, model: provider.chatModel(c.model), free: c.free, rpm: c.rpm, rpd: c.rpd,
-      maxInputTokens: c.maxInputTokens, maxOutputTokens: c.maxOutputTokens }];
+      maxInputTokens: c.maxInputTokens, maxOutputTokens: c.maxOutputTokens, providerOptions: c.providerOptions }];
   });
 }
 
@@ -110,7 +119,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
         if (!candidate || !reserve(candidate, estimateInput(options), options.maxOutputTokens)) continue;
         try {
           const signal = deadline(options.abortSignal, Math.max(waitMs, GENERATE_MS));
-          const result = await bounded(candidate.model.doGenerate({ ...options, abortSignal: signal }), signal);
+          const result = await bounded(candidate.model.doGenerate({ ...options, abortSignal: signal, providerOptions: { ...options.providerOptions, ...candidate.providerOptions } }), signal);
           if (!result.content.some(p => p.type === "tool-call" || (p.type === "text" && p.text.trim()))) throw new Error("Empty AI response");
           active = i;
           return result;
@@ -130,7 +139,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
         let reader: ReadableStreamDefaultReader<StreamPart> | undefined;
         try {
           const { signal, disarm } = firstOutputDeadline(options.abortSignal);
-          const result = await bounded(candidate.model.doStream({ ...options, abortSignal: signal }), signal);
+          const result = await bounded(candidate.model.doStream({ ...options, abortSignal: signal, providerOptions: { ...options.providerOptions, ...candidate.providerOptions } }), signal);
           reader = result.stream.getReader();
           const held: StreamPart[] = [];
           let meaningful = false;
