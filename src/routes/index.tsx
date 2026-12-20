@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Brain, Coins, FileText, Hammer, LogOut, Mic, Users, UserPlus, Radio } from "lucide-react";
+import { ArrowRight, Brain, Coins, FileText, LogOut, Users, UserPlus, Radio } from "lucide-react";
 import logoAsset from "@/assets/logo.jpg.asset.json";
 
 import { Button } from "@/components/ui/button";
@@ -103,7 +103,6 @@ function Home() {
               <Link to="/auth">{tx.signIn}</Link>
             </Button>
           </header>
-          <TwoSections buildTo="/auth" dailyTo="/bol-kar-kaam" />
           <section className="mb-6 grid gap-3 sm:grid-cols-2">
             <Button asChild size="lg" variant="outline" className="h-auto flex-col gap-1 py-4">
               <Link to="/passport-photo">
@@ -221,7 +220,6 @@ function Home() {
 
       <InviteDialog userId={user.id} open={inviteOpen} onOpenChange={setInviteOpen} />
 
-      <TwoSections onBuild={() => setActiveTab("chat")} dailyTo="/bol-kar-kaam" />
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mb-3 grid w-full grid-cols-5 gap-0.5">
           <TabsTrigger value="chat" className="px-1 text-[11px]">{t("chat")}</TabsTrigger>
@@ -276,38 +274,6 @@ const PROJECT_CARDS = [
   { id: "community-rewards", titleKey: "cardCommunityTitle", textKey: "cardCommunityText" },
 ] as const;
 
-
-/** One app, two clear sections: build apps, or everyday work + friends. */
-function TwoSections({ buildTo, dailyTo, onBuild }: { buildTo?: "/auth"; dailyTo: "/bol-kar-kaam"; onBuild?: () => void }) {
-  const { lang } = useLanguage();
-  const tx = homeAuthTexts(lang);
-  const card = "flex items-start gap-3 rounded-3xl border border-border bg-card/60 p-5 text-left transition-colors hover:border-primary/60";
-  const inner = (
-    <>
-      <Hammer className="mt-1 h-6 w-6 shrink-0 text-primary" />
-      <span>
-        <span className="block text-lg font-semibold">{tx.buildTitle}</span>
-        <span className="mt-1 block text-sm text-muted-foreground">{tx.buildText}</span>
-      </span>
-    </>
-  );
-  return (
-    <section className="mb-6 grid gap-3 sm:grid-cols-2">
-      {onBuild ? (
-        <button type="button" onClick={onBuild} className={card}>{inner}</button>
-      ) : (
-        <Link to={buildTo ?? "/auth"} className={card}>{inner}</Link>
-      )}
-      <Link to={dailyTo} className={card}>
-        <Mic className="mt-1 h-6 w-6 shrink-0 text-primary" />
-        <span>
-          <span className="block text-lg font-semibold">{tx.dailyTitle}</span>
-          <span className="mt-1 block text-sm text-muted-foreground">{tx.dailyText}</span>
-        </span>
-      </Link>
-    </section>
-  );
-}
 
 /** Compact navigation replaces the long article; the full guide has its own page. */
 function SeoContent() {
