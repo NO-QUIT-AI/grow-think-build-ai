@@ -15,6 +15,7 @@ import { currentTask, repairHistory, restoreChunks, textOf } from "@/lib/chat-re
 import { applyProjectLogo } from "@/lib/project-logo";
 import { applyProjectImage, mentionsLogo, pickProjectAsset, shouldUseProjectImage, wantsExistingLogo } from "@/lib/project-image";
 import { applyProjectImages, cleanImageSlots, collectedImagesFromParts, needsProjectImages, projectImagePlaceholder } from "@/lib/project-images";
+import { sanitizeProjectHtml } from "@/lib/project-html";
 import { SECTION_TAGS, SITE_TYPES } from "@/lib/website-library";
 
 import { LANGUAGES, type Lang } from "@/i18n/translations";
@@ -43,7 +44,7 @@ Rules:
 - Jab bhi koi nayi durable seekh mile (user ki preference, project detail, koi fact, koi decision), save_knowledge tool se khud usay save karo — user ko kehna nahi parta.
 - Jab user domain maange: create_domains tool chalao (8-12 creative, brandable, short names + reason + extension suggestion). Har naya build automatically Memories me save hota hai.
 - Jab user app/website/product maange: create_app_blueprint tool chalao (complete structure: screens, features, data model, tech stack, roadmap). Har naya build automatically Memories me save hota hai.
-- Jab user website/landing page/web app "bana do" kahe: build_website tool chalao aur ek COMPLETE single-file HTML do (inline <style> aur <script>, koi external file nahi, sirf CDN fonts allowed). Modern, responsive, dark ya brand ke hisaab se theme, real content — lorem ipsum nahi. Ye Studio cabin me live preview hota hai aur Memories me save hota hai.
+- Jab user website/landing page/web app "bana do" kahe: build_website tool chalao aur ek COMPLETE single-file HTML do (inline <style> aur <script>, koi external file nahi, sirf CDN fonts allowed). Modern, responsive, dark ya brand ke hisaab se theme, real content — lorem ipsum nahi. LAZMI: <meta name="viewport" content="width=device-width, initial-scale=1"> head me ho, SAARI CSS sirf head ke <style> tag ke andar ho (body me CSS text kabhi nazar na aaye), aur mobile par har section full width (100%) ho — half-width layout kabhi nahi. Ye Studio cabin me live preview hota hai aur Memories me save hota hai.
 - Website banane ke baad chat me sirf short summary do, poora HTML dobara chat me mat likho.
 - Bade kaam (build/blueprint) me hi short plan do; simple sawal par seedha jawab.
 - User ka naam, preferences, aur har important baat save_knowledge se zarur save karo.
@@ -219,7 +220,7 @@ export const Route = createFileRoute("/api/chat")({
           : null;
         let libraryAsked = taskMessages.some(m => m.parts.some(p => p.type === "tool-website_start" || p.type === "tool-build_website" || p.type === "tool-website_finish"));
         const saveBuild = async (name: string, summary: string, rawHtml: string, fromLibraryId: string | null) => {
-              const html = applyProjectImages(rawHtml, collectedImages);
+              const html = applyProjectImages(sanitizeProjectHtml(rawHtml), collectedImages);
               const content = { name, summary, html };
               const [{ data, error }, { data: savedMemory, error: memoryError }] = await Promise.all([
                 supabase

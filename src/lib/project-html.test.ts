@@ -1,0 +1,48 @@
+import { describe, expect, test } from "bun:test";
+import { sanitizeProjectHtml } from "./project-html";
+
+describe("sanitizeProjectHtml", () => {
+  test("moves leaked CSS text into head style, not visible body text", () => {
+    const html = sanitizeProjectHtml(
+      `<html><head><title>Aura</title></head><body><header>AuraBistro</header>` +
+        `.info{display:flex;flex-direction:column;gap:14px}.drawer{position:fixed;right:0;width:min(420px,100%)}.ci img{width:62px;height:62px;object-fit:cover}` +
+        `<main><h1>Where every bite</h1></main></body></html>`,
+    );
+    expect(html).toContain("data-noquit-recovered-css");
+    expect(html).toContain(".drawer{position:fixed");
+    const body = html.split(/<body[^>]*>/i)[1];
+    expect(body).not.toContain("display:flex");
+    expect(body).toContain("Where every bite");
+  });
+
+  test("unescapes escaped style blocks", () => {
+    const html = sanitizeProjectHtml(
+      `<html><head></head><body>&lt;style&gt;.a{color:red}.b{color:blue}&lt;/style&gt;<p>Hi</p></body></html>`,
+    );
+    expect(html).toContain("<style>.a{color:red}");
+    expect(html).not.toContain("&lt;style&gt;");
+  });
+
+  test("fixes desktop viewport and injects full-width guard once", () => {
+    const once = sanitizeProjectHtml(
+      `<html><head><meta name="viewport" content="width=980"></head><body><main style="width:50%">x</main></body></html>`,
+    );
+    expect(once).toContain('content="width=device-width, initial-scale=1"');
+    expect(once).not.toContain("width=980");
+    expect(once).toContain("noquit-responsive-guard");
+    expect(once).toContain("main,section,header,footer");
+    const twice = sanitizeProjectHtml(once);
+    expect(twice.match(/noquit-responsive-guard/g)).toHaveLength(1);
+  });
+
+  test("wraps fragments and leaves normal text and scripts alone", () => {
+    const html = sanitizeProjectHtml(
+      `<h1>Menu {today}</h1><p>Price: 500; tax: included; note: fresh</p><script>const s=".a{color:red}.b{color:blue}";</script>`,
+    );
+    expect(html).toContain("<!doctype html>");
+    expect(html).toContain('name="viewport"');
+    expect(html).toContain("Menu {today}");
+    expect(html).toContain('const s=".a{color:red}.b{color:blue}"');
+    expect(html).not.toContain("data-noquit-recovered-css");
+  });
+});

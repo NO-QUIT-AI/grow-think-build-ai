@@ -1,0 +1,112 @@
+/**
+ * Sanitize model-generated single-file project HTML before saving.
+ *
+ * Fixes seen live (AuraBistro, 2026-12-20): the model emitted a chunk of
+ * minified CSS as visible body text (no <style> around it) and the layout
+ * rendered at half width on phones. This pass:
+ *  - moves leaked CSS text back into a real <style> in <head>,
+ *  - unescapes &lt;style&gt;...&lt;/style&gt; blocks,
+ *  - forces a correct mobile viewport meta,
+ *  - injects a small responsive guard so sections use the full width.
+ * Legit text and <script> contents are left untouched.
+ */
+
+const GUARD_ID = "noquit-responsive-guard";
+const GUARD_CSS = [
+  "html,body{width:100%;max-width:100%;overflow-x:hidden}",
+  "body{margin:0}",
+  "*,*::before,*::after{box-sizing:border-box}",
+  "img,video,iframe,canvas,svg{max-width:100%}",
+  "img,video{height:auto}",
+  "table{max-width:100%}",
+  "@media (max-width:720px){",
+  "body{display:block!important}",
+  "main,section,header,footer,nav,article,aside,form{width:100%!important;max-width:100%!important;float:none!important}",
+  ".container,.wrap,.wrapper,.inner,.content{width:100%!important;max-width:100%!important}",
+  '[class*="grid"]{grid-template-columns:1fr!important}',
+  "h1{font-size:clamp(28px,9vw,44px)!important}",
+  "}",
+].join("");
+
+const RULE_RE = /[^{}]+\{[^{}]*:[^{}]*\}/g;
+const SELECTOR_START =
+  /(?:@(?:media|supports|keyframes)[^{]*|[.#:*][\w\-:.#\s,>+~[\]="'()]*|[a-z][\w-]*(?:\s*[.#:][\w-]+)*(?:\s*,\s*[.#a-z:*][\w\-:.#\s,>+~[\]="'()]*)*)\s*\{/;
+
+/** Split a text node into [keptText, leakedCss] when it looks like CSS rules. */
+function extractLeakedCss(text: string): [string, string] {
+  const rules = text.match(RULE_RE) ?? [];
+  if (rules.length < 2) return [text, ""];
+  // CSS-ish density: most of the node should be braces/declarations, not prose.
+  const braces = (text.match(/[{}]/g) ?? []).length;
+  const decls = (text.match(/[a-z-]+\s*:[^;{}]+;/g) ?? []).length;
+  if (braces < 4 || decls < 3) return [text, ""];
+  const startMatch = SELECTOR_START.exec(text);
+  const lastBrace = text.lastIndexOf("}");
+  if (!startMatch || lastBrace < startMatch.index) return [text, ""];
+  const css = text.slice(startMatch.index, lastBrace + 1).trim();
+  const kept = (text.slice(0, startMatch.index) + text.slice(lastBrace + 1)).trim();
+  // Only treat as leaked CSS if the extracted part really is rule-shaped.
+  if ((css.match(RULE_RE) ?? []).length < 2) return [text, ""];
+  return [kept, css];
+}
+
+export function sanitizeProjectHtml(raw: string): string {
+  let html = raw.trim();
+  // Strip markdown fences the model sometimes wraps HTML in.
+  html = html.replace(/^```(?:html)?\s*/i, "").replace(/\s*```$/, "");
+  // Unescape escaped style blocks so the CSS actually applies.
+  html = html.replace(
+    /&lt;style\b[^&]*?&gt;([\s\S]*?)&lt;\/style\s*&gt;/gi,
+    (_m, css: string) =>
+      `<style>${css.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")}</style>`,
+  );
+
+  // Walk tokens; style/script contents are protected, other text is checked
+  // for leaked CSS. Stray unmatched </style> tags are dropped.
+  const tokenRe =
+    /(<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>|<[^>]+>|[^<]+)/gi;
+  const leaked: string[] = [];
+  let out = "";
+  for (const token of html.match(tokenRe) ?? [html]) {
+    if (/^<\/(style|script)\s*>$/i.test(token)) continue; // stray closer
+    if (token.startsWith("<")) {
+      out += token;
+    } else {
+      const [kept, css] = extractLeakedCss(token);
+      if (css) leaked.push(css);
+      out += kept;
+    }
+  }
+  html = out;
+
+  // Ensure document structure.
+  if (!/<html[\s>]/i.test(html)) {
+    html = `<!doctype html><html lang="en"><head></head><body>${html}</body></html>`;
+  } else if (!/<!doctype/i.test(html)) {
+    html = `<!doctype html>${html}`;
+  }
+  if (!/<head[\s>]/i.test(html)) {
+    html = html.replace(/<html([^>]*)>/i, "<html$1><head></head>");
+  }
+  if (!/<body[\s>]/i.test(html)) {
+    html = html.replace(/<\/head\s*>/i, "</head><body>") + "</body>";
+  }
+
+  // Correct viewport (a fixed/desktop width makes phones render half-width).
+  const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+  if (/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) {
+    html = html.replace(/<meta[^>]+name=["']viewport["'][^>]*>/i, viewport);
+  } else {
+    html = html.replace(/<head([^>]*)>/i, `<head$1>${viewport}`);
+  }
+  if (!/<meta[^>]+charset/i.test(html)) {
+    html = html.replace(/<head([^>]*)>/i, '<head$1><meta charset="utf-8">');
+  }
+
+  // Leaked CSS goes into head; guard goes last so it wins on mobile.
+  const additions =
+    (leaked.length ? `<style data-noquit-recovered-css>${leaked.join("\n")}</style>` : "") +
+    (html.includes(GUARD_ID) ? "" : `<style id="${GUARD_ID}">${GUARD_CSS}</style>`);
+  if (additions) html = html.replace(/<\/head\s*>/i, `${additions}</head>`);
+  return html;
+}
