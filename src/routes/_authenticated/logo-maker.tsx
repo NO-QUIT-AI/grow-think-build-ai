@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { logoMakerTexts } from "@/i18n/logo-maker";
 import { cn } from "@/lib/utils";
+import { takeVoicePrefill } from "@/lib/voice-command";
 
 // On-device Logo Maker: the logo is one inline SVG built from the name,
 // tagline, a drawn icon and a colour preset, rasterised to PNG in the
@@ -293,6 +294,14 @@ function LogoMakerPage() {
       });
     } catch {
       /* first visit */
+    }
+  }, []);
+
+  // Bol Kar Kaam Karo: spoken shop name arrives pre-filled, once.
+  useEffect(() => {
+    const prefill = takeVoicePrefill("logo");
+    if (prefill?.businessName) {
+      setLogo((prev) => ({ ...prev, name: prefill.businessName! }));
     }
   }, []);
 

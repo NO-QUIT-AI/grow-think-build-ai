@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GUEST_USER_ID, isGuestUserId } from "@/lib/guest-tools";
+import { takeVoicePrefill } from "@/lib/voice-command";
 import { showRewardAd } from "@/components/ads/RewardAd";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -148,7 +149,20 @@ function CvBuilder({ userId }: { userId: string }) {
   // Restore the on-device draft: a refresh/navigation used to wipe a
   // guest's whole CV (guests cannot save to the cloud).
   const [initialDraft] = useState<LoadedDraft | null>(() => loadDraft(userId));
-  const [data, setData] = useState<CvData>(() => initialDraft?.data ?? emptyCv());
+  const [data, setData] = useState<CvData>(() => {
+    const base = initialDraft?.data ?? emptyCv();
+    // Bol Kar Kaam Karo: spoken name/role/phone fill only empty fields,
+    // so an existing draft is never overwritten by a voice command.
+    if (typeof window === "undefined") return base;
+    const prefill = takeVoicePrefill("cv");
+    if (!prefill) return base;
+    return {
+      ...base,
+      name: base.name || prefill.personName || "",
+      role: base.role || prefill.role || "",
+      phone: base.phone || prefill.phone || "",
+    };
+  });
   const [busy, setBusy] = useState<"save" | "ai" | "photo" | "pdf" | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);

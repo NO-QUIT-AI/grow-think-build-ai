@@ -16,6 +16,7 @@ import { blockReportTexts } from "./block-report";
 import { logoMakerTexts } from "./logo-maker";
 import { videoVoiceCleanerTexts } from "./video-voice-cleaner";
 import { videoBackgroundChangerTexts } from "./video-background-changer";
+import { voiceCommandTexts } from "./voice-command";
 
 const LANGS = LANGUAGES.map((l) => l.code) as Lang[];
 
@@ -94,6 +95,10 @@ test("every language has the same translation keys, none empty", () => {
   assertParity(
     "video-background-changer",
     Object.fromEntries(LANGS.map((l) => [l, videoBackgroundChangerTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
+    "voice-command",
+    Object.fromEntries(LANGS.map((l) => [l, voiceCommandTexts(l)])) as Record<Lang, unknown>,
   );
   assertParity(
     "home-auth",

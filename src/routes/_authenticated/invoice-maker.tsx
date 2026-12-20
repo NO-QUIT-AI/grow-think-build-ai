@@ -45,6 +45,7 @@ import {
   type InvoiceThemeId,
 } from "@/lib/invoice";
 import { isGuestUserId } from "@/lib/guest-tools";
+import { takeVoicePrefill } from "@/lib/voice-command";
 import { publishInvoiceFn } from "@/lib/invoice.functions";
 import { renderInvoicePng } from "@/lib/invoice-png";
 import { cn } from "@/lib/utils";
@@ -164,6 +165,28 @@ function InvoiceMakerPage() {
       if (saved.logoUrl) setLogo({ state: "own", url: saved.logoUrl });
     } catch {
       /* first visit */
+    }
+  }, []);
+
+  // Bol Kar Kaam Karo: spoken details arrive pre-filled, once.
+  useEffect(() => {
+    const prefill = takeVoicePrefill("invoice");
+    if (!prefill) return;
+    setForm((f) => ({
+      ...f,
+      ...(prefill.businessName ? { businessName: prefill.businessName } : {}),
+      ...(prefill.customerName ? { customerName: prefill.customerName } : {}),
+      ...(prefill.phone ? { customerPhone: prefill.phone } : {}),
+    }));
+    if (prefill.amount || prefill.itemName) {
+      setItems([
+        {
+          id: nextId.current++,
+          description: prefill.itemName ?? "",
+          qty: "1",
+          rate: prefill.amount ?? "",
+        },
+      ]);
     }
   }, []);
 

@@ -39,6 +39,7 @@ import {
   type OrderThemeId,
 } from "@/lib/whatsapp-order";
 import { isGuestUserId } from "@/lib/guest-tools";
+import { takeVoicePrefill } from "@/lib/voice-command";
 import { publishWhatsappOrderFn } from "@/lib/whatsapp-order.functions";
 import { cn } from "@/lib/utils";
 
@@ -118,6 +119,27 @@ function WhatsappOrderMakerPage() {
     qrToastedFor.current = link;
     toast.error(text.qrFailed);
   };
+
+  // Bol Kar Kaam Karo: spoken details arrive pre-filled, once.
+  useEffect(() => {
+    const prefill = takeVoicePrefill("whatsapp-order");
+    if (!prefill) return;
+    setForm((f) => ({
+      ...f,
+      ...(prefill.businessName ? { name: prefill.businessName } : {}),
+      ...(prefill.phone ? { phone: prefill.phone } : {}),
+    }));
+    if (prefill.itemName || prefill.amount) {
+      setProducts([
+        {
+          id: nextId.current++,
+          name: prefill.itemName ?? "",
+          price: prefill.amount ?? "",
+          description: "",
+        },
+      ]);
+    }
+  }, []);
 
   const order = useMemo(
     () =>

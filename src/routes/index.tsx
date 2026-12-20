@@ -120,6 +120,7 @@ function Home() {
             <h2 className="mb-3 text-sm font-semibold">{tx.freeTools}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {([
+                ["/bol-kar-kaam", "Bol Kar Kaam Karo 🎙️"],
                 ["/passport-photo", "Passport Photo"],
                 ["/background-remover", "Background Remover"],
                 ["/cv", "CV Maker"],

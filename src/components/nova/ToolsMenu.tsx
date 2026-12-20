@@ -27,6 +27,7 @@ const TOOLS: Tool[] = [
   { id: "whatsapp-order", icon: MessageCircle, section: "creations" },
   { id: "invoice", icon: ReceiptText, section: "creations" },
   { id: "business-card", icon: IdCard, section: "creations" },
+  { id: "bol-kar-kaam", icon: Mic, section: "creations" },
   { id: "logo-maker", icon: Palette, section: "creations" },
   { id: "video-voice-cleaner", icon: AudioLines, section: "creations" },
   { id: "video-background-changer", icon: MonitorPlay, section: "creations" },
@@ -103,6 +104,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "whatsapp-order": onClose(); void navigate({ to: "/whatsapp-order-maker" }); return;
       case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "business-card": onClose(); void navigate({ to: "/business-card-maker" }); return;
+      case "bol-kar-kaam": onClose(); void navigate({ to: "/bol-kar-kaam" }); return;
       case "logo-maker": onClose(); void navigate({ to: "/logo-maker" }); return;
       case "video-voice-cleaner": onClose(); void navigate({ to: "/video-voice-cleaner" }); return;
       case "video-background-changer": onClose(); void navigate({ to: "/video-background-changer" }); return;
