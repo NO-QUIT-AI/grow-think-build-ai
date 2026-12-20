@@ -31,6 +31,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { HELP_ENTRIES, matchHelpEntry, type HelpEntry } from "@/lib/help-guide";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { helpAssistantTexts, helpEntryTexts } from "@/i18n/help-assistant";
 
 const ICONS: Record<string, LucideIcon> = {
   message: MessageCircle,
@@ -92,13 +94,16 @@ type ChatMsg =
   | { kind: "guide"; entry: HelpEntry }
   | { kind: "fallback"; text: string };
 
-const SUGGESTIONS = ["Invoice banana hai", "Logo banana hai", "Passport photo chahiye", "Dost ko call karna hai", "Website banana hai", "CV kaise banau?"];
 
 /**
  * Floating help assistant: the user types what they want to do; the assistant
  * navigates to that page and shows a step-by-step guide.
  */
 export function HelpAssistant() {
+  const { lang } = useLanguage();
+  const tx = helpAssistantTexts(lang);
+  const entryText = (e: HelpEntry) =>
+    lang === "en" ? e : (helpEntryTexts[lang][e.id] ?? e);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
@@ -131,15 +136,22 @@ export function HelpAssistant() {
       { kind: "user", text },
       entry
         ? { kind: "guide", entry }
-        : {
-            kind: "fallback",
-            text: "Samajh nahi aya bhai. Aise bolo: 'invoice banana hai', 'logo banana hai', 'passport photo', 'dost ko call' — main seedha usi page par le jaunga.",
-          },
+        : { kind: "fallback", text: tx.fallback },
     ]);
     if (entry) {
-      // Thoda delay taake user guide padh sake, phir page khul jaye.
+      // Small delay so the user can read the guide, then the page opens.
       window.setTimeout(() => openEntry(entry), 900);
     }
+  }
+
+  // Shortcut tiles open their guide directly, in any language.
+  function showEntry(entry: HelpEntry) {
+    setMsgs((prev) => [
+      ...prev,
+      { kind: "user", text: entryText(entry).title },
+      { kind: "guide", entry },
+    ]);
+    window.setTimeout(() => openEntry(entry), 900);
   }
 
   return (
@@ -148,7 +160,7 @@ export function HelpAssistant() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Help Assistant"
+        aria-label={tx.title}
         aria-expanded={open}
         className="fixed right-4 top-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-primary/40 bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform hover:scale-105"
       >
@@ -160,22 +172,17 @@ export function HelpAssistant() {
           <header className="flex items-center gap-2 border-b border-border bg-primary/10 px-4 py-3">
             <RobotAvatar size={34} />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">NO QUIT Help Assistant</p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                Tell me what you want to do — I'll open the page and guide you
-              </p>
+              <p className="text-sm font-semibold text-foreground">{tx.title}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{tx.subtitle}</p>
             </div>
           </header>
 
           <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
             {msgs.length === 0 && (
               <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">
-                  Hello! Tell me what you want to do — I'll open that page and guide you step by step.
-                  For example:
-                </p>
+                <p className="text-xs text-muted-foreground">{tx.greeting}</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {SUGGESTIONS.map((s) => (
+                  {tx.suggestions.map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -193,11 +200,11 @@ export function HelpAssistant() {
                       <button
                         key={e.id}
                         type="button"
-                        onClick={() => ask(e.title)}
+                        onClick={() => showEntry(e)}
                         className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1.5 text-left text-[11px] text-foreground hover:border-primary/50"
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
-                        <span className="truncate">{e.title}</span>
+                        <span className="truncate">{entryText(e).title}</span>
                       </button>
                     );
                   })}
@@ -230,11 +237,11 @@ export function HelpAssistant() {
                   <div className="w-full max-w-[95%] rounded-2xl rounded-bl-sm border border-primary/30 bg-background px-3 py-2.5">
                     <div className="mb-1 flex items-center gap-1.5">
                       <Icon className="h-4 w-4 text-primary" />
-                      <p className="text-xs font-semibold text-foreground">{m.entry.title}</p>
+                      <p className="text-xs font-semibold text-foreground">{entryText(m.entry).title}</p>
                     </div>
-                    <p className="mb-2 text-[11px] text-muted-foreground">{m.entry.what}</p>
+                    <p className="mb-2 text-[11px] text-muted-foreground">{entryText(m.entry).what}</p>
                     <ol className="space-y-1.5">
-                      {m.entry.steps.map((step, si) => (
+                      {entryText(m.entry).steps.map((step, si) => (
                         <li key={si} className="flex gap-2 text-[11px] text-foreground">
                           <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
                             {si + 1}
@@ -244,8 +251,8 @@ export function HelpAssistant() {
                       ))}
                     </ol>
                     <p className="mt-2 rounded-lg bg-primary/10 px-2 py-1.5 text-[10px] text-foreground">
-                      <span className="font-semibold text-primary">Pro Tip: </span>
-                      {m.entry.tip}
+                      <span className="font-semibold text-primary">{tx.proTip}</span>
+                      {entryText(m.entry).tip}
                     </p>
                     <button
                       type="button"
@@ -253,7 +260,7 @@ export function HelpAssistant() {
                       className="mt-2 inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
                     >
                       <ExternalLink className="h-3 w-3" />
-                      Open page
+                      {tx.openPage}
                     </button>
                   </div>
                 </div>
@@ -272,12 +279,12 @@ export function HelpAssistant() {
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="What do you want to do?"
+              placeholder={tx.placeholder}
               className="h-9 flex-1 rounded-full border border-border bg-background px-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary/60"
             />
             <button
               type="submit"
-              aria-label="Send"
+              aria-label={tx.send}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
             >
               <Send className="h-4 w-4" />

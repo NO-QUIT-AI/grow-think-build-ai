@@ -17,6 +17,8 @@ import { logoMakerTexts } from "./logo-maker";
 import { videoVoiceCleanerTexts } from "./video-voice-cleaner";
 import { videoBackgroundChangerTexts } from "./video-background-changer";
 import { voiceCommandTexts } from "./voice-command";
+import { helpAssistantTexts, helpEntryTexts } from "./help-assistant";
+import { HELP_ENTRIES } from "../lib/help-guide";
 
 const LANGS = LANGUAGES.map((l) => l.code) as Lang[];
 
@@ -101,6 +103,10 @@ test("every language has the same translation keys, none empty", () => {
     Object.fromEntries(LANGS.map((l) => [l, voiceCommandTexts(l)])) as Record<Lang, unknown>,
   );
   assertParity(
+    "help-assistant",
+    Object.fromEntries(LANGS.map((l) => [l, helpAssistantTexts(l)])) as Record<Lang, unknown>,
+  );
+  assertParity(
     "home-auth",
     Object.fromEntries(LANGS.map((l) => [l, homeAuthTexts(l)])) as Record<Lang, unknown>,
   );
@@ -175,5 +181,31 @@ test("tools icon grid category chips follow the selected language", () => {
   for (const lang of LANGS) {
     assert.ok(toolsMenuTexts(lang).allTools.trim().length > 0, `${lang}.allTools empty`);
     assert.ok(toolsMenuTexts(lang).searchPlaceholder.trim().length > 0);
+  }
+});
+
+test("help assistant follows the selected language fully", () => {
+  const en = helpAssistantTexts("en");
+  assert.equal(en.placeholder, "What do you want to do?");
+  for (const text of [en.greeting, en.fallback, ...en.suggestions]) {
+    assert.ok(!/banana hai|chahiye|kaise banau|dost ko/i.test(text), `Roman Urdu in en: ${text}`);
+  }
+  const ur = helpAssistantTexts("ur");
+  assert.ok(ur.suggestions.some((s) => s.includes("banana hai")));
+  assert.notEqual(ur.greeting, en.greeting);
+  for (const lang of ["hi", "ar"] as Lang[]) {
+    const tx = helpAssistantTexts(lang);
+    assert.notEqual(tx.greeting, en.greeting);
+    assert.notEqual(tx.placeholder, en.placeholder);
+    assert.ok(tx.suggestions.every((s) => !/banana hai/i.test(s)));
+  }
+  // Every guide entry has ur/hi/ar text with 3 steps.
+  for (const entry of HELP_ENTRIES) {
+    for (const lang of ["ur", "hi", "ar"] as const) {
+      const text = helpEntryTexts[lang][entry.id];
+      assert.ok(text, `${lang} missing guide text for ${entry.id}`);
+      assert.equal(text.steps.length, 3);
+      assert.ok(text.title.trim() && text.what.trim() && text.tip.trim());
+    }
   }
 });

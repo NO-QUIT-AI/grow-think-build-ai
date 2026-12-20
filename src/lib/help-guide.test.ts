@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { expect, test } from "bun:test";
 import { HELP_ENTRIES, matchHelpEntry } from "./help-guide";
+import { helpAssistantTexts } from "../i18n/help-assistant";
 
 test("common requests match the right feature", () => {
   expect(matchHelpEntry("website banana hai")?.id).toBe("builds");
@@ -57,4 +58,12 @@ test("generic words do not hijack specific tools", () => {
   expect(matchHelpEntry("website ka naam domain check")?.id).toBe("domains");
   const ids = HELP_ENTRIES.map((e) => e.id);
   expect(new Set(ids).size).toBe(ids.length);
+});
+
+test("every localized suggestion chip routes to a page", () => {
+  for (const lang of ["en", "ur", "hi", "ar"] as const) {
+    for (const s of helpAssistantTexts(lang).suggestions) {
+      expect(matchHelpEntry(s)).not.toBeNull();
+    }
+  }
 });
