@@ -26,7 +26,18 @@ const GUARD_CSS = [
   '[class*="grid"]{grid-template-columns:1fr!important}',
   "h1{font-size:clamp(28px,9vw,44px)!important}",
   "}",
+  // Reveal-on-scroll sections start opacity:0 and only appear when the
+  // page script runs; if that script breaks the whole body stays blank
+  // (Aura Bistro live, 2026-12-20). Force them visible.
+  ".reveal,.fade-in,.fade-up,.scroll-reveal,[data-aos],[data-reveal]{opacity:1!important;visibility:visible!important;transform:none!important}",
 ].join("");
+
+const RESCUE_ID = "noquit-visibility-rescue";
+// Tab/page apps hide every .page until JS activates one; a dead script
+// leaves header-only blank body. This separate script only acts when no
+// main/section content is visible, then shows the first page.
+const RESCUE_SCRIPT =
+  `<script id="${RESCUE_ID}">(function(){function vis(el){var r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.height>40&&s.display!=="none"&&s.visibility!=="hidden"&&parseFloat(s.opacity)>0.05&&(el.innerText||"").trim().length>20}function rescue(){try{var secs=[].slice.call(document.querySelectorAll("main,section,article"));if(secs.some(vis))return;document.querySelectorAll(".reveal,.fade-in,.fade-up,[data-aos],[data-reveal]").forEach(function(el){el.classList.add("visible","show","active");el.style.opacity="1";el.style.visibility="visible"});var pages=[].slice.call(document.querySelectorAll(".page,.tab-page,.view,[data-page],main>div,main>section"));var first=pages.filter(function(el){return (el.innerText||"").trim().length>20})[0];if(first){first.classList.add("active","show","visible");first.style.display="block";first.style.opacity="1";first.style.visibility="visible"}}catch(e){}}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(rescue,600)});else setTimeout(rescue,600)})();</` + `script>`;
 
 const RULE_RE = /[^{}]+\{[^{}]*:[^{}]*\}/g;
 const SELECTOR_START =
@@ -61,10 +72,20 @@ export function sanitizeProjectHtml(raw: string): string {
       `<style>${css.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")}</style>`,
   );
 
-  // Walk tokens; style/script contents are protected, other text is checked
-  // for leaked CSS. Stray unmatched </style> tags are dropped.
+  // An unclosed <script>/<style> (truncated generation) would leave its
+  // JS/CSS as a plain text token, where leaked-CSS extraction can eat it
+  // and kill the page. Close them before walking tokens.
+  for (const tag of ["script", "style"]) {
+    const opens = (html.match(new RegExp(`<${tag}\\b`, "gi")) ?? []).length;
+    const closes = (html.match(new RegExp(`</${tag}\\s*>`, "gi")) ?? []).length;
+    if (opens > closes) html += `</${tag}>`.repeat(opens - closes);
+  }
+
+  // Walk tokens; style/script/pre/code/textarea contents are protected,
+  // other text is checked for leaked CSS. Stray unmatched closers are
+  // dropped, and a lone "<" in text is kept instead of swallowing a tag.
   const tokenRe =
-    /(<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>|<[^>]+>|[^<]+)/gi;
+    /(<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>|<(pre|code|textarea)\b[^>]*>[\s\S]*?<\/\2\s*>|<\/?[a-zA-Z][^>]*>|<![^>]*>|[^<]+|<)/gi;
   const leaked: string[] = [];
   let out = "";
   for (const token of html.match(tokenRe) ?? [html]) {
@@ -108,5 +129,10 @@ export function sanitizeProjectHtml(raw: string): string {
     (leaked.length ? `<style data-noquit-recovered-css>${leaked.join("\n")}</style>` : "") +
     (html.includes(GUARD_ID) ? "" : `<style id="${GUARD_ID}">${GUARD_CSS}</style>`);
   if (additions) html = html.replace(/<\/head\s*>/i, `${additions}</head>`);
+  if (!html.includes(RESCUE_ID)) {
+    html = /<\/body\s*>/i.test(html)
+      ? html.replace(/<\/body\s*>/i, `${RESCUE_SCRIPT}</body>`)
+      : html + RESCUE_SCRIPT;
+  }
   return html;
 }

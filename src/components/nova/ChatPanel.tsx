@@ -1231,13 +1231,13 @@ function ChatThread({
           event.preventDefault();
           void submit(input);
         }}
-        className="panel sticky bottom-0 flex flex-col gap-2 p-2"
+        className="sticky bottom-0 flex flex-col gap-2 border-t border-slate-200 bg-white p-2 text-slate-900 shadow-[0_-4px_24px_rgba(15,23,42,0.08)]"
         onPaste={event=>{const item=Array.from(event.clipboardData.items).find(item=>item.type.startsWith("image/"));if(item){event.preventDefault();void pickImage(item.getAsFile()??undefined);}}}
       >
         {attached && (
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-secondary/60 p-2">
+          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
              <img src={attached} alt={t("attachImage")} className="h-14 w-14 rounded-md object-cover" />
-            <p className="flex-1 text-xs text-muted-foreground">
+            <p className="flex-1 text-xs text-slate-600">
                {t("imageAttached")}
             </p>
             <Button type="button" variant={imageMode==="analyze"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("analyze")}>{tx.chatAnalyze}</Button>
@@ -1268,7 +1268,7 @@ function ChatThread({
             type="button"
             size="icon"
             variant="ghost"
-            className="shrink-0"
+            className="shrink-0 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
              aria-label={t("attachImage")}
             onClick={() => fileRef.current?.click()}
           >
@@ -1287,7 +1287,7 @@ function ChatThread({
             placeholder={activeComposerPlaceholder}
             aria-label={activeComposerPlaceholder}
             rows={2}
-            className="max-h-40 min-h-11 min-w-0 flex-1 resize-none border-0 bg-transparent leading-6 focus-visible:ring-0"
+            className="max-h-40 min-h-11 min-w-0 flex-1 resize-none border-0 bg-white text-base leading-6 text-slate-900 caret-slate-900 placeholder:text-slate-500 focus-visible:ring-0"
           />
           <button
             type="button"

@@ -77,6 +77,14 @@ function replaceEmojiVisuals(html: string, nextUrl: () => string | null) {
  * and leftovers are injected as a gallery before </main>/</body>.
  * Failed slots get a gradient, never a broken img.
  */
+const PROTECTED_RE = /(<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>)/gi;
+/** Apply an HTML transform only outside <script>/<style>: rewriting emoji
+ * blocks or <img> tags inside JS strings injects unescaped quotes and
+ * kills the whole page script (blank published body, Aura Bistro). */
+function outsideProtected(html: string, fn: (part: string) => string) {
+  return html.split(PROTECTED_RE).map((part, i) => (i % 2 ? part : fn(part))).join("");
+}
+
 export function applyProjectImages(html: string, images: ReadonlyMap<string, string>) {
   let result = html;
   const placed = new Set<string>();
@@ -99,19 +107,24 @@ export function applyProjectImages(html: string, images: ReadonlyMap<string, str
       return url ? `${key}: "<img src=\\"${esc(url)}\\" alt=\\"\\" loading=\\"lazy\\" style=\\"width:100%;height:100%;min-height:180px;object-fit:cover;display:block;border-radius:inherit\\">"` : whole;
     });
   }
-  result = replaceEmojiVisuals(result, nextUrl);
+  result = outsideProtected(result, (part) => replaceEmojiVisuals(part, nextUrl));
   if (!missing.length) return result;
   // Swap into existing imgs that are not the logo (stock/placeholder/gradient art).
-  result = result.replace(/<img\b[^>]*>/gi, (tag) => {
+  result = outsideProtected(result, (part) => part.replace(/<img\b[^>]*>/gi, (tag) => {
     if (!missing.length || /logo|PROJECT_LOGO/i.test(tag)) return tag;
     const url = missing.shift()!;
     return /\bsrc\s*=/i.test(tag)
       ? tag.replace(/\bsrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, `src="${esc(url)}"`)
       : tag.replace(/<img/i, `<img src="${esc(url)}"`);
-  });
+  }));
   if (!missing.length) return result;
   const gallery = `<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;padding:24px;max-width:1200px;margin:auto">${missing.map(url => `<img src="${esc(url)}" alt="" loading="lazy" style="width:100%;height:260px;object-fit:cover;border-radius:16px">`).join("")}</section>`;
-  if (/<\/main>/i.test(result)) return result.replace(/<\/main>/i, `${gallery}</main>`);
-  if (/<\/body>/i.test(result)) return result.replace(/<\/body>/i, `${gallery}</body>`);
-  return result + gallery;
+  let injected = false;
+  result = outsideProtected(result, (part) => {
+    if (injected) return part;
+    if (/<\/main>/i.test(part)) { injected = true; return part.replace(/<\/main>/i, `${gallery}</main>`); }
+    if (/<\/body>/i.test(part)) { injected = true; return part.replace(/<\/body>/i, `${gallery}</body>`); }
+    return part;
+  });
+  return injected ? result : result + gallery;
 }

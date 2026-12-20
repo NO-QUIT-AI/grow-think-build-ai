@@ -45,4 +45,26 @@ describe("sanitizeProjectHtml", () => {
     expect(html).toContain('const s=".a{color:red}.b{color:blue}"');
     expect(html).not.toContain("data-noquit-recovered-css");
   });
+
+  test("blank-body rescue: reveal guard, rescue script, idempotent", () => {
+    const once = sanitizeProjectHtml(
+      `<html><head><style>.page{display:none}.reveal{opacity:0}</style></head><body><header>AURA BISTRO</header><main><section class="page reveal"><h1>Menu</h1><p>Welcome to Aura Bistro, gourmet dining and quick delivery.</p></section></main></body></html>`,
+    );
+    expect(once).toContain(".reveal,.fade-in");
+    expect(once).toContain("opacity:1!important");
+    expect(once).toContain("noquit-visibility-rescue");
+    const twice = sanitizeProjectHtml(once);
+    expect(twice.match(/noquit-visibility-rescue/g)).toHaveLength(1);
+    expect(twice.match(/noquit-responsive-guard/g)).toHaveLength(1);
+  });
+
+  test("unclosed script JS is not eaten as leaked CSS; stray < kept", () => {
+    const html = sanitizeProjectHtml(
+      `<html><head></head><body><p>1 < 2 dishes</p><main>Hi</main><script>const items=[{name:"Burger",price:500},{name:"Pizza",price:900}];const s=items.map(i=>i.name).join(",");document.querySelector("main").textContent=s;`,
+    );
+    expect(html).toContain('name:"Burger"');
+    expect(html).toContain("querySelector");
+    expect(html).toContain("1 < 2 dishes");
+    expect(html).not.toContain("data-noquit-recovered-css");
+  });
 });

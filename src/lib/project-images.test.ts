@@ -67,4 +67,13 @@ describe("images-first project flow", () => {
     expect(restored.get("PROJECT_IMG_1")).toBe("https://img.example/a.jpg");
     expect(restored.size).toBe(1);
   });
+
+  test("emoji/img rewriting never touches JS strings (dead script = blank body)", () => {
+    const images = new Map([["PROJECT_IMG_1", "https://img.example/hero.jpg"]]);
+    const script = `<script>const card="<div class=\"thumb\">\u{1F354}</div>";const pic="<img src=\"stock.jpg\">";document.body.innerHTML=card+pic;</script>`;
+    const out = applyProjectImages(`<main><div class="hero-emoji">\u{1F355}</div></main>${script}`, images);
+    // Body emoji became a real image; the script is byte-identical.
+    expect(out).toContain('<img src="https://img.example/hero.jpg"');
+    expect(out).toContain(script);
+  });
 });
