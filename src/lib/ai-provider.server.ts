@@ -87,7 +87,7 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
 }
 
 /** Fail over at the model boundary, never replay already emitted text/tool calls. */
-export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model {
+export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs = 120_000): Model {
   const first = candidates[0];
   if (!first) throw new Error("AI abhi available nahi hai — thori dair baad dobara try karein.");
   let active = 0;
@@ -104,8 +104,11 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
   // Aborts only while waiting for the first meaningful output; disarmed once streaming starts.
   const firstOutputDeadline = (parent?: AbortSignal) => {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), waitMs);
-    return { signal: parent ? AbortSignal.any([parent, ctl.signal]) : ctl.signal, disarm: () => clearTimeout(timer) };
+    let timer = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), waitMs);
+    // Any arriving part (e.g. reasoning while a big build is planned) proves the provider is
+    // alive, so the deadline slides instead of killing a thinking model mid-plan.
+    const poke = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), waitMs); };
+    return { signal: parent ? AbortSignal.any([parent, ctl.signal]) : ctl.signal, disarm: () => clearTimeout(timer), poke };
   };
   return {
     specificationVersion: first.model.specificationVersion,
@@ -138,7 +141,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
         if (!candidate || !reserve(candidate, estimateInput(options), options.maxOutputTokens)) continue;
         let reader: ReadableStreamDefaultReader<StreamPart> | undefined;
         try {
-          const { signal, disarm } = firstOutputDeadline(options.abortSignal);
+          const { signal, disarm, poke } = firstOutputDeadline(options.abortSignal);
           const result = await bounded(candidate.model.doStream({ ...options, abortSignal: signal, providerOptions: { ...options.providerOptions, ...candidate.providerOptions } }), signal);
           reader = result.stream.getReader();
           const held: StreamPart[] = [];
@@ -147,7 +150,7 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
             const next = await bounded(reader.read(), signal);
             if (next.done) throw new Error("Empty AI stream");
             if (next.value.type === "error") throw new Error("AI stream error");
-            held.push(next.value);
+            held.push(next.value); poke();
             meaningful = next.value.type === "tool-call" || next.value.type === "tool-input-delta" || (next.value.type === "text-delta" && !!next.value.delta);
             if (next.value.type === "finish" && !meaningful) throw new Error("Empty AI stream");
           }
@@ -157,8 +160,16 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS): Model 
           return { ...result, stream: new ReadableStream({
             start(controller) { held.forEach(part => controller.enqueue(part)); },
             async pull(controller) {
-              try { const next = await source.read(); if (next.done) controller.close(); else controller.enqueue(next.value); }
-              catch (error) { controller.error(error); await source.cancel().catch(() => {}); }
+              // A provider that stalls mid-build must fail loudly so Chat auto-resumes from the
+              // saved parts, instead of leaving the user staring at a frozen build forever.
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              try {
+                const next = await Promise.race([source.read(), new Promise<never>((_, reject) => {
+                  timer = setTimeout(() => reject(new Error("AI stream stalled")), idleMs);
+                })]);
+                if (next.done) controller.close(); else controller.enqueue(next.value);
+              } catch (error) { controller.error(error); await source.cancel().catch(() => {}); }
+              finally { clearTimeout(timer); }
             },
             cancel(reason) { return source.cancel(reason); },
           }) };

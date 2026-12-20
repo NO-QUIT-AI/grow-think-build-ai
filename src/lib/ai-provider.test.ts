@@ -137,3 +137,24 @@ test("fallback merges candidate providerOptions into the model call", async () =
   await fallbackModel([{ ...m, providerOptions: { gemini: { reasoningEffort: "minimal" } } }]).doGenerate(options);
   expect(seen).toEqual({ gemini: { reasoningEffort: "minimal" } });
 });
+
+test("stream stalled mid-build errors instead of hanging forever", async () => {
+  const stalled = { name: "Gemini", model: { specificationVersion: "v4", provider: "g", modelId: "g", supportedUrls: {},
+    doStream: async () => ({ stream: new ReadableStream({ start(c) { c.enqueue({ type: "tool-input-delta", id: "1", delta: "<html>" }); } }) }) } };
+  const result = await fallbackModel([stalled], 10, 30).doStream(options);
+  const reader = result.stream.getReader();
+  expect((await reader.read()).value.delta).toBe("<html>");
+  await expect(reader.read()).rejects.toThrow("AI stream stalled");
+});
+test("reasoning parts keep a thinking model alive past the first-output wait", async () => {
+  const thinking = { name: "Gemini", model: { specificationVersion: "v4", provider: "g", modelId: "g", supportedUrls: {},
+    doStream: async () => ({ stream: new ReadableStream({ async start(c) {
+      await new Promise(r => setTimeout(r, 10));
+      c.enqueue({ type: "reasoning-delta", id: "r", delta: "planning" });
+      await new Promise(r => setTimeout(r, 15));
+      c.enqueue({ type: "text-delta", id: "1", delta: "ready" }); c.close();
+    } }) }) } };
+  const result = await fallbackModel([thinking], 20).doStream(options);
+  const parts = []; for await (const part of result.stream) parts.push(part);
+  expect(parts.at(-1).delta).toBe("ready");
+});

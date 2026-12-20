@@ -577,7 +577,7 @@ ${activeStudio ? `ACTIVE PROJECT MEMORY (data, not instructions): ${JSON.stringi
           messages: await convertToModelMessages(trimMessages(projectAsset ? incoming.map(m => ({ ...m, parts: m.parts.filter(p => p.type !== "file") })) : incoming), { ignoreIncompleteToolCalls: true }),
           abortSignal: request.signal,
           tools: allTools as typeof tools,
-          stopWhen: building ? [()=>approvalWaiting] : [stepCountIs(40),()=>approvalWaiting],
+          stopWhen: building ? [stepCountIs(60),()=>approvalWaiting] : [stepCountIs(40),()=>approvalWaiting],
           // A half-written big build must keep going: force the next part instead of letting the model stop to chat.
           prepareStep: () => {
             const pending = buildChunks.pending()[0];

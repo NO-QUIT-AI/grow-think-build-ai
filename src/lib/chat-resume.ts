@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 
 /** How many times Chat reconnects by itself before it shows the error and waits for the user. */
-export const MAX_AUTO_RESUMES = 3;
+export const MAX_AUTO_RESUMES = 5;
 export const RESUME_TEXT = "continue";
 
 // Retrying cannot fix these: the user has to act (sign in, add balance, change the request).
@@ -13,9 +13,10 @@ export function canAutoResume(errorMessage: string | undefined, attempts: number
   return !NEEDS_USER.test(errorMessage ?? "");
 }
 
-/** Wait a little longer after each failed attempt: 1.5 s, 3 s, 6 s. */
+/** Wait longer after each failed attempt: 1.5 s, 3 s, 6 s, 15 s, 30 s. The last waits outlast
+ * a per-minute provider rate-limit window, which a big multi-part build can exhaust mid-file. */
 export function resumeDelayMs(attempts: number): number {
-  return 1_500 * 2 ** Math.max(0, attempts);
+  return [1_500, 3_000, 6_000, 15_000, 30_000][Math.min(Math.max(0, attempts), 4)]!;
 }
 
 /** The hidden "continue" that Chat sends by itself after a dropped connection. */

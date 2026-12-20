@@ -10,7 +10,7 @@ const user = (id: string, text: string, auto = false): UIMessage => ({ id, role:
 const build = (state: string, html: string, part: number, output?: unknown) => ({ type: "tool-build_website", toolCallId: `c${part}`, state, input: { name: "S", summary: "s", html, part, done: false }, ...(output ? { output } : {}) }) as unknown as UIMessage["parts"][number];
 
 describe("chat auto-resume", () => {
-  it("reconnects after a dropped connection, at most three times", () => {
+  it("reconnects after a dropped connection, at most five times", () => {
     expect(canAutoResume("network error", 0)).toBe(true);
     expect(canAutoResume("Failed to fetch", 2)).toBe(true);
     expect(canAutoResume('The AI connection stopped. Send "continue" to resume your project.', 1)).toBe(true);
@@ -22,7 +22,7 @@ describe("chat auto-resume", () => {
     expect(canAutoResume("Save your Studio draft before editing through Chat.", 0)).toBe(false);
   });
   it("waits longer after each attempt", () => {
-    expect([0, 1, 2].map(resumeDelayMs)).toEqual([1500, 3000, 6000]);
+    expect([0, 1, 2, 3, 4, 9].map(resumeDelayMs)).toEqual([1500, 3000, 6000, 15000, 30000, 30000]);
   });
   it("keeps finished parts and drops the half-written one when it continues", () => {
     const messages: UIMessage[] = [
