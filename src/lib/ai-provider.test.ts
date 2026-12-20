@@ -158,3 +158,25 @@ test("reasoning parts keep a thinking model alive past the first-output wait", a
   const parts = []; for await (const part of result.stream) parts.push(part);
   expect(parts.at(-1).delta).toBe("ready");
 });
+test("endless reasoning hits absolute first-output cap and fails over", async () => {
+  const calls = [];
+  const thinking = { name: "Gemini", model: { specificationVersion: "v4", provider: "g", modelId: "g", supportedUrls: {},
+    doStream: async () => { calls.push("Gemini"); return { stream: new ReadableStream({ async start(c) {
+      for (;;) { c.enqueue({ type: "reasoning-delta", id: "r", delta: "…" }); await new Promise(r => setTimeout(r, 5)); }
+    } }) }; } } };
+  const result = await fallbackModel([thinking, mock("DeepSeek", calls, [{ type: "text-delta", id: "1", delta: "ready" }])], 20, 90_000, 45).doStream(options);
+  const parts = []; for await (const part of result.stream) parts.push(part);
+  expect(calls).toEqual(["Gemini", "DeepSeek"]);
+  expect(parts.at(-1).delta).toBe("ready");
+});
+test("reasoning trickle after output does not reset stall idle", async () => {
+  const trickle = { name: "Gemini", model: { specificationVersion: "v4", provider: "g", modelId: "g", supportedUrls: {},
+    doStream: async () => ({ stream: new ReadableStream({ async start(c) {
+      c.enqueue({ type: "tool-input-delta", id: "1", delta: "<html>" });
+      for (;;) { await new Promise(r => setTimeout(r, 5)); c.enqueue({ type: "reasoning-delta", id: "r", delta: "…" }); }
+    } }) }) } };
+  const result = await fallbackModel([trickle], 10, 40).doStream(options);
+  const reader = result.stream.getReader();
+  expect((await reader.read()).value.delta).toBe("<html>");
+  await expect((async () => { for (;;) { const n = await reader.read(); if (n.done) break; } })()).rejects.toThrow("AI stream stalled");
+});

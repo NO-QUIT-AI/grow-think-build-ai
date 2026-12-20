@@ -29,3 +29,9 @@ export function taskParts(messages: UIMessage[]): UIMessage["parts"] {
   const start = messages.findLastIndex(m => m.role === "user" && !isAutoResume(m));
   return messages.slice(start + 1).filter(m => m.role === "assistant").flatMap(m => m.parts);
 }
+
+/** Client watchdog: no visible progress this long while busy = stuck, stop and auto-resume. */
+export const WATCHDOG_MS = 100_000;
+export function shouldWatchdogResume(busy: boolean, lastProgressAt: number, now: number, attempts: number): boolean {
+  return busy && attempts < MAX_AUTO_RESUMES && now - lastProgressAt >= WATCHDOG_MS;
+}

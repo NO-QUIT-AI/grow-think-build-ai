@@ -53,7 +53,7 @@ import type { TranslationKey } from "@/i18n/translations";
 import { paintingFromPollinations, paintingFromSpace } from "@/lib/free-painting";
 import { GUIDE_EVT, GUIDE_ID_PREFIX, isGuideMessageId, saveGuideFeedback } from "@/lib/guide-agent";
 import { GenesisUsage, GenesisToolApproval } from "@/components/nova/GenesisUpgrade";
-import { canAutoResume, isAutoResume, MAX_AUTO_RESUMES, RESUME_TEXT, resumeDelayMs, taskParts } from "@/lib/chat-resume";
+import { canAutoResume, isAutoResume, MAX_AUTO_RESUMES, RESUME_TEXT, resumeDelayMs, shouldWatchdogResume, taskParts } from "@/lib/chat-resume";
 import { isBuildRequest, liveBuildCode, readBuildStream, type BuildActivity } from "@/lib/build-activity";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 
@@ -761,11 +761,32 @@ function ChatThread({
   }, [status, error]);
 
   const busy = status === "submitted" || status === "streaming";
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+  // Progress heartbeat + watchdog: elapsed seconds prove it is alive; 100s with no visible
+  // progress stops the frozen stream and auto-resumes instead of hanging for 15 minutes.
+  const [elapsed, setElapsed] = useState(0);
+  const progressRef = useRef(Date.now());
+  const busySinceRef = useRef(0);
+  useEffect(() => { progressRef.current = Date.now(); }, [messages]);
+  useEffect(() => {
+    if (!busy) { setElapsed(0); busySinceRef.current = 0; return; }
+    if (!busySinceRef.current) { busySinceRef.current = Date.now(); progressRef.current = Date.now(); }
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setElapsed(Math.floor((now - busySinceRef.current) / 1000));
+      if (shouldWatchdogResume(true, progressRef.current, now, resumeRef.current) && navigator.onLine && document.visibilityState === "visible") {
+        progressRef.current = now; busySinceRef.current = now;
+        const attempt = resumeRef.current + 1; resumeRef.current = attempt; setResuming(attempt);
+        stopRef.current();
+        window.setTimeout(() => void sendRef.current({ text: RESUME_TEXT, metadata: { auto: true } }), resumeDelayMs(attempt - 1));
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
   const submitRef = useRef(submit);
   submitRef.current = submit;
   voiceSubmitRef.current = (text) => { void submit(text); };
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
   const publishedActivityRef = useRef("");
   useEffect(() => {
     if (!buildRequest) return;
@@ -1186,7 +1207,7 @@ function ChatThread({
         {(busy || editing) && (
           <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
             <Brain className="h-4 w-4 text-primary node-pulse" />{" "}
-             {editing ? t("imageEditing") : t("aiThinking")}
+             {editing ? t("imageEditing") : `${t("aiThinking")} ${elapsed}s`}
           </div>
         )}
         {resuming > 0 && !busy && (

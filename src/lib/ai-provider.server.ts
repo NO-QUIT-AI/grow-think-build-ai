@@ -87,7 +87,7 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
 }
 
 /** Fail over at the model boundary, never replay already emitted text/tool calls. */
-export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs = 120_000): Model {
+export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs = 90_000, firstCapMs = 90_000): Model {
   const first = candidates[0];
   if (!first) throw new Error("AI abhi available nahi hai — thori dair baad dobara try karein.");
   let active = 0;
@@ -105,10 +105,12 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs 
   const firstOutputDeadline = (parent?: AbortSignal) => {
     const ctl = new AbortController();
     let timer = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), waitMs);
+    // Absolute cap: reasoning/heartbeat parts may slide the wait, never forever (15-min hang).
+    const cap = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), Math.max(waitMs, firstCapMs));
     // Any arriving part (e.g. reasoning while a big build is planned) proves the provider is
     // alive, so the deadline slides instead of killing a thinking model mid-plan.
     const poke = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(new Error("AI first-output timeout")), waitMs); };
-    return { signal: parent ? AbortSignal.any([parent, ctl.signal]) : ctl.signal, disarm: () => clearTimeout(timer), poke };
+    return { signal: parent ? AbortSignal.any([parent, ctl.signal]) : ctl.signal, disarm: () => { clearTimeout(timer); clearTimeout(cap); }, poke };
   };
   return {
     specificationVersion: first.model.specificationVersion,
@@ -157,6 +159,8 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs 
           disarm();
           active = i;
           const source = reader;
+          let lastProgress = Date.now();
+          const progress = (part: StreamPart) => part.type === "tool-call" || part.type === "tool-input-delta" || (part.type === "text-delta" && !!part.delta);
           return { ...result, stream: new ReadableStream({
             start(controller) { held.forEach(part => controller.enqueue(part)); },
             async pull(controller) {
@@ -164,10 +168,13 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs 
               // saved parts, instead of leaving the user staring at a frozen build forever.
               let timer: ReturnType<typeof setTimeout> | undefined;
               try {
+                const remaining = idleMs - (Date.now() - lastProgress);
+                if (remaining <= 0) throw new Error("AI stream stalled");
                 const next = await Promise.race([source.read(), new Promise<never>((_, reject) => {
-                  timer = setTimeout(() => reject(new Error("AI stream stalled")), idleMs);
+                  timer = setTimeout(() => reject(new Error("AI stream stalled")), remaining);
                 })]);
-                if (next.done) controller.close(); else controller.enqueue(next.value);
+                if (next.done) controller.close();
+                else { if (progress(next.value)) lastProgress = Date.now(); controller.enqueue(next.value); }
               } catch (error) { controller.error(error); await source.cancel().catch(() => {}); }
               finally { clearTimeout(timer); }
             },

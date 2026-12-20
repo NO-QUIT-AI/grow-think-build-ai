@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { canAutoResume, isAutoResume, MAX_AUTO_RESUMES, resumeDelayMs, taskParts } from "./chat-resume";
+import { canAutoResume, isAutoResume, MAX_AUTO_RESUMES, resumeDelayMs, shouldWatchdogResume, taskParts, WATCHDOG_MS } from "./chat-resume";
 import { liveBuildCode } from "./build-activity";
 import { repairHistory, restoreChunks, currentTask } from "./chat-recovery";
 import { createChunkAssembler } from "./build-chunks";
@@ -49,3 +49,5 @@ describe("chat auto-resume", () => {
     expect(liveBuildCode(taskParts(messages))).toBe("<html>AAABBB");
   });
 });
+
+it("watchdog resumes only when busy, stuck, attempts left", () => { expect(shouldWatchdogResume(true, 0, WATCHDOG_MS, 0)).toBe(true); expect(shouldWatchdogResume(true, 0, WATCHDOG_MS - 1, 0)).toBe(false); expect(shouldWatchdogResume(false, 0, WATCHDOG_MS * 2, 0)).toBe(false); expect(shouldWatchdogResume(true, 0, WATCHDOG_MS * 2, MAX_AUTO_RESUMES)).toBe(false); });
