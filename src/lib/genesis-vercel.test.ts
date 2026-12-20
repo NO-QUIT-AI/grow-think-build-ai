@@ -25,3 +25,28 @@ test("deploy asks without grant, runs with grant, and every call is audited", as
   await new Promise((r) => setTimeout(r, 0));
   expect(logs.length).toBe(2);
 });
+
+test("async-generator tool stays an AsyncIterable through the audit wrapper", async () => {
+  // Regression: an async wrapper resolved to the generator object itself,
+  // which became the tool-result output and broke the next model step with
+  // "Invalid prompt: messages must match the ModelMessage schema".
+  const logs: unknown[] = [];
+  const t = {
+    collect_project_images: {
+      execute: async function* () {
+        yield { collecting: true, progress: "Image 1/1" };
+        yield { collecting: false, collected: [{ placeholder: "PROJECT_IMG_1", ok: true }] };
+      },
+    },
+  };
+  const wrapped = withAuditAndGrants(t, fakeSb(true, logs), "u1").collect_project_images;
+  const raw = wrapped.execute({}, {});
+  expect(typeof raw[Symbol.asyncIterator]).toBe("function");
+  const parts = [];
+  for await (const part of raw) parts.push(part);
+  expect(parts.length).toBe(2);
+  expect(parts[1].collecting).toBe(false);
+  expect(parts[1].collected[0].placeholder).toBe("PROJECT_IMG_1");
+  await new Promise((r) => setTimeout(r, 0));
+  expect(logs.length).toBe(1);
+});

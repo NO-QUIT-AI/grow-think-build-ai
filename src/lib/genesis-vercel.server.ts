@@ -70,23 +70,58 @@ export function withAuditAndGrants<T extends Record<string, any>>(tools: T, sb: 
     const exec = t.execute;
     out[name] = {
       ...t,
-      execute: async (input: any, opts: any) => {
-        let result: unknown; let ok = true;
-        try {
-          const scope = SCOPED_TOOLS[name];
-          if (scope && !input?.confirm && !(await hasGrant(sb, userId, scope))) {
-            result = { needsConfirm: true, scope, message: `${name} chalane se pehle user se OK lo, phir confirm: true ke saath dobara chalao. User "dobara na poocho" kahe to permission_grant(scope: "${scope}") chalao.` };
-            return result;
-          }
-          const { confirm: _c, ...rest } = input ?? {};
-          result = await exec(scope ? rest : input, opts);
-          return result;
-        } catch (e) {
-          ok = false; result = { error: e instanceof Error ? e.message : String(e) };
-          throw e;
-        } finally {
+      // NOT async: the AI SDK detects preliminary (streaming) tool results by
+      // checking whether execute() itself returns an AsyncIterable. An async
+      // wrapper returns a Promise that resolves to the generator object, so
+      // the generator became the tool-result output and the next step failed
+      // with "Invalid prompt: messages must match the ModelMessage schema"
+      // (collect_project_images on the owner path). Preserve the iterable.
+      execute: (input: any, opts: any) => {
+        const scope = SCOPED_TOOLS[name];
+        const audit = (result: unknown, ok: boolean) => {
           void sb.from("tool_audit_log").insert({ user_id: userId, tool: name, args: redact(input), result: redact(result), ok }).then(() => {}, () => {});
+        };
+        if (!scope) {
+          let raw: any;
+          try { raw = exec(input, opts); } catch (e) {
+            audit({ error: e instanceof Error ? e.message : String(e) }, false);
+            throw e;
+          }
+          if (raw && typeof raw[Symbol.asyncIterator] === "function") {
+            return (async function* () {
+              let result: unknown; let ok = true;
+              try {
+                for await (const part of raw) { result = part; yield part; }
+              } catch (e) {
+                ok = false; result = { error: e instanceof Error ? e.message : String(e) };
+                throw e;
+              } finally { audit(result, ok); }
+            })();
+          }
+          return (async () => {
+            let result: unknown; let ok = true;
+            try { result = await raw; return result; }
+            catch (e) {
+              ok = false; result = { error: e instanceof Error ? e.message : String(e) };
+              throw e;
+            } finally { audit(result, ok); }
+          })();
         }
+        return (async () => {
+          let result: unknown; let ok = true;
+          try {
+            if (!input?.confirm && !(await hasGrant(sb, userId, scope))) {
+              result = { needsConfirm: true, scope, message: `${name} chalane se pehle user se OK lo, phir confirm: true ke saath dobara chalao. User "dobara na poocho" kahe to permission_grant(scope: "${scope}") chalao.` };
+              return result;
+            }
+            const { confirm: _c, ...rest } = input ?? {};
+            result = await exec(rest, opts);
+            return result;
+          } catch (e) {
+            ok = false; result = { error: e instanceof Error ? e.message : String(e) };
+            throw e;
+          } finally { audit(result, ok); }
+        })();
       },
     };
     // Scoped tools accept optional confirm flag.
