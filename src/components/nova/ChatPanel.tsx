@@ -87,6 +87,7 @@ const TOOL_LABELS: Record<string, TranslationKey> = {
   "tool-create_domains": "toolDomains",
   "tool-create_app_blueprint": "toolBlueprint",
   "tool-build_website": "toolWebsite",
+  "tool-collect_project_images": "toolWebsite",
   "tool-website_start": "toolWebsite",
   "tool-website_finish": "toolWebsite",
 };
@@ -1077,7 +1078,7 @@ function ChatThread({
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground"
                       >
                         <Wrench className="h-3 w-3 text-accent" />
-                          Step {index+1}/{tools.length} · {label ? t(label) : part.type.replace("tool-", "")} · {("state" in part && part.state==="output-available")?"done":(index<tools.length-1||!isLast)?"continued":("state" in part && part.state==="output-error")?"retrying":"running"}
+                          Step {index+1}/{tools.length} · {part.type==="tool-collect_project_images" ? "Images" : label ? t(label) : part.type.replace("tool-", "")} · {(part as {output?:{progress?:string}}).output?.progress ?? (("state" in part && part.state==="output-available")?"done":(index<tools.length-1||!isLast)?"continued":("state" in part && part.state==="output-error")?"retrying":"running")}
                       </span>
                       );
                     })}

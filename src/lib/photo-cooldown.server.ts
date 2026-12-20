@@ -32,7 +32,7 @@ type UsageClient = {
  */
 export async function claimPhotoSlot(
   userId: string,
-  kind: "free_photo" | "free_photo_server",
+  kind: "free_photo" | "free_photo_server" | "project_image",
   nowMs: number = Date.now(),
   client?: UsageClient,
 ): Promise<PhotoSlot> {

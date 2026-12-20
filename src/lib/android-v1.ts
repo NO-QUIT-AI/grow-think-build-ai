@@ -1,7 +1,7 @@
 export const ANDROID_PACKAGE = "com.noquitai.app";
 export const ANDROID_ORIGIN = "https://noquitai.com";
 export const ANDROID_START_PATH = "/android-app";
-export const ANDROID_TOOLS = ["build_website", "file_edit", "file_undo", "create_domains"] as const;
+export const ANDROID_TOOLS = ["collect_project_images", "build_website", "file_edit", "file_undo", "create_domains"] as const;
 
 export function androidTools<T>(tools: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(tools).filter(([key]) => ANDROID_TOOLS.some((allowed) => allowed === key)));

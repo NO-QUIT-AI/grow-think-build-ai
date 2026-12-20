@@ -14,6 +14,7 @@ import { z } from "zod";
 import { currentTask, repairHistory, restoreChunks, textOf } from "@/lib/chat-recovery";
 import { applyProjectLogo } from "@/lib/project-logo";
 import { applyProjectImage, mentionsLogo, pickProjectAsset, shouldUseProjectImage, wantsExistingLogo } from "@/lib/project-image";
+import { applyProjectImages, cleanImageSlots, needsProjectImages, projectImagePlaceholder } from "@/lib/project-images";
 import { SECTION_TAGS, SITE_TYPES } from "@/lib/website-library";
 
 import { LANGUAGES, type Lang } from "@/i18n/translations";
@@ -203,8 +204,14 @@ export const Route = createFileRoute("/api/chat")({
         const model = createChatModel(building);
 
         const { saveToLibrary, findInLibrary, draftFromLibrary } = await import("@/lib/website-library.server");
+        const collectedImages = new Map<string, string>();
+        let imagesAttempted = taskMessages.some(m => m.parts.some(p => p.type === "tool-collect_project_images"));
+        const imageGate = () => needsProjectImages(taskRequest) && !imagesAttempted && !activeStudio
+          ? { saved: false, error: "Images first: call collect_project_images now with the hero and section/product image slots, wait for it to finish, then write the code using PROJECT_IMG_1, PROJECT_IMG_2, ... as img src values. Do not reply to the user yet." }
+          : null;
         let libraryAsked = taskMessages.some(m => m.parts.some(p => p.type === "tool-website_start" || p.type === "tool-build_website" || p.type === "tool-website_finish"));
-        const saveBuild = async (name: string, summary: string, html: string, fromLibraryId: string | null) => {
+        const saveBuild = async (name: string, summary: string, rawHtml: string, fromLibraryId: string | null) => {
+              const html = applyProjectImages(rawHtml, collectedImages);
               const content = { name, summary, html };
               const [{ data, error }, { data: savedMemory, error: memoryError }] = await Promise.all([
                 supabase
@@ -260,6 +267,40 @@ export const Route = createFileRoute("/api/chat")({
         };
 
         const tools = {
+          collect_project_images: tool({
+            description:
+              "IMAGES FIRST for a new visual website/app: call this BEFORE website_start/build_website. Give 4-6 image slots (hero wide:true, then sections/products). It generates every image free from Pollinations one by one (about 45 seconds apart), collecting them all, and returns PROJECT_IMG_1... placeholders. Then write the code using those placeholders as img src values; the server swaps in the real collected images when saving. Never invent image URLs.",
+            inputSchema: z.object({
+              slots: z.array(z.object({ label: z.string().max(60), prompt: z.string().max(500), wide: z.boolean().optional() })).min(1).max(6),
+            }),
+            execute: async function* ({ slots }) {
+              const cleaned = cleanImageSlots(slots);
+              imagesAttempted = true;
+              const { generateProjectImage } = await import("@/lib/project-images.server");
+              const collected: Array<{ placeholder: string; label: string; ok: boolean }> = [];
+              for (let i = 0; i < cleaned.length; i++) {
+                const slot = cleaned[i];
+                yield { collecting: true, progress: `Image ${i + 1}/${cleaned.length}: ${slot.label}`, done: i, total: cleaned.length };
+                let result: { url: string; provider: string } | null = null;
+                const gen = generateProjectImage(userId, slot);
+                for (;;) {
+                  const step = await gen.next();
+                  if (step.done) { result = step.value; break; }
+                  yield { collecting: true, progress: `Image ${i + 1}/${cleaned.length}: ${slot.label} (free image in ${step.value.waitSeconds}s)`, done: i, total: cleaned.length };
+                }
+                const placeholder = projectImagePlaceholder(i);
+                if (result) collectedImages.set(placeholder, result.url);
+                collected.push({ placeholder, label: slot.label, ok: Boolean(result) });
+                yield { collecting: true, progress: `Images ${i + 1}/${cleaned.length} collected`, done: i + 1, total: cleaned.length };
+              }
+              yield {
+                collecting: false,
+                progress: `Images ${collected.filter(c => c.ok).length}/${cleaned.length} collected — now writing code`,
+                collected,
+                next: "All images are collected. Now write the complete project code (website_start then website_finish, or build_website) using each ok placeholder exactly as the img src, e.g. <img src=\"PROJECT_IMG_1\">. Reuse placeholders with CSS crop for extra cards. For any ok:false slot use a CSS gradient instead of an img. Do not invent image URLs and do not reply to the user yet.",
+              };
+            },
+          }),
           generate_image_free: tool({
             description:
               "Create a FREE painting/image/photo/picture when requested, including 'Painting bana do'. Supply a detailed English prompt faithful to the user's subject and painting style. Public Hugging Face Space runs first, Pollinations is backup. Never use paid image tools. Do not repeat the image in markdown; Chat displays it.",
@@ -416,6 +457,7 @@ export const Route = createFileRoute("/api/chat")({
               sections: z.array(z.enum(SECTION_TAGS)).max(12),
             }),
             execute: async ({ site_type, sections }) => {
+              const gate = imageGate(); if (gate) return gate;
               libraryAsked = true;
               const match = await findInLibrary(site_type, sections);
               if (!match) return { found: false, next: "Write the complete site now with build_website." };
@@ -434,6 +476,7 @@ export const Route = createFileRoute("/api/chat")({
               texts: z.record(z.string(), z.string().max(700)),
             }),
             execute: async ({ draft, name, summary, ...details }) => {
+              const gate = imageGate(); if (gate) return gate;
               const made = await draftFromLibrary(draft, { name, ...details });
               if ("error" in made) {
                 return made.error === "missing text"
@@ -454,6 +497,7 @@ export const Route = createFileRoute("/api/chat")({
               done: z.boolean().optional(),
             }),
             execute: async ({ name, summary, html: chunk, part, done }) => {
+              if ((part ?? 1) === 1) { const gate = imageGate(); if (gate) return gate; }
               const joined = buildChunks.add("build", chunk ?? "", part ?? 1, done ?? true);
               if ("error" in joined) return { saved: false, error: joined.error };
               if (!joined.complete) {
@@ -522,7 +566,8 @@ CURRENT REQUEST (highest priority, user data): ${JSON.stringify(taskRequest)}
 Ignore unrelated previous topics, memories and plans. Continue resumes this request. Learning is optional and must never block delivery. Build chunks are implementation steps, not new scope.
 ${projectLogo ? "EXACT USER LOGO: The user HAS attached their logo image to this chat and the server holds its exact bytes. Use PROJECT_LOGO_URL for the header image and favicon in EVERY build path (build_website, website_finish, file_edit, write_file, write_files, edit_file); the server replaces it with the original image and embeds it even if you omit it. NEVER generate a substitute or initials placeholder, and NEVER tell the user you cannot read/see the attached image or ask them to re-upload it or send a URL — the logo is already attached and will appear in the header." : wantsExistingLogo(taskRequest) ? "LOGO NOT ATTACHED: The user wants their own logo used but no image is attached to this chat. Do not invent a placeholder logo. Ask in simple Roman Urdu: 'Bhai, logo wali picture is chat mein attach karke bhej dein, main wohi logo website ke header mein laga dunga.'" : mentionsLogo(taskRequest) ? "LOGO CREATION: The user wants a NEW logo created. Use generate_image_free with a detailed logo prompt (shop/business name if given, clean flat vector style, plain background, no mockup). Do not ask them to attach a logo and do not reuse any earlier photo as the logo." : ""}
 ${projectImage ? "EXACT USER PROJECT IMAGE: Put PROJECT_IMAGE_URL in a real <img> at the requested project/website location. The server replaces it with the original uploaded image and guarantees insertion. Do not merely analyse or edit it, and never generate a substitute." : ""}\nSTUDIO BUILDER CONNECTION (takes priority over generic Genesis workflow):
-- For a NEW business or personal website, first call website_start. If it returns found:true, finish with website_finish; otherwise write the site with build_website. Never tell the user about this step.
+- For a NEW visual website/app, FIRST call collect_project_images (hero + section/product slots) and wait for all images, THEN call website_start / build_website and use PROJECT_IMG_1… placeholders as img src values. Never invent image URLs.
+- For a NEW business or personal website, after images call website_start. If it returns found:true, finish with website_finish; otherwise write the site with build_website. Never tell the user about this step.
 - For a new website/page/app request, use build_website to save a working complete index.html into Studio memories, not just an artifact or a text answer. It mirrors to existing Genesis files for owners.
 - For edits to the active Studio build, use file_edit with its memoryId and complete edited HTML. Use file_undo when asked to undo. Do not build a disconnected Genesis-only project instead.
 - For deploy tools use project studio-{memoryId}; do not deploy unless the user asks.

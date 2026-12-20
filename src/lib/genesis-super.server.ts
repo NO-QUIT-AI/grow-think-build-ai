@@ -80,7 +80,7 @@ export function guardTools<T extends Record<string,unknown>>(tools:T,userId:stri
   const out:Record<string,unknown>={};
   for(const [name,value] of Object.entries(tools)) {
     const t=value as {execute?: (input:unknown,options:unknown)=>Promise<unknown>};
-    if(typeof t.execute!=="function") {out[name]=t;continue;}
+    if(typeof t.execute!=="function" || name==="collect_project_images") {out[name]=t;continue;} // free async-generator tool: preliminary progress must stream unwrapped
     const execute=t.execute;
     out[name]={...t,execute:async(input:unknown,options:unknown)=>{
       if(waiting) return {error:"Wait for the user's approval button."};
