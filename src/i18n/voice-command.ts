@@ -2,7 +2,7 @@ import type { Lang } from "./translations";
 
 // Bol Kar Kaam Karo strings in every app language. Roman Urdu for ur.
 const en = {
-  title: "Bol Kar Kaam Karo",
+  title: "Speak to Work",
   subtitle: "Just say it — invoice, WhatsApp order, logo or CV opens ready-filled",
   privacy:
     "Your words stay on this phone. Nothing is uploaded and no account is needed — check the filled form before you download.",
@@ -60,7 +60,7 @@ const ur: Texts = {
 };
 
 const hi: Texts = {
-  title: "Bol Kar Kaam Karo",
+  title: "बोलकर काम करें",
   subtitle: "बस बोलिए — इनवॉइस, WhatsApp ऑर्डर, लोगो या CV तैयार भरा हुआ खुलेगा",
   privacy:
     "आपके शब्द इसी फ़ोन पर रहते हैं। कुछ अपलोड नहीं होता, अकाउंट भी नहीं चाहिए — डाउनलोड से पहले भरा हुआ फ़ॉर्म देख लें।",
@@ -87,7 +87,7 @@ const hi: Texts = {
 };
 
 const ar: Texts = {
-  title: "Bol Kar Kaam Karo",
+  title: "تحدث لإنجاز العمل",
   subtitle: "قلها فقط — ستفتح الفاتورة أو طلب WhatsApp أو الشعار أو السيرة الذاتية جاهزة ومملوءة",
   privacy:
     "تبقى كلماتك على هذا الهاتف. لا يُرفع أي شيء ولا تحتاج إلى حساب — تحقق من النموذج المملوء قبل التنزيل.",

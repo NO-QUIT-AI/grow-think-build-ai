@@ -4,9 +4,9 @@ import type { Lang } from "./translations";
 // hardcoded English. Roman Urdu for ur, matching the rest of the app.
 const en = {
   signIn: "Sign in",
-  buildTitle: "App Banao",
+  buildTitle: "Make an App",
   buildText: "Speak or write and make your website or app",
-  dailyTitle: "Roz Ka Kaam + Dost",
+  dailyTitle: "Daily Work + Friends",
   dailyText: "Invoice, CV, logo, editing, chat and call",
   guest: "Continue as Guest",
   guestNote: "Free tools — no account needed. Login only to save, sync and earn points.",

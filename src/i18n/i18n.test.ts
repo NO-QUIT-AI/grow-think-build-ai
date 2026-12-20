@@ -137,3 +137,19 @@ test("home and menu use the two sections with no third-party builder name", () =
     }
   }
 });
+
+test("two-section labels follow the selected language", () => {
+  assert.equal(homeAuthTexts("en").buildTitle, "Make an App");
+  assert.equal(homeAuthTexts("en").dailyTitle, "Daily Work + Friends");
+  assert.equal(toolsMenuTexts("en").sections.builder, "MAKE AN APP");
+  assert.equal(toolsMenuTexts("en").sections.daily, "DAILY WORK + FRIENDS");
+  assert.equal(toolsMenuTexts("en").tools["bol-kar-kaam"], "Speak to Work");
+  assert.equal(voiceCommandTexts("en").title, "Speak to Work");
+  assert.equal(homeAuthTexts("ur").buildTitle, "App Banao");
+  assert.equal(homeAuthTexts("ur").dailyTitle, "Roz Ka Kaam + Dost");
+  for (const lang of ["hi", "ar"] as Lang[]) {
+    assert.notEqual(homeAuthTexts(lang).buildTitle, homeAuthTexts("en").buildTitle);
+    assert.notEqual(homeAuthTexts(lang).dailyTitle, homeAuthTexts("en").dailyTitle);
+    assert.notEqual(toolsMenuTexts(lang).tools["bol-kar-kaam"], "Bol Kar Kaam Karo");
+  }
+});

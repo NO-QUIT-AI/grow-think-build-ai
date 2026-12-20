@@ -17,6 +17,7 @@ import { LegalFooter } from "@/components/legal/LegalPage";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { homeAuthTexts } from "@/i18n/home-auth";
+import { toolsMenuTexts } from "@/i18n/tools-menu";
 import { useJalsaMode } from "@/hooks/useJalsaMode";
 import type { StudioContext } from "@/lib/studio-edit";
 import type { BuildActivity } from "@/lib/build-activity";
@@ -121,7 +122,7 @@ function Home() {
             <h2 className="mb-3 text-sm font-semibold">{tx.freeTools}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {([
-                ["/bol-kar-kaam", "Bol Kar Kaam Karo 🎙️"],
+                ["/bol-kar-kaam", `${toolsMenuTexts(lang).tools["bol-kar-kaam"]} 🎙️`],
                 ["/passport-photo", "Passport Photo"],
                 ["/background-remover", "Background Remover"],
                 ["/cv", "CV Maker"],
