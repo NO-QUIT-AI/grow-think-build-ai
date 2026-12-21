@@ -3,7 +3,7 @@ import { generateText, type ModelMessage } from "ai";
 
 type Model = ReturnType<ReturnType<typeof createOpenAICompatible>["chatModel"]>;
 type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer P> ? P : never;
-type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?: number | undefined; rpd?: number | undefined; maxInputTokens?: number | undefined; maxOutputTokens?: number | undefined; providerOptions?: Record<string, Record<string, string>> | undefined };
+type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?: number | undefined; rpd?: number | undefined; maxInputTokens?: number | undefined; maxOutputTokens?: number | undefined; providerOptions?: Record<string, Record<string, string>> | undefined; quotaKey?: string | undefined };
 /** Legitimate free tiers checked 2026-12-19 (provider docs/search). Caps stay below published limits.
  * Gemini Flash-Lite free ~15/min, 500/day (Flash ~5/min, 20/day); Groq gpt-oss-120b free ~10/min,
  * 100/day, 8k tokens/min, 200k/day (llama-3.3-70b left Groq free plan); OpenRouter :free/openrouter/free
@@ -12,11 +12,17 @@ type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?:
  * Gemini Helium (gemini-helium, GA 2026-12-18) has free + paid tiers on the existing GEMINI_API_KEY;
  * free limits are unpublished, so caps stay conservative (4/min, 45/day per instance). Paid tier is
  * $1.50/1M input, $7.50/1M output incl. thinking, so thinking is pinned minimal (chat) / medium
- * (coding) instead of the costly high default. Free-tier data may improve Google products. */
+ * (coding) instead of the costly high default. Free-tier data may improve Google products.
+ * INTELLECT-4 free (prime-intellect/intellect-4:free, checked 2026-12-21): $0 coding model on the
+ * existing OpenRouter key, same 20/min + 50/day free pool as openrouter/free (shared counter below).
+ * Its free tier logs traces to train the next version, so it is wired ONLY as a coding/app-making
+ * backup (general build prompts), never for chat/voice/vision or private/customer data. Text-only,
+ * reasoning always on, single provider — fallback chain only, never the sole provider. */
 export const AI_FREE_LIMITS = [
   { provider: "Gemini", model: "gemini-3.5-flash-lite", rpm: 15, rpd: 500, capRpm: 12, capRpd: 450 },
   { provider: "Groq", model: "openai/gpt-oss-120b", rpm: 10, rpd: 100, capRpm: 8, capRpd: 90, tpm: 8000, tpd: 200000 },
   { provider: "OpenRouter", model: "openrouter/free", rpm: 20, rpd: 50, capRpm: 15, capRpd: 45 },
+  { provider: "OpenRouter", model: "prime-intellect/intellect-4:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
 ] as const;
 // Per-instance counters + cooldowns: serverless instances each count separately, so these are a
 // safety brake, not a global quota ledger. Provider 429/402 still triggers failover + cooldown.
@@ -26,7 +32,7 @@ function reserve(c: Candidate, estInput: number, maxOut?: number): boolean {
   if (c.maxInputTokens && estInput > c.maxInputTokens) return false;
   if (c.maxOutputTokens && maxOut && maxOut > c.maxOutputTokens) return false;
   const now = Date.now(); const minute = Math.floor(now / 60000); const day = Math.floor(now / 86400000);
-  const key = `${c.name}:${c.model.modelId}`;
+  const key = c.quotaKey ?? `${c.name}:${c.model.modelId}`;
   const u = usage.get(key) ?? { minute, day, mCount: 0, dCount: 0, cooldownUntil: 0 };
   if (u.minute !== minute) { u.minute = minute; u.mCount = 0; }
   if (u.day !== day) { u.day = day; u.dCount = 0; }
@@ -38,7 +44,7 @@ function coolDown(c: Candidate, error: unknown) {
   const text = String((error as { status?: unknown; statusCode?: unknown; message?: unknown })?.status ?? (error as { statusCode?: unknown })?.statusCode ?? (error as Error)?.message ?? error);
   const ms = /\b402\b|insufficient|balance|quota/i.test(text) ? 3600000 : /\b429\b|rate.?limit|too many/i.test(text) ? 60000 : 0;
   if (!ms) return;
-  const key = `${c.name}:${c.model.modelId}`; const u = usage.get(key);
+  const key = c.quotaKey ?? `${c.name}:${c.model.modelId}`; const u = usage.get(key);
   if (u) { u.cooldownUntil = Date.now() + ms; usage.set(key, u); }
 }
 function estimateInput(options: { prompt?: unknown }): number {
@@ -56,33 +62,43 @@ export function isCodingRequest(text: string) {
 export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[] {
   // Free-first with existing keys only, paid models last. Chat: Gemini Flash-Lite → Groq gpt-oss →
   // OpenRouter free router → Gemini Helium (minimal thinking) → Gemini Flash → paid. Coding puts
-  // Helium (medium thinking) first for app-making quality, then the same chain as fallback.
+  // Helium (medium thinking) first for app-making quality, then the same chain as fallback, with
+  // INTELLECT-4 free as an extra coding-only backup before the generic OpenRouter free router.
   const gemini = { name: "Gemini", key: process.env["GEMINI_API_KEY"], baseURL: "https://generativelanguage.googleapis.com/v1beta/openai" };
   const groq = { name: "Groq", key: process.env["GROQ_API_KEY"], baseURL: "https://api.groq.com/openai/v1" };
   const openrouter = { name: "OpenRouter", key: process.env["OPENROUTER_API_KEY"], baseURL: "https://openrouter.ai/api/v1" };
   const deepseek = { name: "DeepSeek", key: process.env["DEEPSEEK_API_KEY"], baseURL: "https://api.deepseek.com/v1" };
-  type Config = { name: string; key: string | undefined; baseURL: string; model: string; free?: boolean; rpm?: number; rpd?: number; maxInputTokens?: number; maxOutputTokens?: number; providerOptions?: Record<string, Record<string, string>> };
+  type Config = { name: string; key: string | undefined; baseURL: string; model: string; free?: boolean; rpm?: number; rpd?: number; maxInputTokens?: number; maxOutputTokens?: number; providerOptions?: Record<string, Record<string, string>>; quotaKey?: string; textOnly?: boolean };
   const helium: Config = { ...gemini, model: process.env["GEMINI_HELIUM_MODEL"] || "gemini-helium", free: true, rpm: 4, rpd: 45,
     providerOptions: { gemini: { reasoningEffort: task === "coding" ? "medium" : "minimal" } } };
   const flashLite: Config = { ...gemini, model: process.env["GEMINI_MODEL"] || "gemini-3.5-flash-lite", free: true, rpm: 12, rpd: 450 };
   const rest: Config[] = [
     { ...groq, model: process.env["GROQ_MODEL"] || "openai/gpt-oss-120b", free: true, rpm: 8, rpd: 90, maxInputTokens: 6000, maxOutputTokens: 4000 },
-    { ...openrouter, model: process.env["OPENROUTER_FREE_MODEL"] || "openrouter/free", free: true, rpm: 15, rpd: 45 },
+    { ...openrouter, model: process.env["OPENROUTER_FREE_MODEL"] || "openrouter/free", free: true, rpm: 15, rpd: 45, quotaKey: "OpenRouter:free-pool" },
     { ...gemini, model: "gemini-3.8-flash", free: true, rpm: 4, rpd: 18 },
     { ...openrouter, model: vision ? "google/gemini-3.5-flash-lite" : (process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini") },
     { ...deepseek, model: "deepseek-chat" },
   ];
   // Coding/app-making gets Helium first (better code, medium thinking); chat keeps the cheapest
   // free chain first and uses Helium (minimal thinking) only after it, before tiny-quota Flash.
-  const configs: Config[] = task === "coding" ? [helium, flashLite, ...rest] : [flashLite, rest[0]!, rest[1]!, helium, ...rest.slice(2)];
+  // INTELLECT-4 free: coding-only (trace-logged free tier, text-only). Shares the OpenRouter free
+  // daily pool counter with openrouter/free so together they stay under the 50/day free limit.
+  // Rollback without a code change: set OPENROUTER_INTELLECT_MODEL=off in server secrets.
+  const intellectModel = process.env["OPENROUTER_INTELLECT_MODEL"] ?? "prime-intellect/intellect-4:free";
+  const intellect: Config[] = intellectModel && intellectModel !== "off"
+    ? [{ ...openrouter, model: intellectModel, free: true, rpm: 8, rpd: 40, quotaKey: "OpenRouter:free-pool", textOnly: true }]
+    : [];
+  const configs: Config[] = task === "coding"
+    ? [helium, flashLite, rest[0]!, ...intellect, ...rest.slice(1)]
+    : [flashLite, rest[0]!, rest[1]!, helium, ...rest.slice(2)];
   const seen = new Set<string>();
   return configs.flatMap(c => {
     // DeepSeek chat and Groq text models do not accept images; do not silently discard attachments.
-    if (!c.key || (vision && (c.name === "DeepSeek" || c.name === "Groq"))) return [];
+    if (!c.key || (vision && (c.name === "DeepSeek" || c.name === "Groq" || c.textOnly))) return [];
     const id = `${c.name}:${c.model}`; if (seen.has(id)) return []; seen.add(id);
     const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key });
     return [{ name: c.name, model: provider.chatModel(c.model), free: c.free, rpm: c.rpm, rpd: c.rpd,
-      maxInputTokens: c.maxInputTokens, maxOutputTokens: c.maxOutputTokens, providerOptions: c.providerOptions }];
+      maxInputTokens: c.maxInputTokens, maxOutputTokens: c.maxOutputTokens, providerOptions: c.providerOptions, quotaKey: c.quotaKey }];
   });
 }
 

@@ -17,7 +17,7 @@ test("free-first order with existing keys; paid DeepSeek last", () => {
     "Gemini:gemini-3.5-flash-lite", "Groq:openai/gpt-oss-120b", "OpenRouter:openrouter/free",
     "Gemini:gemini-helium", "Gemini:gemini-3.8-flash", "OpenRouter:openai/gpt-4o-mini", "DeepSeek:deepseek-chat"]);
   expect(aiCandidates(false, "coding").at(-1).name).toBe("DeepSeek");
-  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter"]);
+  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter", "OpenRouter"]);
 });
 test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
@@ -179,4 +179,39 @@ test("reasoning trickle after output does not reset stall idle", async () => {
   const reader = result.stream.getReader();
   expect((await reader.read()).value.delta).toBe("<html>");
   await expect((async () => { for (;;) { const n = await reader.read(); if (n.done) break; } })()).rejects.toThrow("AI stream stalled");
+});
+
+test("INTELLECT-4 free is coding-only backup before free router, never chat/voice/vision", () => {
+  process.env.OPENROUTER_API_KEY = "test-or"; process.env.GEMINI_API_KEY = "test-gemini"; process.env.GROQ_API_KEY = "test-groq";
+  const coding = aiCandidates(false, "coding").map(c => c.model.modelId);
+  expect(coding).toEqual(["gemini-helium", "gemini-3.5-flash-lite", "openai/gpt-oss-120b",
+    "prime-intellect/intellect-4:free", "openrouter/free", "gemini-3.8-flash", "openai/gpt-4o-mini"]);
+  expect(aiCandidates().map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
+  expect(aiCandidates(false, "voice").map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
+  expect(aiCandidates(true, "coding").map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
+  const intel = aiCandidates(false, "coding").find(c => c.model.modelId === "prime-intellect/intellect-4:free");
+  expect([intel.free, intel.rpm, intel.rpd]).toEqual([true, 8, 40]);
+});
+test("INTELLECT-4 can be switched off by env without code change", () => {
+  process.env.OPENROUTER_API_KEY = "test-or"; process.env.OPENROUTER_INTELLECT_MODEL = "off";
+  try {
+    expect(aiCandidates(false, "coding").map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
+  } finally { delete process.env.OPENROUTER_INTELLECT_MODEL; }
+});
+test("OpenRouter free models share one daily pool counter", async () => {
+  const calls = [];
+  const intel = { ...mock("OpenRouter", calls, []), rpm: 8, rpd: 2, quotaKey: "OpenRouter:free-pool" };
+  intel.model.modelId = "prime-intellect/intellect-4:free";
+  const router = { ...mock("OpenRouter", calls, []), rpm: 15, rpd: 45, quotaKey: "OpenRouter:free-pool" };
+  router.model.modelId = "openrouter/free";
+  const next = mock("Gemini", calls, []);
+  await fallbackModel([intel, next]).doGenerate(options);
+  await fallbackModel([intel, next]).doGenerate(options);
+  await fallbackModel([intel, next]).doGenerate(options); // intellect daily cap hit -> Gemini
+  expect(calls).toEqual(["OpenRouter", "OpenRouter", "Gemini"]);
+  calls.length = 0;
+  // Shared pool already at 2: a router candidate capped at 2/day is also exhausted.
+  const routerCapped = { ...router, rpd: 2 };
+  await fallbackModel([routerCapped, next]).doGenerate(options);
+  expect(calls).toEqual(["Gemini"]);
 });
