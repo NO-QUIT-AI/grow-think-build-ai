@@ -154,6 +154,7 @@
   --sidebar-border: #e2e8f0;
   --sidebar-ring: #0f766e;
   --shadow-panel: 0 24px 60px -30px rgb(15 23 42 / 0.25);
+  --gradient-surface: linear-gradient(160deg, #ffffff, #f8fafc);
   background: #ffffff;
   color: #0f172a;
   box-shadow: 0 0 0 100vmax #ffffff;
@@ -277,7 +278,7 @@
 
 @utility btn-green {
   background-image: var(--gradient-green);
-  color: var(--primary-foreground);
+  color: #052e16;
   border: 1px solid oklch(0.75 0.16 158 / 0.5);
   box-shadow: 0 10px 30px -14px oklch(0.75 0.16 158 / 0.8);
 }
@@ -381,12 +382,29 @@
 .video-caption { color: var(--video-caption); -webkit-text-stroke: 1px var(--video-caption-stroke); paint-order: stroke fill; }
 
 .studio-workspace {
-  --background: #000000;
-  --primary: #00EEFF;
-  --primary-foreground: #000000;
-  --ring: #00EEFF;
-  --gradient-surface: linear-gradient(#090d0f, #090d0f);
-  --border: #263137;
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --surface: #f8fafc;
+  --surface-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #ecfdf5;
+  --accent-foreground: #065f46;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #0f766e;
+  --gradient-surface: linear-gradient(160deg, #ffffff, #f8fafc);
+  --shadow-panel: 0 24px 60px -30px rgb(15 23 42 / 0.25);
+  color: #0f172a;
 }
 .studio-editor { background: var(--background); }
 
