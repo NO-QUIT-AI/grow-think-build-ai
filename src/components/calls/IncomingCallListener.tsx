@@ -22,6 +22,7 @@ import {
   isFreshRingingCall,
   startRingtone,
   updateCallStatus,
+  isGroupRoom,
   type CallInvite,
 } from "@/lib/calls";
 import { blockUser, fetchBlockedByMe } from "@/lib/blocks";
@@ -244,7 +245,7 @@ export function IncomingCallListener() {
           ) : (
             <Phone className="h-4 w-4" />
           )}
-          Incoming {invite.call_type} call…
+          Incoming {isGroupRoom(invite.room_id) ? "group " : ""}{invite.call_type} call…
         </p>
       </div>
       <div className="flex items-center gap-10">

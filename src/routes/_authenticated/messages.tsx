@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, Lock, Phone, PhoneOff, Send, Video } from "lucide-react";
+import { ArrowLeft, Loader2, Lock, Phone, PhoneOff, Send, Users, Video } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   CALL_RING_TIMEOUT_MS,
   fetchCallInvite,
   createCallInvite,
+  createGroupCallInvites,
   hasActiveCall,
   sendCallSystemMessage,
   startRingtone,
@@ -109,6 +110,8 @@ function Inbox({ meId }: { meId: string }) {
   const stopRingtone = useRef<(() => void) | null>(null);
   const missedTimer = useRef<number | null>(null);
   const startingCall = useRef(false);
+  const [groupPicker, setGroupPicker] = useState(false);
+  const [groupSelected, setGroupSelected] = useState<string[]>([]);
 
   const loadConversations = useCallback(async () => {
     const { data } = await supabase
@@ -295,6 +298,23 @@ function Inbox({ meId }: { meId: string }) {
       })().catch(() => { toast.error("Couldn't update call status"); cleanupOutgoing(); });
     }, Math.max(0, CALL_RING_TIMEOUT_MS - (Date.now() - Date.parse(invite.created_at))));
     } catch { toast.error("Couldn't start the call; please try again"); }
+    finally { startingCall.current = false; }
+  }
+
+  async function startGroupCall(callType: CallType) {
+    if (!groupSelected.length || startingCall.current) return;
+    startingCall.current = true;
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true, video: callType === "video" })
+        .then((stream) => stream.getTracks().forEach((track) => track.stop()));
+    } catch { startingCall.current = false; toast.error("Calls need microphone/camera permission"); return; }
+    try {
+      if (await hasActiveCall(meId)) { toast.error("Already in call"); return; }
+      const { roomId, invites } = await createGroupCallInvites(meId, groupSelected, callType);
+      if (!invites.length) { toast.error("Group call nahi bani — sirf doston ko bulaya ja sakta hai"); return; }
+      setGroupPicker(false); setGroupSelected([]);
+      void navigate({ to: "/call/$roomId", params: { roomId }, search: { type: callType } });
+    } catch { toast.error("Group call nahi bani; dobara try karo"); }
     finally { startingCall.current = false; }
   }
 
@@ -495,6 +515,37 @@ function Inbox({ meId }: { meId: string }) {
 
   return (
     <CommunityShell userId={meId} title={t("messages")} subtitle={t("privateChat")}>
+      <div className="mb-2 flex justify-end">
+        <Button variant="secondary" size="sm" className="gap-1" onClick={() => setGroupPicker((open) => !open)}>
+          <Users className="h-4 w-4" /> Group call
+        </Button>
+      </div>
+      {groupPicker && (
+        <div className="panel mb-3 space-y-2 p-3">
+          <p className="text-xs text-muted-foreground">Group call ke liye zyada se zyada 3 dost chuno (total 4 log).</p>
+          {(conversations ?? []).map((conversation) => {
+            const otherId = conversation.user1_id === meId ? conversation.user2_id : conversation.user1_id;
+            const checked = groupSelected.includes(otherId);
+            return (
+              <label key={conversation.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={checked}
+                  disabled={!checked && groupSelected.length >= 3}
+                  onChange={() => setGroupSelected((prev) =>
+                    checked ? prev.filter((id) => id !== otherId) : [...prev, otherId])} />
+                {nameOf(profiles[otherId])}
+              </label>
+            );
+          })}
+          <div className="flex gap-2 pt-1">
+            <Button size="sm" disabled={!groupSelected.length} onClick={() => void startGroupCall("audio")}>
+              <Phone className="mr-1 h-4 w-4" /> Audio
+            </Button>
+            <Button size="sm" disabled={!groupSelected.length} onClick={() => void startGroupCall("video")}>
+              <Video className="mr-1 h-4 w-4" /> Video
+            </Button>
+          </div>
+        </div>
+      )}
       {conversations === null && (
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("inboxLoading")}

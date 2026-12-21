@@ -11,6 +11,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { fetchCallInvite, sendCallSystemMessage, updateCallStatus } from "@/lib/calls";
 import { supabase } from "@/integrations/supabase/client";
 import { BlockReportMenu } from "@/components/community/BlockReportMenu";
+import { GroupCall } from "@/components/calls/GroupCall";
+import { isGroupRoom } from "@/lib/group-call";
 
 type CallSearch = {
   type?: "audio" | "video" | undefined;
@@ -41,6 +43,29 @@ export const Route = createFileRoute("/_authenticated/call/$roomId")({
 // Realtime broadcast on a channel named by the unguessable invite id.
 // Caller offers, callee answers; caller ICE-restarts on failure.
 function CallPage() {
+  const { roomId } = Route.useParams();
+  const { type = "audio" } = Route.useSearch();
+  const { user, loading } = useAuth();
+  // Group rooms share this route; the 1-to-1 flow below is untouched.
+  if (!isGroupRoom(roomId)) return <OneToOneCallPage />;
+    if (loading)
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-background">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </main>
+      );
+    if (!user)
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-background">
+          <Button asChild>
+            <Link to="/auth">Sign in to join call</Link>
+          </Button>
+        </main>
+      );
+  return <GroupCall roomId={roomId} type={type} userId={user.id} />;
+}
+
+function OneToOneCallPage() {
   const { roomId } = Route.useParams();
   const { type = "audio", friendId, inviteId } = Route.useSearch();
   const { user, loading } = useAuth();

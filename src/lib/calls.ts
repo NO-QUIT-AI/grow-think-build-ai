@@ -3,6 +3,8 @@ import { CALL_RING_TIMEOUT_MS, expectedCallStatus } from "./call-rules";
 import { isBusyWithOtherCall } from "./webrtc-call";
 import { dispatchCallPush } from "./call-push.functions";
 import { fetchBlockedByMe } from "./blocks";
+import { makeGroupRoomId, validGroupInvitees } from "./group-call";
+export { isGroupRoom, GROUP_CALL_MAX_PEOPLE } from "./group-call";
 export { CALL_RING_TIMEOUT_MS, isFreshRingingCall } from "./call-rules";
 
 export type CallType = "audio" | "video";
@@ -56,6 +58,38 @@ export async function createCallInvite(
   try { await dispatchCallPush({ data: { inviteId: data.id } }); }
   catch (pushError) { console.error("Incoming call notification:", pushError); }
   return data as CallInvite;
+}
+
+// Group call: one invite per friend (max 3), all sharing one group room.
+// Existing DB validation still enforces friendship/block per invite, so a
+// non-friend or blocked invitee simply fails to insert and is skipped.
+export async function createGroupCallInvites(
+  hostId: string,
+  inviteeIds: string[],
+  callType: CallType,
+): Promise<{ roomId: string; invites: CallInvite[] }> {
+  const roomId = makeGroupRoomId();
+  const invites: CallInvite[] = [];
+  for (const toUser of validGroupInvitees(hostId, inviteeIds)) {
+    if (await fetchBlockedByMe(hostId, toUser).catch(() => false)) continue;
+    const { data, error } = await supabase
+      .from("call_invites")
+      .insert({ from_user: hostId, to_user: toUser, room_id: roomId, call_type: callType, status: "ringing" })
+      .select()
+      .single();
+    if (error || !data) continue;
+    invites.push(data as CallInvite);
+    try { await dispatchCallPush({ data: { inviteId: data.id } }); }
+    catch (pushError) { console.error("Incoming call notification:", pushError); }
+  }
+  return { roomId, invites };
+}
+
+// Invites in this room visible to me (RLS: only rows I sent or received).
+export async function fetchRoomInvites(roomId: string): Promise<CallInvite[]> {
+  const { data, error } = await supabase.from("call_invites").select("*").eq("room_id", roomId);
+  if (error) throw error;
+  return (data ?? []) as CallInvite[];
 }
 
 export async function updateCallStatus(id: string, status: CallStatus): Promise<boolean> {
