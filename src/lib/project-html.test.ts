@@ -58,6 +58,21 @@ describe("sanitizeProjectHtml", () => {
     expect(twice.match(/noquit-responsive-guard/g)).toHaveLength(1);
   });
 
+  test("storage shim first in head + scroll guard, idempotent", () => {
+    const once = sanitizeProjectHtml(
+      `<html><head><style>body{overscroll-behavior:contain}</style></head><body><main>Hisab</main><script>localStorage.setItem("a","1")</script></body></html>`,
+    );
+    expect(once).toContain("noquit-storage-shim");
+    expect(once.indexOf("noquit-storage-shim")).toBeLessThan(once.indexOf('localStorage.setItem("a"'));
+    expect(once).toContain("nqstore=");
+    // Scroll trap: guard must clip, never overflow-x:hidden on html/body.
+    expect(once).toContain("overflow-x:clip!important");
+    expect(once).toContain("overscroll-behavior-y:auto!important");
+    expect(once).not.toContain("overflow-x:hidden}");
+    const twice = sanitizeProjectHtml(once);
+    expect(twice.match(/noquit-storage-shim/g)).toHaveLength(1);
+  });
+
   test("unclosed script JS is not eaten as leaked CSS; stray < kept", () => {
     const html = sanitizeProjectHtml(
       `<html><head></head><body><p>1 < 2 dishes</p><main>Hi</main><script>const items=[{name:"Burger",price:500},{name:"Pizza",price:900}];const s=items.map(i=>i.name).join(",");document.querySelector("main").textContent=s;`,
