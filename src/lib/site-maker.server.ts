@@ -134,6 +134,9 @@ async function designFromLibrary(type: SiteType) {
 }
 
 export async function makeSite(request: Request | undefined, supabase: SupabaseClient, userId: string, input: MakeSiteInput) {
+  const { claimDailyAiSlot } = await import("./ai-daily-cap.server");
+  const slot = await claimDailyAiSlot(userId, "ai_website");
+  if (!slot.ok) return { saved: false as const, error: slot.message };
   const name = input.name.trim().slice(0, 80);
   let design: DesignSpec; let fromLibraryId: string | null = null;
   if (input.mode === "own") design = normalizeDesign(input.design);

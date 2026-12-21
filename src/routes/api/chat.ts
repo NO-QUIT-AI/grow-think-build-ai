@@ -167,6 +167,9 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(body.messages)) {
           return new Response("Messages are required", { status: 400 });
         }
+        const { claimDailyAiSlot } = await import("@/lib/ai-daily-cap.server");
+        const aiSlot = await claimDailyAiSlot(userId, "ai_chat");
+        if (!aiSlot.ok) return new Response(aiSlot.message, { status: 429 });
         const androidV1 = body.product === "android-v1";
         const taskMessages = currentTask(body.messages as UIMessage[]);
         const taskRequest = textOf(taskMessages.find(m => m.role === "user"));

@@ -307,7 +307,7 @@ function WebsiteMakerPage() {
             })),
         },
       });
-      if (!result.saved) throw new Error("not saved");
+      if (!result.saved) throw new Error(("error" in result && result.error) || "not saved");
       return result;
     },
     onSuccess: () => {
@@ -317,7 +317,7 @@ function WebsiteMakerPage() {
         /* ignore */
       }
     },
-    onError: () => toast.error(text.failed),
+    onError: (e) => toast.error(e instanceof Error && e.message !== "not saved" ? e.message : text.failed),
   });
   // Autosave the draft so a refresh/navigation does not wipe the form,
   // item rows, uploaded photo URLs or the read design.

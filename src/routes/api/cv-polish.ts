@@ -25,13 +25,17 @@ export const Route = createFileRoute("/api/cv-polish")({
     handlers: {
       POST: async ({ request }) => {
         const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-        if (!token || !await userFromRequest(request)) return new Response("Unauthorized", { status: 401 });
+        const user = token ? await userFromRequest(request) : null;
+        if (!user) return new Response("Unauthorized", { status: 401 });
 
         const body = (await request.json().catch(() => null)) as Body | null;
         if (!body?.data || typeof body.data !== "object") return new Response("CV data is required", { status: 400 });
         const prompt = JSON.stringify(body.data);
         // Truncating mid-JSON silently dropped the tail of long CVs.
         if (prompt.length > 12_000) return new Response("CV bohat lamba hai — kuch kam kar ke try karein", { status: 413 });
+        const { claimDailyAiSlot } = await import("@/lib/ai-daily-cap.server");
+        const slot = await claimDailyAiSlot(user.id, "ai_cv_polish");
+        if (!slot.ok) return new Response(slot.message, { status: 429 });
 
         try {
           const { text } = await generateText({

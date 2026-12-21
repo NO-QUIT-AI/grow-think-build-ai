@@ -35,6 +35,9 @@ export const Route = createFileRoute("/api/studio")({ server: { handlers: {
         return Response.json(await saveStudioFile(sb, auth.user.id, memory.id, data.code, data.expected ?? data.code, data.action === "file_undo"), { headers: { "Cache-Control": "no-store" } });
       }
       if (!data.instruction?.trim()) return Response.json({ error: "Enter an edit instruction." }, { status: 400 });
+      const { claimDailyAiSlot } = await import("@/lib/ai-daily-cap.server");
+      const slot = await claimDailyAiSlot(auth.user.id, "ai_studio");
+      if (!slot.ok) return Response.json({ error: slot.message }, { status: 429 });
       const cleanFile = sanitizeUntrusted(data.code);
       const memoryData = JSON.stringify({ project_type: memory.project_type, summary: memory.summary, prompt: memory.prompt, blueprint: memory.blueprint });
       const cleanMemory = sanitizeUntrusted(memoryData);

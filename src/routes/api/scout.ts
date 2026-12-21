@@ -9,6 +9,9 @@ export const Route = createFileRoute("/api/scout")({
       POST: async ({ request }) => {
         const user = await userFromRequest(request);
         if (!user) return new Response("Unauthorized", { status: 401 });
+        const { claimDailyAiSlot } = await import("@/lib/ai-daily-cap.server");
+        const slot = await claimDailyAiSlot(user.id, "ai_scout");
+        if (!slot.ok) return new Response(slot.message, { status: 429 });
         const body = (await request.json().catch(() => ({}))) as { query?: string };
         const query = (typeof body.query === "string" && body.query.trim() ? body.query : DEFAULT_QUERY).slice(0, 300);
 
