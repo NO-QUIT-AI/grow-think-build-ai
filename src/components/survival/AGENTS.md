@@ -1,2 +1,0 @@
-- Desert Survival Adventure is the only game: pure rules in src/lib/desert-survival.ts, DesertSurvival.tsx draws the 2.5D isometric canvas (camera follows player, raised mountain/tree tiles, animated sea) and handles arrows/swipe/keyboard. No gameplay inference, paid APIs or audio files.
-- Development-only /survival-game?run=desert opens the game directly for verification.
