@@ -16,7 +16,7 @@ export const Route = createFileRoute("/ludo-dost")({
       { property: "og:title", content: "Ludo Dost — NO QUIT AI" },
       {
         property: "og:description",
-        content: "Quick 2-player Ludo with a friend: chat, live voice and diamond test points.",
+        content: "Ludo with a friend: 4 colours, 4 tokens each, chat, live voice and diamond test points. Solo levels vs computer.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

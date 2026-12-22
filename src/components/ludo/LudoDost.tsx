@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Copy, Dices, Gem, Mic, MicOff, Music, Phone, PhoneOff, Send, Users, Volume2, VolumeX,
+  Copy, Dices, Gem, Lock, Mic, MicOff, Music, Phone, PhoneOff, Send, Trophy, Users,
+  Volume2, VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -12,19 +13,23 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { ludoTexts } from "@/i18n/ludo";
 import { FREE_STUN_SERVERS } from "@/lib/webrtc-call";
 import {
-  applyMove, awardWinDiamonds, freshLedger, isValidRoomCode, legalMoves, loopIndex,
-  makeRoomCode, newLudoGame, receiveDiamonds, rollDice, SAFE_LOOP, sendDiamonds,
+  applyMove, awardWinDiamonds, chooseAiMove, freshLedger, isLudoState, isValidRoomCode,
+  legalMoves, loopIndex, LUDO_PLAYERS, makeRoomCode, MAX_LEVEL, newLudoGame,
+  receiveDiamonds, rollDice, SAFE_LOOP, sendDiamonds, unlockedAfterWin,
   type DiamondLedger, type LudoPlayer, type LudoState,
 } from "@/lib/ludo";
 
-// Ludo Dost: 2-player quick Ludo. Online rooms sync over a Supabase Realtime
+// Ludo Dost: 4 colours x 4 tokens, full-screen board. Solo Levels are
+// vs computer only; friend invite rooms have NO levels (host + friend are
+// gold/emerald, ruby/sapphire are computer colours driven by the host).
+// Online rooms sync over a Supabase Realtime
 // broadcast channel named by an unguessable-ish room code (no DB table, $0).
 // Room chat rides the same channel; live voice is free WebRTC audio
 // (phone-to-phone, free STUN) with signaling on the same channel.
 // Diamonds are game TEST POINTS only (local ledger in this phase; a server
 // ledger is the next phase) — no monetary value, no coin promise.
 
-type Mode = "menu" | "local" | "online";
+type Mode = "menu" | "solo" | "local" | "online";
 type ChatMsg = { id: string; from: string; text: string };
 type RoomEvent =
   | { kind: "hello"; from: string }
@@ -54,15 +59,35 @@ const LOOP: Array<[number, number]> = [
 ];
 const HOME_COL: Record<LudoPlayer, Array<[number, number]>> = {
   0: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
-  1: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+  1: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+  2: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+  3: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
 };
+// Yard socket centres: yard is 6 cells, white panel inset 15% (0.9..5.1),
+// sockets at 27%/73% of the panel => centres 2.034 and 3.966 cells from the
+// yard corner. tokenPos returns cell coords and the button sits at
+// (coord + 0.5), so subtract 0.5 — this centres every pawn (incl. emerald)
+// exactly inside its socket, fully visible.
+const SOCKET = [2.034 - 0.5, 3.966 - 0.5];
+function basePos(row0: number, col0: number): Array<[number, number]> {
+  return [
+    [row0 + SOCKET[0]!, col0 + SOCKET[0]!],
+    [row0 + SOCKET[0]!, col0 + SOCKET[1]!],
+    [row0 + SOCKET[1]!, col0 + SOCKET[0]!],
+    [row0 + SOCKET[1]!, col0 + SOCKET[1]!],
+  ];
+}
 const BASE_POS: Record<LudoPlayer, Array<[number, number]>> = {
-  0: [[1.6, 1.6], [1.6, 3.4]],
-  1: [[11.6, 11.6], [11.6, 13.4]],
+  0: basePos(0, 0), // gold, top-left
+  1: basePos(0, 9), // ruby, top-right
+  2: basePos(9, 9), // emerald, bottom-right
+  3: basePos(9, 0), // sapphire, bottom-left
 };
 const CENTER_POS: Record<LudoPlayer, Array<[number, number]>> = {
-  0: [[6.7, 6.7], [6.7, 7.6]],
-  1: [[7.6, 6.7], [7.6, 7.6]],
+  0: [[6.55, 6.55], [6.55, 7.05], [7.05, 6.55], [7.05, 7.05]],
+  1: [[6.55, 7.55], [6.55, 8.05], [7.05, 7.55], [7.05, 8.05]],
+  2: [[7.55, 7.55], [7.55, 8.05], [8.05, 7.55], [8.05, 8.05]],
+  3: [[7.55, 6.55], [7.55, 7.05], [8.05, 6.55], [8.05, 7.05]],
 };
 
 function tokenPos(player: LudoPlayer, token: number, progress: number): [number, number] {
@@ -73,6 +98,7 @@ function tokenPos(player: LudoPlayer, token: number, progress: number): [number,
 }
 
 const LEDGER_KEY = "nqai-ludo-diamonds";
+const LEVEL_KEY = "nqai-ludo-unlocked-level";
 function loadLedger(): DiamondLedger {
   try {
     const raw = localStorage.getItem(LEDGER_KEY);
@@ -85,6 +111,8 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
   const { lang } = useLanguage();
   const tx = ludoTexts(lang);
   const [mode, setMode] = useState<Mode>("menu");
+  const [level, setLevel] = useState(1);
+  const [unlocked, setUnlocked] = useState(1);
   const [game, setGame] = useState<LudoState>(newLudoGame);
   const [room, setRoom] = useState(initialRoom && isValidRoomCode(initialRoom) ? initialRoom : "");
   const [joinCode, setJoinCode] = useState("");
@@ -115,7 +143,13 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
   const voiceOnRef = useRef(false);
   const awardedRef = useRef<string | null>(null);
 
-  useEffect(() => { setLedger(loadLedger()); }, []);
+  useEffect(() => {
+    setLedger(loadLedger());
+    try {
+      const saved = Number.parseInt(localStorage.getItem(LEVEL_KEY) ?? "1", 10);
+      if (Number.isFinite(saved)) setUnlocked(Math.min(MAX_LEVEL, Math.max(1, saved)));
+    } catch { /* level 1 */ }
+  }, []);
   const saveLedger = useCallback((next: DiamondLedger) => {
     setLedger(next);
     try { localStorage.setItem(LEDGER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
@@ -165,7 +199,17 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
   // Award win diamonds once per finished game (test points, daily cap).
   useEffect(() => {
     if (game.winner === null) { awardedRef.current = null; return; }
-    const iWon = mode === "local" || game.winner === mySeat;
+    const iWon =
+      mode === "solo" ? game.winner === 0
+      : mode === "local" ? game.winner === 0 || game.winner === 2
+      : game.winner === mySeat;
+    if (mode === "solo" && game.winner === 0) {
+      setUnlocked((prev) => {
+        const next = unlockedAfterWin(prev, level);
+        try { localStorage.setItem(LEVEL_KEY, String(next)); } catch { /* ignore */ }
+        return next;
+      });
+    }
     const key = `${room}-${game.winner}-${game.tokens.flat().join(",")}`;
     if (iWon && awardedRef.current !== key) {
       awardedRef.current = key;
@@ -218,7 +262,9 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
       }
       case "state":
         setPeerHere(true);
-        if (event.seq >= seqRef.current) { seqRef.current = event.seq; setGame(event.state); }
+        if (event.seq >= seqRef.current && isLudoState(event.state)) {
+          seqRef.current = event.seq; setGame(event.state);
+        }
         break;
       case "chat":
         setChat((prev) => [...prev.slice(-49), { id: crypto.randomUUID(), from: tx.friend, text: event.text.slice(0, 300) }]);
@@ -288,8 +334,43 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
     stopVoice(false);
   }, [stopVoice]);
 
-  const myTurn = mode === "local" || game.turn === mySeat;
+  // Human seats: solo = gold only; local = gold + emerald on this phone;
+  // online friend room = my seat (gold host / emerald friend). Ruby and
+  // sapphire are computer colours (host drives them online). No levels
+  // outside solo.
+  const humanSeats: LudoPlayer[] =
+    mode === "solo" ? [0] : mode === "local" ? [0, 2] : [mySeat];
+  const isComputerTurn = mode !== "menu" && !humanSeats.includes(game.turn);
+  const iDriveComputer = mode === "solo" || mode === "local" || (mode === "online" && mySeat === 0);
+  const myTurn = mode !== "menu" && humanSeats.includes(game.turn);
   const moves = useMemo(() => (myTurn ? legalMoves(game) : []), [game, myTurn]);
+
+  // Computer colours roll and move by themselves.
+  useEffect(() => {
+    if (!isComputerTurn || !iDriveComputer || game.winner !== null) return;
+    const timer = window.setTimeout(() => {
+      const current = gameRef.current;
+      if (current.winner !== null || humanSeats.includes(current.turn)) return;
+      let next: LudoState;
+      if (current.dice === null) {
+        next = rollDice(current, 1 + Math.floor(Math.random() * 6));
+      } else {
+        const move = chooseAiMove(current, mode === "solo" ? level : 4);
+        if (move === null) return;
+        next = applyMove(current, move);
+        beep(next.lastEvent === "capture" ? 220 : 560, 110);
+      }
+      if (mode === "online") pushState(next); else setGame(next);
+    }, 750);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, mode, mySeat, level]);
+
+  function startSolo(lvl: number) {
+    setLevel(lvl);
+    setMode("solo");
+    setGame(newLudoGame());
+  }
 
   function doRoll() {
     if (!myTurn || game.dice !== null || game.winner !== null || rolling) return;
@@ -316,6 +397,10 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
   function playAgain() {
     const next = newLudoGame();
     if (mode === "online") pushState(next); else setGame(next);
+  }
+
+  function nextLevel() {
+    startSolo(Math.min(MAX_LEVEL, level + 1));
   }
 
   async function toggleVoice() {
@@ -363,27 +448,54 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
     } catch { /* share cancelled */ }
   }
 
+  const colourName = (p: LudoPlayer) =>
+    p === 0 ? tx.red : p === 1 ? tx.ruby : p === 2 ? tx.green : tx.blue;
   const turnLabel = game.winner !== null
-    ? mode === "local"
-      ? tx.playerWins(game.winner === 0 ? tx.red : tx.green)
-      : game.winner === mySeat ? tx.youWin : tx.friendWins
-    : mode === "local"
-      ? tx.playerTurn(game.turn === 0 ? tx.red : tx.green)
-      : myTurn ? tx.yourTurn : tx.friendTurn;
+    ? mode === "solo" && game.winner === 0
+      ? tx.levelComplete(level)
+      : mode === "online"
+        ? game.winner === mySeat ? tx.youWin : tx.friendWins
+        : tx.playerWins(colourName(game.winner))
+    : isComputerTurn
+      ? tx.computerTurn(colourName(game.turn))
+      : mode === "online"
+        ? myTurn ? tx.yourTurn : tx.friendTurn
+        : mode === "solo"
+          ? tx.yourTurn
+          : tx.playerTurn(colourName(game.turn));
 
+  const inGame = mode !== "menu";
   return (
-    <main className="mx-auto w-full max-w-xl px-3 pb-10 pt-4">
+    <main className={inGame
+      ? "fixed inset-0 z-[60] overflow-y-auto bg-background px-2 pb-8 pt-2"
+      : "mx-auto w-full max-w-xl px-3 pb-10 pt-4"}>
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       <header className="text-center">
-        <h1 className="text-2xl font-bold">🎲 {tx.title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{tx.subtitle}</p>
-        <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 text-sm font-semibold text-sky-600">
+        <h1 className={inGame ? "text-xl font-bold" : "text-2xl font-bold"}>🎲 {tx.title}</h1>
+        {!inGame && <p className="mt-1 text-sm text-muted-foreground">{tx.subtitle}</p>}
+        <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 text-sm font-semibold text-sky-600">
           <Gem className="h-4 w-4" /> {ledger.balance} {tx.diamonds}
+          {mode === "solo" && <span className="ml-1">· 🏆 {tx.level(level)}</span>}
         </p>
       </header>
 
       {mode === "menu" && (
         <section className="mt-6 space-y-3">
+          <div className="rounded-2xl border border-border bg-card p-3">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Trophy className="h-5 w-5 text-amber-500" /> {tx.soloLevels}
+            </h2>
+            <div className="mt-3 grid grid-cols-5 gap-2">
+              {Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map((lvl) => (
+                <Button key={lvl} variant={lvl <= unlocked ? "default" : "outline"}
+                  className="h-12 flex-col gap-0 px-0 text-sm"
+                  disabled={lvl > unlocked} onClick={() => startSolo(lvl)}
+                  aria-label={lvl <= unlocked ? tx.level(lvl) : `${tx.level(lvl)} ${tx.locked}`}>
+                  {lvl <= unlocked ? lvl : <Lock className="h-4 w-4" />}
+                </Button>
+              ))}
+            </div>
+          </div>
           <Button className="h-12 w-full text-base" onClick={() => { setMode("local"); setGame(newLudoGame()); }}>
             <Users className="mr-2 h-5 w-5" /> {tx.playLocal}
           </Button>
@@ -395,10 +507,10 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
             <Input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               placeholder={tx.roomCode} maxLength={6} className="h-12 text-center uppercase tracking-widest" />
             <Button className="h-12" disabled={!isValidRoomCode(joinCode)}
-              onClick={() => joinChannel(joinCode, 1)}>{tx.joinRoom}</Button>
+              onClick={() => joinChannel(joinCode, 2)}>{tx.joinRoom}</Button>
           </div>
           {room && (
-            <Button className="h-12 w-full" variant="outline" onClick={() => joinChannel(room, 1)}>
+            <Button className="h-12 w-full" variant="outline" onClick={() => joinChannel(room, 2)}>
               {tx.joinRoom}: {room}
             </Button>
           )}
@@ -438,7 +550,16 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
                 <Dices className="mr-2 h-6 w-6" /> {tx.roll}
               </Button>
             ) : (
-              <Button className="h-14 px-8 text-lg" onClick={playAgain}>{tx.playAgain}</Button>
+              <span className="flex gap-2">
+                <Button className="h-14 px-6 text-lg" variant="secondary" onClick={playAgain}>
+                  {tx.playAgain}
+                </Button>
+                {mode === "solo" && game.winner === 0 && level < MAX_LEVEL && (
+                  <Button className="h-14 px-6 text-lg" onClick={nextLevel}>
+                    <Trophy className="mr-2 h-5 w-5" /> {tx.nextLevel}
+                  </Button>
+                )}
+              </span>
             )}
           </section>
 
@@ -537,9 +658,12 @@ function DiceFace({ value, rolling }: { value: number | null; rolling: boolean }
 }
 
 // Metal pawn token (SVG, gold / emerald gradients, real drop shadow).
+const PAWN_FILL = ["url(#pawn-gold)", "url(#pawn-ruby)", "url(#pawn-emerald)", "url(#pawn-sapphire)"];
+const PAWN_EDGE = ["#78350f", "#7f1d1d", "#022c22", "#1e3a8a"];
+const PAWN_NAME = ["golden", "ruby", "emerald", "sapphire"];
 function Pawn({ player }: { player: LudoPlayer }) {
-  const fill = player === 0 ? "url(#pawn-gold)" : "url(#pawn-emerald)";
-  const edge = player === 0 ? "#78350f" : "#022c22";
+  const fill = PAWN_FILL[player];
+  const edge = PAWN_EDGE[player];
   return (
     <svg viewBox="0 0 48 52" className="h-full w-full"
       style={{ filter: "drop-shadow(0 5px 4px rgba(0,0,0,.55))" }} aria-hidden="true">
@@ -558,9 +682,9 @@ function Pawn({ player }: { player: LudoPlayer }) {
 const YARDS = [
   { pos: "left-0 top-0", round: "rounded-br-[28px]", active: true,
     bg: "linear-gradient(145deg,#fbbf24 0%,#f59e0b 45%,#b45309 100%)", ring: "#92400e" },
-  { pos: "right-0 top-0", round: "rounded-bl-[28px]", active: false,
+  { pos: "right-0 top-0", round: "rounded-bl-[28px]", active: true,
     bg: "linear-gradient(215deg,#f87171 0%,#dc2626 45%,#7f1d1d 100%)", ring: "#7f1d1d" },
-  { pos: "bottom-0 left-0", round: "rounded-tr-[28px]", active: false,
+  { pos: "bottom-0 left-0", round: "rounded-tr-[28px]", active: true,
     bg: "linear-gradient(35deg,#60a5fa 0%,#2563eb 45%,#1e3a8a 100%)", ring: "#1e3a8a" },
   { pos: "bottom-0 right-0", round: "rounded-tl-[28px]", active: true,
     bg: "linear-gradient(325deg,#34d399 0%,#059669 45%,#064e3b 100%)", ring: "#064e3b" },
@@ -575,9 +699,9 @@ function Board({ game, moves, onToken }: {
     const map = new Map<string, { safe?: boolean; home?: LudoPlayer; start?: LudoPlayer | undefined }>();
     LOOP.forEach(([r, c], i) => map.set(`${r},${c}`, {
       safe: SAFE_LOOP.has(i),
-      start: i === 0 ? 0 : i === 26 ? 1 : undefined,
+      start: i === 0 ? 0 : i === 13 ? 1 : i === 26 ? 2 : i === 39 ? 3 : undefined,
     }));
-    ([0, 1] as LudoPlayer[]).forEach((p) => {
+    LUDO_PLAYERS.forEach((p) => {
       HOME_COL[p].forEach(([r, c]) => map.set(`${r},${c}`, { home: p }));
     });
     return map;
@@ -585,8 +709,11 @@ function Board({ game, moves, onToken }: {
 
   return (
     // Polished wooden frame around a glossy raised board — HD table look.
-    <div className="relative mx-auto mt-3 w-full max-w-[540px] rounded-[30px] p-[10px]"
+    <div className="relative mx-auto mt-2 rounded-[30px] p-[8px]"
       style={{
+        // Full-screen board: as wide as the phone, capped by height so the
+        // dice/buttons stay on screen.
+        width: "min(98vw, 60dvh, 720px)",
         background:
           "repeating-linear-gradient(93deg, rgba(255,220,160,.10) 0 3px, rgba(0,0,0,.12) 3px 6px), linear-gradient(145deg,#92600f 0%,#6b3f0a 35%,#4a2a06 70%,#7c4a10 100%)",
         boxShadow: "0 24px 44px rgba(0,0,0,.55), 0 6px 14px rgba(0,0,0,.45), inset 0 2px 3px rgba(255,224,168,.65), inset 0 -4px 8px rgba(0,0,0,.6)",
@@ -606,6 +733,20 @@ function Board({ game, moves, onToken }: {
               <stop offset="82%" stopColor="#b45309" />
               <stop offset="100%" stopColor="#78350f" />
             </linearGradient>
+            <linearGradient id="pawn-ruby" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fef2f2" />
+              <stop offset="28%" stopColor="#fca5a5" />
+              <stop offset="55%" stopColor="#ef4444" />
+              <stop offset="82%" stopColor="#b91c1c" />
+              <stop offset="100%" stopColor="#7f1d1d" />
+            </linearGradient>
+            <linearGradient id="pawn-sapphire" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#eff6ff" />
+              <stop offset="28%" stopColor="#93c5fd" />
+              <stop offset="55%" stopColor="#3b82f6" />
+              <stop offset="82%" stopColor="#1d4ed8" />
+              <stop offset="100%" stopColor="#1e3a8a" />
+            </linearGradient>
             <linearGradient id="pawn-emerald" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#ecfdf5" />
               <stop offset="28%" stopColor="#6ee7b7" />
@@ -616,8 +757,7 @@ function Board({ game, moves, onToken }: {
           </defs>
         </svg>
 
-        {/* four rich yards — gold + emerald play, ruby + sapphire fill the
-            other corners so no corner looks empty/paper-flat */}
+        {/* four rich yards — all four colours play, 4 tokens in each */}
         {YARDS.map((yard, i) => (
           <div key={i} className={`absolute h-[40%] w-[40%] ${yard.pos} ${yard.round}`}
             style={{
@@ -664,11 +804,16 @@ function Board({ game, moves, onToken }: {
         {/* raised glossy track tiles */}
         {[...cells.entries()].map(([key, cell]) => {
           const [r = 0, c = 0] = key.split(",").map(Number);
-          const bg = cell.home === 0 || cell.start === 0
-            ? "linear-gradient(150deg,#fde68a,#f59e0b 70%,#d97706)"
-            : cell.home === 1 || cell.start === 1
-              ? "linear-gradient(150deg,#a7f3d0,#10b981 70%,#047857)"
-              : "linear-gradient(150deg,#ffffff,#fff7e0 65%,#eadfc2)";
+          const homeBg: Record<number, string> = {
+            0: "linear-gradient(150deg,#fde68a,#f59e0b 70%,#d97706)",
+            1: "linear-gradient(150deg,#fecaca,#ef4444 70%,#b91c1c)",
+            2: "linear-gradient(150deg,#a7f3d0,#10b981 70%,#047857)",
+            3: "linear-gradient(150deg,#bfdbfe,#3b82f6 70%,#1d4ed8)",
+          };
+          const colour = cell.home ?? cell.start;
+          const bg = colour !== undefined
+            ? homeBg[colour]
+            : "linear-gradient(150deg,#ffffff,#fff7e0 65%,#eadfc2)";
           return (
             <div key={key} className="absolute flex items-center justify-center text-[11px] font-bold"
               style={{
@@ -692,19 +837,27 @@ function Board({ game, moves, onToken }: {
           }} />
 
         {/* metal pawn tokens */}
-        {([0, 1] as LudoPlayer[]).map((player) =>
-          game.tokens[player].map((progress, token) => {
+        {LUDO_PLAYERS.map((player) =>
+          (game.tokens[player] ?? []).map((progress, token) => {
             const [r, c] = tokenPos(player, token, progress);
             const movable = player === game.turn && moves.includes(token);
+            // Tokens sharing a square fan out slightly so every pawn stays
+            // fully visible instead of hiding under another.
+            const sharing = LUDO_PLAYERS.flatMap((pl) =>
+              (game.tokens[pl] ?? []).map((pr, tk) => ({ pl, tk, pos: tokenPos(pl, tk, pr) })),
+            ).filter((t) => Math.abs(t.pos[0] - r) < 0.01 && Math.abs(t.pos[1] - c) < 0.01);
+            const slot = sharing.findIndex((t) => t.pl === player && t.tk === token);
+            const fan = sharing.length > 1 ? (slot - (sharing.length - 1) / 2) * 9 : 0;
+            const inBase = progress === -1;
             return (
               <button key={`${player}-${token}`} type="button" disabled={!movable}
                 onClick={() => onToken(token)}
-                aria-label={`${player === 0 ? "golden" : "emerald"} metal token ${token + 1}`}
+                aria-label={`${PAWN_NAME[player]} metal token ${token + 1}`}
                 className="absolute z-10 transition-all duration-500"
                 style={{
                   left: `${((c + 0.5) / 15) * 100}%`, top: `${((r + 0.5) / 15) * 100}%`,
-                  width: "6.4%", height: "7%",
-                  transform: "translate(-50%,-72%)",
+                  width: inBase ? "7.2%" : "6.4%", height: inBase ? "7.9%" : "7%",
+                  transform: `translate(calc(-50% + ${fan}px), -68%)`,
                   filter: movable ? "drop-shadow(0 0 7px rgba(251,191,36,.95))" : undefined,
                 }}>
                 <span className={`block h-full w-full ${movable ? "animate-bounce" : ""}`}>

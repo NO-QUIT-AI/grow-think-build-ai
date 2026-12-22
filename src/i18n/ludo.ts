@@ -4,7 +4,7 @@ import type { Lang } from "./translations";
 // user selected in the app (Roman Urdu for ur, matching the rest of the app).
 const en = {
   title: "Ludo Dost",
-  subtitle: "Play quick Ludo with a friend — chat and talk live while you play.",
+  subtitle: "Play Ludo with a friend — chat and talk live while you play.",
   playLocal: "Play on this phone (2 players)",
   createRoom: "Create friend room",
   joinRoom: "Join with code",
@@ -17,6 +17,14 @@ const en = {
   friend: "Friend",
   red: "Gold",
   green: "Green",
+  ruby: "Red",
+  blue: "Blue",
+  soloLevels: "Solo Levels — play vs computer",
+  level: (n: number) => `Level ${n}`,
+  computerTurn: (name: string) => `${name} (computer) is playing…`,
+  levelComplete: (n: number) => `Level ${n} complete! 🎉`,
+  nextLevel: "Next level",
+  locked: "Locked",
   yourTurn: "Your turn — roll the dice",
   friendTurn: "Friend's turn…",
   playerTurn: (name: string) => `${name}'s turn — roll the dice`,
@@ -51,7 +59,7 @@ const en = {
   sound: "Sound",
   leave: "Leave game",
   howTo:
-    "Quick match: 2 tokens each. Roll a 6 to come out. Land on your friend to capture them (star squares are safe). First to bring both tokens home wins.",
+    "4 tokens each, 4 colours. Roll a 6 to come out. Land on another token to capture it (star squares are safe). First to bring all 4 tokens home wins. Levels are only in solo play vs computer — friend rooms have no levels.",
 };
 
 type Texts = typeof en;
@@ -71,6 +79,14 @@ const ur: Texts = {
   friend: "Dost",
   red: "Sunehra",
   green: "Hara",
+  ruby: "Laal",
+  blue: "Neela",
+  soloLevels: "Solo Levels — computer ke khilaf khelo",
+  level: (n) => `Level ${n}`,
+  computerTurn: (name) => `${name} (computer) khel raha hai…`,
+  levelComplete: (n) => `Level ${n} mukammal! 🎉`,
+  nextLevel: "Agla level",
+  locked: "Band hai",
   yourTurn: "Tumhari baari — dice chalao",
   friendTurn: "Dost ki baari…",
   playerTurn: (name) => `${name} ki baari — dice chalao`,
@@ -105,7 +121,7 @@ const ur: Texts = {
   sound: "Sound",
   leave: "Game chhoro",
   howTo:
-    "Quick match: har ek ki 2 gotiyan. 6 aaye to goti bahar. Dost ki goti par utro to woh mar jayegi (star wali jagah safe hai). Jo pehle dono gotiyan ghar le aaye, woh jeeta.",
+    "Har rang ki 4 gotiyan, kul 4 rang. 6 aaye to goti bahar. Dusri goti par utro to woh mar jayegi (star wali jagah safe hai). Jo pehle chaaron gotiyan ghar le aaye, woh jeeta. Level sirf solo mein hain, computer ke khilaf — dost walay room mein koi level nahi.",
 };
 
 const hi: Texts = {
@@ -119,6 +135,7 @@ const hi: Texts = {
   friendTurn: "दोस्त की बारी…",
   youWin: "तुम जीत गए! 🎉",
   playAgain: "फिर खेलो",
+  soloLevels: "सोलो लेवल — कंप्यूटर के खिलाफ खेलो",
   diamondNote: "डायमंड सिर्फ़ गेम के टेस्ट पॉइंट हैं। इनकी कोई पैसे वाली कीमत नहीं और कॉइन का कोई वादा नहीं।",
 };
 
@@ -133,6 +150,7 @@ const ar: Texts = {
   friendTurn: "دور الصديق…",
   youWin: "لقد فزت! 🎉",
   playAgain: "العب مجدداً",
+  soloLevels: "مستويات فردية — العب ضد الكمبيوتر",
   diamondNote: "الماس نقاط اختبار للعبة فقط. ليس له قيمة مالية ولا وعد بعملة.",
 };
 
