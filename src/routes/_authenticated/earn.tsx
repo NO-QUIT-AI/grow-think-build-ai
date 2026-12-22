@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { showRewardAd } from "@/components/ads/RewardAd";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Coins, Loader2, Pickaxe, Share2, Sparkles, Timer, Zap } from "lucide-react";
+import { Loader2, Pickaxe, Share2, Sparkles, Timer, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { CommunityShell } from "@/components/community/CommunityShell";
@@ -166,8 +166,21 @@ function Earn({ userId }: { userId: string }) {
     <CommunityShell userId={userId} title={t("earn_title")} subtitle={t("earn_subtitle")}>
 
       <section className="rounded-2xl border border-border bg-card p-5 text-center">
-        <Coins className="mx-auto h-7 w-7 text-primary" />
-        <p className="mt-2 text-4xl font-semibold tracking-tight">
+        <img
+          src="/nqai-coin.svg"
+          alt="NQAI Coin"
+          width={112}
+          height={112}
+          className="mx-auto h-28 w-28 rounded-full object-cover shadow-[0_10px_30px_-10px_rgba(212,175,55,0.8)] ring-2 ring-amber-400/60"
+        />
+        <p className="mt-3 text-lg font-bold tracking-wide">NQAI Coin</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Test Points
+        </p>
+        <p className="mx-auto mt-2 max-w-sm text-[11px] leading-relaxed text-muted-foreground">
+          {t("earn_disclaimer")}
+        </p>
+        <p className="mt-3 text-4xl font-semibold tracking-tight">
           {wallet ? formatCoins(wallet.balance) : "—"}{" "}
           <span className="text-base text-muted-foreground">{COIN}</span>
         </p>
