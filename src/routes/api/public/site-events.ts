@@ -13,9 +13,12 @@ export const Route=createFileRoute("/api/public/site-events")({server:{handlers:
   try{
    const {supabaseAdmin:admin}=await import("@/integrations/supabase/client.server");
    const db=admin as unknown as {from:(t:string)=>any}; // eslint-disable-line @typescript-eslint/no-explicit-any
-   const {data:site}=await db.from("memories").select("id,user_id,subdomain").eq("subdomain",event.subdomain).maybeSingle();
+   const {data:site,error:siteError}=await db.from("memories").select("id,user_id,subdomain").eq("subdomain",event.subdomain).maybeSingle();
+   if(siteError)return Response.json({ok:false},{status:500,headers:cors});
    if(!site)return Response.json({ok:false},{status:404,headers:cors});
-   if(event.kind==="form")await db.from("site_form_submissions").insert({owner_id:site.user_id,memory_id:site.id,subdomain:event.subdomain,fields:event.fields});
+   // Surface insert failures instead of silently losing orders: the visitor
+   // script ignores the response, but a live test can see ok:false.
+   if(event.kind==="form"){const {error:formError}=await db.from("site_form_submissions").insert({owner_id:site.user_id,memory_id:site.id,subdomain:event.subdomain,fields:event.fields});if(formError)return Response.json({ok:false},{status:500,headers:cors})}
    await db.from("site_analytics_events").insert({owner_id:site.user_id,memory_id:site.id,subdomain:event.subdomain,kind:event.kind,path:event.path});
   }catch{/* migration pending: never break visitor site */}
   return Response.json({ok:true},{headers:cors});
