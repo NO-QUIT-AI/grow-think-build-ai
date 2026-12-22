@@ -25,6 +25,7 @@ import { Route as InviteRouteImport } from './routes/invite'
 import { Route as JalsaChatRouteImport } from './routes/jalsa-chat'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LudoDostRouteImport } from './routes/ludo-dost'
 import { Route as MyStoryRouteImport } from './routes/my-story'
 import { Route as PlayerRouteImport } from './routes/player'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -177,6 +178,11 @@ const LeaderboardRoute = LeaderboardRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LudoDostRoute = LudoDostRouteImport.update({
+  id: '/ludo-dost',
+  path: '/ludo-dost',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyStoryRoute = MyStoryRouteImport.update({
@@ -584,6 +590,7 @@ export interface FileRoutesByFullPath {
   '/jalsa-chat': typeof JalsaChatRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
+  '/ludo-dost': typeof LudoDostRoute
   '/my-story': typeof MyStoryRoute
   '/player': typeof PlayerRoute
   '/privacy': typeof PrivacyRoute
@@ -675,6 +682,7 @@ export interface FileRoutesByTo {
   '/jalsa-chat': typeof JalsaChatRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
+  '/ludo-dost': typeof LudoDostRoute
   '/my-story': typeof MyStoryRoute
   '/player': typeof PlayerRoute
   '/privacy': typeof PrivacyRoute
@@ -768,6 +776,7 @@ export interface FileRoutesById {
   '/jalsa-chat': typeof JalsaChatRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
+  '/ludo-dost': typeof LudoDostRoute
   '/my-story': typeof MyStoryRoute
   '/player': typeof PlayerRoute
   '/privacy': typeof PrivacyRoute
@@ -861,6 +870,7 @@ export interface FileRouteTypes {
     | '/jalsa-chat'
     | '/leaderboard'
     | '/login'
+    | '/ludo-dost'
     | '/my-story'
     | '/player'
     | '/privacy'
@@ -952,6 +962,7 @@ export interface FileRouteTypes {
     | '/jalsa-chat'
     | '/leaderboard'
     | '/login'
+    | '/ludo-dost'
     | '/my-story'
     | '/player'
     | '/privacy'
@@ -1044,6 +1055,7 @@ export interface FileRouteTypes {
     | '/jalsa-chat'
     | '/leaderboard'
     | '/login'
+    | '/ludo-dost'
     | '/my-story'
     | '/player'
     | '/privacy'
@@ -1137,6 +1149,7 @@ export interface RootRouteChildren {
   JalsaChatRoute: typeof JalsaChatRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
+  LudoDostRoute: typeof LudoDostRoute
   MyStoryRoute: typeof MyStoryRoute
   PlayerRoute: typeof PlayerRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1295,6 +1308,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ludo-dost': {
+      id: '/ludo-dost'
+      path: '/ludo-dost'
+      fullPath: '/ludo-dost'
+      preLoaderRoute: typeof LudoDostRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-story': {
@@ -1914,6 +1934,7 @@ const rootRouteChildren: RootRouteChildren = {
   JalsaChatRoute: JalsaChatRoute,
   LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
+  LudoDostRoute: LudoDostRoute,
   MyStoryRoute: MyStoryRoute,
   PlayerRoute: PlayerRoute,
   PrivacyRoute: PrivacyRoute,

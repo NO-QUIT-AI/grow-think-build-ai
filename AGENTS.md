@@ -50,4 +50,4 @@
 
 - Repository tools share completeRepositoryTree at a pinned selected-branch SHA; truncated recursive results walk subtrees, and exact new-file proposals reuse safe path/import validation and immutable storage — prevents partial listings and blind overwrites.
 - Self-health monitor: app reports sanitized errors/tool failures (no PII, guest rate-limited) to app_health_reports via /api/public/health-report; owner reviews at /admin/health. App never changes its own code — fixes ship only via reviewed publish.
-- Games: removed 2026-12-22 at owner request (Desert Survival deleted, no game in app) — do not re-add a game without owner approval.
+- Games: Desert Survival removed 2026-12-22 at owner request; owner then approved Ludo Dost (2-player quick, room chat + free WebRTC live audio, metal tokens, diamond TEST POINTS only — no monetary value, no coin promise in app/store). Diamond ledger is local in phase 1; server ledger + anti-farming before any wider diamond use. Do not add other games without owner approval.

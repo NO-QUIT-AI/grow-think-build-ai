@@ -54,6 +54,7 @@ const en = {
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     "site-inbox": "Order Inbox + Analytics",
+    "ludo-dost": "Ludo Dost Game",
   },
 };
 
@@ -111,6 +112,7 @@ const ur: Texts = {
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     "site-inbox": "Order Inbox + Analytics",
+    "ludo-dost": "Ludo Dost Game",
   },
 };
 
@@ -166,6 +168,7 @@ const hi: Texts = {
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     "site-inbox": "Order Inbox + Analytics",
+    "ludo-dost": "Ludo Dost Game",
   },
 };
 
@@ -221,6 +224,7 @@ const ar: Texts = {
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
     "site-inbox": "Order Inbox + Analytics",
+    "ludo-dost": "Ludo Dost Game",
   },
 };
 

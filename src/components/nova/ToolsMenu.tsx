@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera, ChevronRight, LayoutTemplate, FileText, Flashlight, Globe, Hammer, History, ImageIcon, Instagram,
-  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines, MonitorPlay, Inbox,
+  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines, MonitorPlay, Inbox, Dices,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -61,6 +61,7 @@ const TOOLS: Tool[] = [
   { id: "scout", icon: Radar, section: "daily" },
   { id: "github", icon: Github, section: "builder" },
   { id: "site-inbox", icon: Inbox, section: "builder" },
+  { id: "ludo-dost", icon: Dices, section: "daily" },
 ];
 
 /** Ask home page to switch its middle tab. */
@@ -124,6 +125,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "passport-photo": onClose(); void navigate({ to: "/passport-photo" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;
       case "site-inbox": onClose(); void navigate({ to: "/site-inbox" }); return;
+      case "ludo-dost": onClose(); void navigate({ to: "/ludo-dost", search: { room: undefined } }); return;
       case "scout": onClose(); void navigate({ to: "/scout" }); return;
       case "github": chat({ github: true }); return;
       case "security": onClose(); void navigate({ to: "/security-center" }); return;
