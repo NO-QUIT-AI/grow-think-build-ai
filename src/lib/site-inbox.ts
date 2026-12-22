@@ -28,9 +28,13 @@ export function summarizeAnalytics(rows:{kind:string;created_at:string}[],now=ne
 export function injectSiteInbox(html:string,subdomain:string):string{
  if(html.includes("data-nqai-site-inbox"))return html;
  const slug=JSON.stringify(subdomain.toLowerCase());
+ // Only order/contact-like forms go to the inbox: login, search and in-app
+ // tool forms (e.g. a hisab entry) must keep working untouched. The
+ // thank-you/reset is deferred with setTimeout so the site's own submit
+ // handler still reads the filled values first (capture phase runs first).
  const script=`<script data-nqai-site-inbox>(function(){var S=${slug};function send(kind,fields){try{fetch("https://noquitai.com/api/public/site-events",{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({subdomain:S,kind:kind,fields:fields,path:location.pathname}),keepalive:true}).catch(function(){})}catch(e){}}
 send("pageview");
 document.addEventListener("click",function(e){var a=e.target&&e.target.closest?e.target.closest("a,button"):null;if(!a)return;var t=((a.href||"")+" "+(a.textContent||"")).toLowerCase();if(t.indexOf("wa.me")>-1||t.indexOf("whatsapp")>-1)send("whatsapp_click");else if(/order|buy|book|checkout/.test(t))send("order_click")},true);
-document.addEventListener("submit",function(e){var f=e.target;if(!f||f.tagName!=="FORM")return;var fields={};try{new FormData(f).forEach(function(v,k){if(typeof v==="string"&&v.trim())fields[k]=v.trim()})}catch(err){}if(!Object.keys(fields).length)return;e.preventDefault();send("form",fields);var b=f.querySelector('[type="submit"],button');if(b)b.textContent="Sent ✓ / Bhej diya ✓";var p=document.createElement("p");p.textContent="Shukriya! Aap ka message/order mil gaya hai.";p.style.cssText="padding:12px;font-weight:600";f.appendChild(p);f.reset()},true);})();</script>`;
+document.addEventListener("submit",function(e){var f=e.target;if(!f||f.tagName!=="FORM")return;if(f.querySelector('input[type="password"]'))return;var fields={};try{new FormData(f).forEach(function(v,k){if(typeof v==="string"&&v.trim())fields[k]=v.trim()})}catch(err){}var keys=Object.keys(fields);if(!keys.length)return;var b=f.querySelector('[type="submit"],button');var label=((f.id||"")+" "+(f.className||"")+" "+(b?b.textContent||"":"")).toLowerCase();var keyText=keys.join(" ").toLowerCase();var looksOrder=/order|contact|book|checkout|inquir|enquir|quote|message|whatsapp/.test(label)||(/phone|whatsapp|mobile/.test(keyText)&&/name|address|message|order|item|product/.test(keyText));if(!looksOrder)return;e.preventDefault();send("form",fields);setTimeout(function(){if(b)b.textContent="Sent ✓ / Bhej diya ✓";var p=document.createElement("p");p.textContent="Shukriya! Aap ka message/order mil gaya hai.";p.style.cssText="padding:12px;font-weight:600";f.appendChild(p);f.reset()},0)},true);})();</script>`;
  return html.includes("</body>")?html.replace("</body>",script+"</body>"):html+script;
 }
