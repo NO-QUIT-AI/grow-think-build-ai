@@ -3,13 +3,13 @@ export interface SiteEventInput { subdomain: string; kind: SiteEventKind; fields
 const clean=(v:unknown,n:number)=>typeof v==="string"?v.replace(/[\u0000-\u001f]/g," ").trim().slice(0,n):"";
 export function parseSiteEvent(raw:unknown):SiteEventInput|null{
  if(!raw||typeof raw!=="object")return null; const r=raw as Record<string,unknown>;
- const subdomain=clean(r.subdomain,80).toLowerCase(); if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(subdomain))return null;
- const kind=r.kind; if(kind!=="pageview"&&kind!=="whatsapp_click"&&kind!=="order_click"&&kind!=="form")return null;
+ const subdomain=clean(r["subdomain"],80).toLowerCase(); if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(subdomain))return null;
+ const kind=r["kind"]; if(kind!=="pageview"&&kind!=="whatsapp_click"&&kind!=="order_click"&&kind!=="form")return null;
  let fields:Record<string,string>|undefined;
  if(kind==="form"){
-   if(!r.fields||typeof r.fields!=="object"||Array.isArray(r.fields))return null;
+   if(!r["fields"]||typeof r["fields"]!=="object"||Array.isArray(r["fields"]))return null;
    fields={}; let total=0;
-   for(const [k,v] of Object.entries(r.fields as Record<string,unknown>).slice(0,20)){
+   for(const [k,v] of Object.entries(r["fields"] as Record<string,unknown>).slice(0,20)){
      const key=clean(k,60); const val=clean(v,1000); if(!key||!val)continue;
      // Never store password/card-like fields from generated forms.
      if(/pass|card|cvv|pin|otp|secret|token/i.test(key))continue;
@@ -17,7 +17,7 @@ export function parseSiteEvent(raw:unknown):SiteEventInput|null{
    }
    if(!Object.keys(fields).length)return null;
  }
- return {subdomain,kind,fields,path:clean(r.path,200)||"/"};
+ return {subdomain,kind,...(fields?{fields}:{}),path:clean(r["path"],200)||"/"};
 }
 export function summarizeAnalytics(rows:{kind:string;created_at:string}[],now=new Date()){
  const day=86400000, t=now.getTime();

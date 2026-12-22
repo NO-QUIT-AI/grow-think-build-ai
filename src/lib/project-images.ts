@@ -2,7 +2,7 @@
 export const MAX_PROJECT_IMAGES = 6;
 export const projectImagePlaceholder = (index: number) => `PROJECT_IMG_${index + 1}`;
 
-export type ProjectImageSlot = { label: string; prompt: string; wide?: boolean };
+export type ProjectImageSlot = { label: string; prompt: string; wide?: boolean | undefined };
 
 /** Visual new builds collect images first; games/edits/no-image asks skip it. */
 export function needsProjectImages(request: string) {
@@ -107,7 +107,7 @@ export function applyProjectImages(html: string, images: ReadonlyMap<string, str
       return url ? `${key}: "<img src=\\"${esc(url)}\\" alt=\\"\\" loading=\\"lazy\\" style=\\"width:100%;height:100%;min-height:180px;object-fit:cover;display:block;border-radius:inherit\\">"` : whole;
     });
   }
-  result = outsideProtected(result, (part) => replaceEmojiVisuals(part, nextUrl));
+  result = outsideProtected(result, (part) => replaceEmojiVisuals(part, () => nextUrl() ?? null));
   if (!missing.length) return result;
   // Swap into existing imgs that are not the logo (stock/placeholder/gradient art).
   result = outsideProtected(result, (part) => part.replace(/<img\b[^>]*>/gi, (tag) => {

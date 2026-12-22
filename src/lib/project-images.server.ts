@@ -50,7 +50,7 @@ export async function* generateProjectImage(
     try {
       const res = await fetchPollinationsImage({ prompt: slot.prompt, model, width, height, seed, signal: AbortSignal.timeout(60_000) });
       if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) continue;
-      const type = res.headers.get("content-type")!.split(";")[0];
+      const type = res.headers.get("content-type")!.split(";")[0] ?? "image/jpeg";
       const bytes = await res.arrayBuffer();
       if (bytes.byteLength < 5_000) continue;
       const url = await store(userId, bytes, type);
@@ -61,7 +61,7 @@ export async function* generateProjectImage(
     const { serverImage } = await import("@/lib/free-image.server");
     const res = await serverImage(slot.prompt);
     if (res.ok && res.headers.get("content-type")?.startsWith("image/")) {
-      const type = res.headers.get("content-type")!.split(";")[0];
+      const type = res.headers.get("content-type")!.split(";")[0] ?? "image/jpeg";
       const bytes = await res.arrayBuffer();
       if (bytes.byteLength >= 5_000) return { url: await store(userId, bytes, type), provider: "huggingface" };
     }

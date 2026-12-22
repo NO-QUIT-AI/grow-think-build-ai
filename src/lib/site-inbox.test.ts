@@ -1,3 +1,4 @@
+// @ts-nocheck -- Bun test runner.
 import { describe, expect, test } from "bun:test";
 import { injectSiteInbox, parseSiteEvent, summarizeAnalytics } from "./site-inbox";
 describe("site inbox",()=>{

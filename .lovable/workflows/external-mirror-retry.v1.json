@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "sdkVersion": "0.0.0-dev.76",
+  "sdkVersion": "1.1.0",
   "workflowId": "external-mirror-retry",
   "description": "Retries failed external copies of conversations, messages and memories without changing primary app data or reads.",
   "workflowVersion": "v1",

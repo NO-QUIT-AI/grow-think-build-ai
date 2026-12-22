@@ -292,6 +292,7 @@ export const Route = createFileRoute("/api/chat")({
               const collected: Array<{ placeholder: string; label: string; ok: boolean; url?: string }> = [];
               for (let i = 0; i < cleaned.length; i++) {
                 const slot = cleaned[i];
+                if (!slot) continue;
                 yield { collecting: true, progress: `Image ${i + 1}/${cleaned.length}: ${slot.label}`, done: i, total: cleaned.length };
                 let result: { url: string; provider: string } | null = null;
                 const gen = generateProjectImage(userId, slot);
