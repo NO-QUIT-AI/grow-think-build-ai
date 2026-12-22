@@ -17,7 +17,7 @@ test("free-first order with existing keys; paid DeepSeek last", () => {
     "Gemini:gemini-3.5-flash-lite", "Groq:openai/gpt-oss-120b", "OpenRouter:openrouter/free",
     "Gemini:gemini-helium", "Gemini:gemini-3.8-flash", "OpenRouter:openai/gpt-4o-mini", "DeepSeek:deepseek-chat"]);
   expect(aiCandidates(false, "coding").at(-1).name).toBe("DeepSeek");
-  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter", "OpenRouter"]);
+  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter", "OpenRouter", "OpenRouter"]);
 });
 test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";
@@ -185,7 +185,7 @@ test("INTELLECT-4 free is coding-only backup before free router, never chat/voic
   process.env.OPENROUTER_API_KEY = "test-or"; process.env.GEMINI_API_KEY = "test-gemini"; process.env.GROQ_API_KEY = "test-groq";
   const coding = aiCandidates(false, "coding").map(c => c.model.modelId);
   expect(coding).toEqual(["gemini-helium", "gemini-3.5-flash-lite", "openai/gpt-oss-120b",
-    "prime-intellect/intellect-4:free", "openrouter/free", "gemini-3.8-flash", "openai/gpt-4o-mini"]);
+    "prime-intellect/intellect-4:free", "z-ai/glm-5.3:free", "openrouter/free", "gemini-3.8-flash", "openai/gpt-4o-mini"]);
   expect(aiCandidates().map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
   expect(aiCandidates(false, "voice").map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
   expect(aiCandidates(true, "coding").map(c => c.model.modelId)).not.toContain("prime-intellect/intellect-4:free");
@@ -214,4 +214,20 @@ test("OpenRouter free models share one daily pool counter", async () => {
   const routerCapped = { ...router, rpd: 2 };
   await fallbackModel([routerCapped, next]).doGenerate(options);
   expect(calls).toEqual(["Gemini"]);
+});
+test("GLM 5.3 free is coding-only after INTELLECT-4, never chat/voice/vision", () => {
+  process.env.OPENROUTER_API_KEY = "test-or"; process.env.GEMINI_API_KEY = "test-gemini"; process.env.GROQ_API_KEY = "test-groq";
+  const coding = aiCandidates(false, "coding").map(c => c.model.modelId);
+  expect(coding.indexOf("z-ai/glm-5.3:free")).toBe(coding.indexOf("prime-intellect/intellect-4:free") + 1);
+  expect(aiCandidates().map(c => c.model.modelId)).not.toContain("z-ai/glm-5.3:free");
+  expect(aiCandidates(false, "voice").map(c => c.model.modelId)).not.toContain("z-ai/glm-5.3:free");
+  expect(aiCandidates(true, "coding").map(c => c.model.modelId)).not.toContain("z-ai/glm-5.3:free");
+  const glm = aiCandidates(false, "coding").find(c => c.model.modelId === "z-ai/glm-5.3:free");
+  expect([glm.free, glm.rpm, glm.rpd, glm.quotaKey]).toEqual([true, 8, 40, "OpenRouter:free-pool"]);
+});
+test("GLM can be switched off by env without code change", () => {
+  process.env.OPENROUTER_API_KEY = "test-or"; process.env.OPENROUTER_GLM_MODEL = "off";
+  try {
+    expect(aiCandidates(false, "coding").map(c => c.model.modelId)).not.toContain("z-ai/glm-5.3:free");
+  } finally { delete process.env.OPENROUTER_GLM_MODEL; }
 });
