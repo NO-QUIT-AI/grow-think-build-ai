@@ -135,10 +135,10 @@ export const HELP_ENTRIES: HelpEntry[] = [
   },
   {
     id: "games", title: "Games", icon: "game",
-    keywords: ["game", "khelna", "khel", "survival game", "گیم"],
+    keywords: ["game", "khelna", "khel", "survival game", "desert survival", "گیم"],
     route: "/survival-game",
-    what: "Play games inside NO QUIT AI.",
-    steps: ["Open the Games page.", "Pick a game and level.", "Play and unlock the next level."],
+    what: "Play Desert Survival Adventure inside NO QUIT AI: climb, build, cross the sea and rescue people.",
+    steps: ["Open the Games page.", "Tap Play Desert Survival.", "Finish every goal, then reach the camp to unlock the next level."],
     tip: "Finishing a level unlocks the next one.",
   },
   {

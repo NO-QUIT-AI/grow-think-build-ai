@@ -1,7 +1,2 @@
-- Keep endless-runner simulation in browser-safe pure TypeScript and React Three Fiber rendering separate; one prioritized frame stepper advances state before recycled scenery and character models read it.
-- Read 3D scene colors from page-scoped global CSS tokens; local CC0 GLB models and procedural effects must never invoke gameplay inference or paid APIs.
-- Development-only window.__runner exposes state, action(name), and sim(seconds); reuse these deterministic hooks for rules and slow sandbox verification, never ship them as user controls.
-- Development-only /survival-game?run=war|fire|flood|earthquake opens a runner directly; data-scene-ready is set only after the real models draw, so the bundled verification harness can test all modes.
-- Game sound is procedural Web Audio from src/lib/game-audio.ts, created on a user tap; no audio files or network calls.
-- Animated characters use GLBs whose own clips match their skeleton; retargeting clips across different rigs makes characters float.
-- Pixel Commando rules live in pure src/lib/pixel-shooter.ts; PixelShooter.tsx only draws a 320x180 pixelated canvas.
+- Desert Survival Adventure is the only game: pure rules in src/lib/desert-survival.ts, DesertSurvival.tsx draws the 2.5D isometric canvas (camera follows player, raised mountain/tree tiles, animated sea) and handles arrows/swipe/keyboard. No gameplay inference, paid APIs or audio files.
+- Development-only /survival-game?run=desert opens the game directly for verification.
