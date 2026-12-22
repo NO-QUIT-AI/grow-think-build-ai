@@ -50,6 +50,7 @@ import { Route as AuthenticatedQrMenuMakerRouteImport } from './routes/_authenti
 import { Route as AuthenticatedQrShopMakerRouteImport } from './routes/_authenticated/qr-shop-maker'
 import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/scout'
 import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authenticated/security-center'
+import { Route as AuthenticatedSiteInboxRouteImport } from './routes/_authenticated/site-inbox'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
 import { Route as AuthenticatedVideoBackgroundChangerRouteImport } from './routes/_authenticated/video-background-changer'
@@ -96,6 +97,7 @@ import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/er
 import { Route as ApiPublicGithubReturnRouteImport } from './routes/api/public/github-return'
 import { Route as ApiPublicHealthReportRouteImport } from './routes/api/public/health-report'
 import { Route as ApiPublicR2VideoRouteImport } from './routes/api/public/r2-video'
+import { Route as ApiPublicSiteEventsRouteImport } from './routes/api/public/site-events'
 import { Route as ApiPublicJobsDailyReportRouteImport } from './routes/api/public/jobs/daily-report'
 import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
@@ -311,6 +313,11 @@ const AuthenticatedSecurityCenterRoute =
     path: '/security-center',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSiteInboxRoute = AuthenticatedSiteInboxRouteImport.update({
+  id: '/site-inbox',
+  path: '/site-inbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
   id: '/studio',
   path: '/studio',
@@ -549,6 +556,11 @@ const ApiPublicR2VideoRoute = ApiPublicR2VideoRouteImport.update({
   path: '/api/public/r2-video',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSiteEventsRoute = ApiPublicSiteEventsRouteImport.update({
+  id: '/api/public/site-events',
+  path: '/api/public/site-events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsDailyReportRoute =
   ApiPublicJobsDailyReportRouteImport.update({
     id: '/api/public/jobs/daily-report',
@@ -603,6 +615,7 @@ export interface FileRoutesByFullPath {
   '/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
+  '/site-inbox': typeof AuthenticatedSiteInboxRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
@@ -649,6 +662,7 @@ export interface FileRoutesByFullPath {
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
   '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
+  '/api/public/site-events': typeof ApiPublicSiteEventsRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -693,6 +707,7 @@ export interface FileRoutesByTo {
   '/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
   '/security-center': typeof AuthenticatedSecurityCenterRoute
+  '/site-inbox': typeof AuthenticatedSiteInboxRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
@@ -739,6 +754,7 @@ export interface FileRoutesByTo {
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
   '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
+  '/api/public/site-events': typeof ApiPublicSiteEventsRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -785,6 +801,7 @@ export interface FileRoutesById {
   '/_authenticated/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/_authenticated/scout': typeof AuthenticatedScoutRoute
   '/_authenticated/security-center': typeof AuthenticatedSecurityCenterRoute
+  '/_authenticated/site-inbox': typeof AuthenticatedSiteInboxRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
   '/_authenticated/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
@@ -831,6 +848,7 @@ export interface FileRoutesById {
   '/api/public/github-return': typeof ApiPublicGithubReturnRoute
   '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
+  '/api/public/site-events': typeof ApiPublicSiteEventsRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -877,6 +895,7 @@ export interface FileRouteTypes {
     | '/qr-shop-maker'
     | '/scout'
     | '/security-center'
+    | '/site-inbox'
     | '/studio'
     | '/template-studio'
     | '/video-background-changer'
@@ -923,6 +942,7 @@ export interface FileRouteTypes {
     | '/api/public/github-return'
     | '/api/public/health-report'
     | '/api/public/r2-video'
+    | '/api/public/site-events'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
@@ -967,6 +987,7 @@ export interface FileRouteTypes {
     | '/qr-shop-maker'
     | '/scout'
     | '/security-center'
+    | '/site-inbox'
     | '/studio'
     | '/template-studio'
     | '/video-background-changer'
@@ -1013,6 +1034,7 @@ export interface FileRouteTypes {
     | '/api/public/github-return'
     | '/api/public/health-report'
     | '/api/public/r2-video'
+    | '/api/public/site-events'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
   id:
@@ -1058,6 +1080,7 @@ export interface FileRouteTypes {
     | '/_authenticated/qr-shop-maker'
     | '/_authenticated/scout'
     | '/_authenticated/security-center'
+    | '/_authenticated/site-inbox'
     | '/_authenticated/studio'
     | '/_authenticated/template-studio'
     | '/_authenticated/video-background-changer'
@@ -1104,6 +1127,7 @@ export interface FileRouteTypes {
     | '/api/public/github-return'
     | '/api/public/health-report'
     | '/api/public/r2-video'
+    | '/api/public/site-events'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
@@ -1167,6 +1191,7 @@ export interface RootRouteChildren {
   ApiPublicGithubReturnRoute: typeof ApiPublicGithubReturnRoute
   ApiPublicHealthReportRoute: typeof ApiPublicHealthReportRoute
   ApiPublicR2VideoRoute: typeof ApiPublicR2VideoRoute
+  ApiPublicSiteEventsRoute: typeof ApiPublicSiteEventsRoute
   ApiPublicJobsDailyReportRoute: typeof ApiPublicJobsDailyReportRoute
   ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -1458,6 +1483,13 @@ declare module '@tanstack/react-router' {
       path: '/security-center'
       fullPath: '/security-center'
       preLoaderRoute: typeof AuthenticatedSecurityCenterRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/site-inbox': {
+      id: '/_authenticated/site-inbox'
+      path: '/site-inbox'
+      fullPath: '/site-inbox'
+      preLoaderRoute: typeof AuthenticatedSiteInboxRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/studio': {
@@ -1782,6 +1814,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicR2VideoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/site-events': {
+      id: '/api/public/site-events'
+      path: '/api/public/site-events'
+      fullPath: '/api/public/site-events'
+      preLoaderRoute: typeof ApiPublicSiteEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/daily-report': {
       id: '/api/public/jobs/daily-report'
       path: '/api/public/jobs/daily-report'
@@ -1817,6 +1856,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedQrShopMakerRoute: typeof AuthenticatedQrShopMakerRoute
   AuthenticatedScoutRoute: typeof AuthenticatedScoutRoute
   AuthenticatedSecurityCenterRoute: typeof AuthenticatedSecurityCenterRoute
+  AuthenticatedSiteInboxRoute: typeof AuthenticatedSiteInboxRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
   AuthenticatedVideoBackgroundChangerRoute: typeof AuthenticatedVideoBackgroundChangerRoute
@@ -1848,6 +1888,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedQrShopMakerRoute: AuthenticatedQrShopMakerRoute,
   AuthenticatedScoutRoute: AuthenticatedScoutRoute,
   AuthenticatedSecurityCenterRoute: AuthenticatedSecurityCenterRoute,
+  AuthenticatedSiteInboxRoute: AuthenticatedSiteInboxRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
   AuthenticatedVideoBackgroundChangerRoute:
@@ -1935,6 +1976,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGithubReturnRoute: ApiPublicGithubReturnRoute,
   ApiPublicHealthReportRoute: ApiPublicHealthReportRoute,
   ApiPublicR2VideoRoute: ApiPublicR2VideoRoute,
+  ApiPublicSiteEventsRoute: ApiPublicSiteEventsRoute,
   ApiPublicJobsDailyReportRoute: ApiPublicJobsDailyReportRoute,
   ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }
