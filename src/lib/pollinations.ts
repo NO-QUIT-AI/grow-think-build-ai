@@ -28,7 +28,8 @@ export function getUserPollinationsKey(): string | null {
   if (typeof window === "undefined") return null;
   const k = localStorage.getItem(USER_KEY);
   const exp = Number(localStorage.getItem(USER_KEY_EXP) || 0);
-  if (!k || (exp && Date.now() > exp)) return null;
+  if (!k) return null;
+  if (exp && Date.now() > exp) { disconnectPollinations(); return null; }
   return k;
 }
 

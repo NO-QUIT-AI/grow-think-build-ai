@@ -30,9 +30,10 @@ export function clearPrivateCaches(): void {
   if (typeof window === "undefined") return;
   try {
     for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith("nqai_cached_") || key.startsWith("nqai_voice_cache") || key === "nqai.byok.keys" || key === "nqai.personalProfile") {
+      if (key.startsWith("nqai_cached_") || key.startsWith("nqai_voice_cache") || key === "nqai.byok.keys" || key.startsWith("nqai_pollinations_") || key === "nqai.personalProfile") {
         window.localStorage.removeItem(key);
       }
     }
   } catch { /* Private storage can be disabled; never prevent sign-out. */ }
+  try { window.sessionStorage.removeItem("nqai.byok.keys"); window.sessionStorage.removeItem("nqai.byok.jobs"); } catch { /* ignore */ }
 }
