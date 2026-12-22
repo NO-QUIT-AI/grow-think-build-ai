@@ -431,10 +431,7 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
           <Board game={game} moves={moves} onToken={doMove} />
 
           <section className="mt-4 flex items-center justify-center gap-3">
-            <div className={`flex h-16 w-16 items-center justify-center rounded-2xl border-2 text-3xl font-bold shadow ${rolling ? "animate-spin" : ""}`}
-              aria-label="dice">
-              {game.dice ?? "🎲"}
-            </div>
+            <DiceFace value={game.dice} rolling={rolling} />
             {game.winner === null ? (
               <Button className="h-14 px-8 text-lg" disabled={!myTurn || game.dice !== null || rolling}
                 onClick={doRoll}>
@@ -506,14 +503,80 @@ export function LudoDost({ initialRoom }: { initialRoom?: string | undefined }) 
   );
 }
 
+// Glossy 3D dice with real pips.
+function DiceFace({ value, rolling }: { value: number | null; rolling: boolean }) {
+  const pips: Record<number, Array<[number, number]>> = {
+    1: [[50, 50]],
+    2: [[28, 28], [72, 72]],
+    3: [[26, 26], [50, 50], [74, 74]],
+    4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+    5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]],
+    6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]],
+  };
+  return (
+    <div aria-label={value ? `dice ${value}` : "dice"}
+      className={`relative h-16 w-16 rounded-[18px] ${rolling ? "animate-spin [animation-duration:0.45s]" : ""}`}
+      style={{
+        background: "linear-gradient(145deg,#ffffff 0%,#f1f5f9 45%,#cbd5e1 100%)",
+        boxShadow: "0 10px 18px rgba(0,0,0,.45), inset 0 2px 3px rgba(255,255,255,.95), inset 0 -6px 10px rgba(100,116,139,.45), inset 3px 0 6px rgba(255,255,255,.7)",
+        border: "1px solid rgba(148,163,184,.7)",
+      }}>
+      {(value ? pips[value] ?? [] : pips[5]!).map(([x, y], i) => (
+        <span key={i} className="absolute rounded-full"
+          style={{
+            left: `${x}%`, top: `${y}%`, width: "17%", height: "17%",
+            transform: "translate(-50%,-50%)",
+            background: value === 1
+              ? "radial-gradient(circle at 35% 30%,#fca5a5,#dc2626 55%,#7f1d1d)"
+              : "radial-gradient(circle at 35% 30%,#64748b,#1e293b 55%,#020617)",
+            boxShadow: "inset 0 2px 3px rgba(0,0,0,.65), 0 1px 1px rgba(255,255,255,.8)",
+          }} />
+      ))}
+    </div>
+  );
+}
+
+// Metal pawn token (SVG, gold / emerald gradients, real drop shadow).
+function Pawn({ player }: { player: LudoPlayer }) {
+  const fill = player === 0 ? "url(#pawn-gold)" : "url(#pawn-emerald)";
+  const edge = player === 0 ? "#78350f" : "#022c22";
+  return (
+    <svg viewBox="0 0 48 52" className="h-full w-full"
+      style={{ filter: "drop-shadow(0 5px 4px rgba(0,0,0,.55))" }} aria-hidden="true">
+      <ellipse cx="24" cy="47" rx="13" ry="3.6" fill="rgba(0,0,0,.35)" />
+      <path d="M13 46 L16.5 31 Q17.5 26 24 26 Q30.5 26 31.5 31 L35 46 Q35 48.5 24 48.5 Q13 48.5 13 46 Z"
+        fill={fill} stroke={edge} strokeWidth="1.4" />
+      <ellipse cx="24" cy="27.5" rx="10.5" ry="4" fill={fill} stroke={edge} strokeWidth="1.4" />
+      <circle cx="24" cy="15" r="10" fill={fill} stroke={edge} strokeWidth="1.4" />
+      <ellipse cx="20" cy="11" rx="4.2" ry="2.8" fill="rgba(255,255,255,.85)" transform="rotate(-24 20 11)" />
+      <path d="M17 34 Q19 41 18 45" stroke="rgba(255,255,255,.55)" strokeWidth="2.4"
+        fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const YARDS = [
+  { pos: "left-0 top-0", round: "rounded-br-[28px]", active: true,
+    bg: "linear-gradient(145deg,#fbbf24 0%,#f59e0b 45%,#b45309 100%)", ring: "#92400e" },
+  { pos: "right-0 top-0", round: "rounded-bl-[28px]", active: false,
+    bg: "linear-gradient(215deg,#f87171 0%,#dc2626 45%,#7f1d1d 100%)", ring: "#7f1d1d" },
+  { pos: "bottom-0 left-0", round: "rounded-tr-[28px]", active: false,
+    bg: "linear-gradient(35deg,#60a5fa 0%,#2563eb 45%,#1e3a8a 100%)", ring: "#1e3a8a" },
+  { pos: "bottom-0 right-0", round: "rounded-tl-[28px]", active: true,
+    bg: "linear-gradient(325deg,#34d399 0%,#059669 45%,#064e3b 100%)", ring: "#064e3b" },
+] as const;
+
 function Board({ game, moves, onToken }: {
   game: LudoState;
   moves: number[];
   onToken: (token: number) => void;
 }) {
   const cells = useMemo(() => {
-    const map = new Map<string, { safe?: boolean; home?: LudoPlayer; start?: LudoPlayer }>();
-    LOOP.forEach(([r, c], i) => map.set(`${r},${c}`, { safe: SAFE_LOOP.has(i) }));
+    const map = new Map<string, { safe?: boolean; home?: LudoPlayer; start?: LudoPlayer | undefined }>();
+    LOOP.forEach(([r, c], i) => map.set(`${r},${c}`, {
+      safe: SAFE_LOOP.has(i),
+      start: i === 0 ? 0 : i === 26 ? 1 : undefined,
+    }));
     ([0, 1] as LudoPlayer[]).forEach((p) => {
       HOME_COL[p].forEach(([r, c]) => map.set(`${r},${c}`, { home: p }));
     });
@@ -521,60 +584,137 @@ function Board({ game, moves, onToken }: {
   }, []);
 
   return (
-    <div className="relative mx-auto mt-3 aspect-square w-full max-w-[520px] overflow-hidden rounded-2xl border-4 border-amber-900/70 shadow-xl"
-      style={{ background: "linear-gradient(145deg,#fef3c7,#fde68a 45%,#fcd34d)" }}>
-      {/* base yards */}
-      <div className="absolute left-0 top-0 h-[40%] w-[40%] rounded-br-3xl bg-amber-500/90 shadow-inner" />
-      <div className="absolute bottom-0 right-0 h-[40%] w-[40%] rounded-tl-3xl bg-emerald-600/85 shadow-inner" />
-      <div className="absolute left-[6%] top-[6%] h-[28%] w-[28%] rounded-2xl bg-white/90 shadow" />
-      <div className="absolute bottom-[6%] right-[6%] h-[28%] w-[28%] rounded-2xl bg-white/90 shadow" />
-      {/* centre */}
-      <div className="absolute left-[40%] top-[40%] flex h-[20%] w-[20%] items-center justify-center text-2xl"
-        style={{ background: "conic-gradient(from 45deg,#f59e0b 0 25%,#f8fafc 0 50%,#10b981 0 75%,#f8fafc 0)" }}>
-        🏠
-      </div>
-      {/* track cells */}
-      {[...cells.entries()].map(([key, cell]) => {
-        const [r = 0, c = 0] = key.split(",").map(Number);
-        return (
-          <div key={key} className="absolute flex items-center justify-center border border-black/25 text-[10px]"
+    // Polished wooden frame around a glossy raised board — HD table look.
+    <div className="relative mx-auto mt-3 w-full max-w-[540px] rounded-[30px] p-[10px]"
+      style={{
+        background:
+          "repeating-linear-gradient(93deg, rgba(255,220,160,.10) 0 3px, rgba(0,0,0,.12) 3px 6px), linear-gradient(145deg,#92600f 0%,#6b3f0a 35%,#4a2a06 70%,#7c4a10 100%)",
+        boxShadow: "0 24px 44px rgba(0,0,0,.55), 0 6px 14px rgba(0,0,0,.45), inset 0 2px 3px rgba(255,224,168,.65), inset 0 -4px 8px rgba(0,0,0,.6)",
+      }}>
+      <div className="relative aspect-square w-full overflow-hidden rounded-[20px]"
+        style={{
+          background:
+            "radial-gradient(120% 90% at 30% 18%, rgba(255,255,255,.85), rgba(255,255,255,0) 55%), repeating-linear-gradient(45deg, rgba(180,130,40,.05) 0 2px, transparent 2px 5px), linear-gradient(150deg,#fffbeb 0%,#fef3c7 55%,#fde68a 100%)",
+          boxShadow: "inset 0 3px 10px rgba(120,72,10,.45), inset 0 -8px 18px rgba(120,72,10,.35)",
+        }}>
+        <svg width="0" height="0" className="absolute" aria-hidden="true">
+          <defs>
+            <linearGradient id="pawn-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fffbeb" />
+              <stop offset="28%" stopColor="#fde68a" />
+              <stop offset="55%" stopColor="#f59e0b" />
+              <stop offset="82%" stopColor="#b45309" />
+              <stop offset="100%" stopColor="#78350f" />
+            </linearGradient>
+            <linearGradient id="pawn-emerald" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ecfdf5" />
+              <stop offset="28%" stopColor="#6ee7b7" />
+              <stop offset="55%" stopColor="#10b981" />
+              <stop offset="82%" stopColor="#047857" />
+              <stop offset="100%" stopColor="#022c22" />
+            </linearGradient>
+          </defs>
+        </svg>
+
+        {/* four rich yards — gold + emerald play, ruby + sapphire fill the
+            other corners so no corner looks empty/paper-flat */}
+        {YARDS.map((yard, i) => (
+          <div key={i} className={`absolute h-[40%] w-[40%] ${yard.pos} ${yard.round}`}
             style={{
-              left: `${(c / 15) * 100}%`, top: `${(r / 15) * 100}%`,
-              width: `${100 / 15}%`, height: `${100 / 15}%`,
-              background: cell.home === 0 ? "#fcd34d" : cell.home === 1 ? "#6ee7b7" : "#fffbeb",
-              boxShadow: "inset 0 1px 2px rgba(0,0,0,.18)",
+              background: yard.bg,
+              opacity: yard.active ? 1 : 0.92,
+              boxShadow: "inset 0 3px 6px rgba(255,255,255,.5), inset 0 -10px 18px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.3)",
             }}>
-            {cell.safe ? "★" : ""}
-          </div>
-        );
-      })}
-      {/* tokens — polished metal look: radial highlight, bevel ring, drop shadow */}
-      {([0, 1] as LudoPlayer[]).map((player) =>
-        game.tokens[player].map((progress, token) => {
-          const [r, c] = tokenPos(player, token, progress);
-          const movable = player === game.turn && moves.includes(token);
-          const metal = player === 0
-            ? "radial-gradient(circle at 32% 28%, #fffbeb 0%, #fde68a 18%, #fbbf24 42%, #d97706 72%, #92400e 100%)"
-            : "radial-gradient(circle at 32% 28%, #ecfdf5 0%, #a7f3d0 18%, #34d399 42%, #047857 72%, #064e3b 100%)";
-          return (
-            <button key={`${player}-${token}`} type="button" disabled={!movable}
-              onClick={() => onToken(token)}
-              aria-label={`${player === 0 ? "golden" : "emerald"} metal token ${token + 1}`}
-              className={`absolute z-10 flex items-center justify-center rounded-full font-bold text-white transition-all duration-500 ${movable ? "animate-bounce ring-4 ring-amber-300" : ""}`}
+            <div className="absolute inset-[15%] rounded-[22px]"
               style={{
-                left: `${((c + 0.5) / 15) * 100}%`, top: `${((r + 0.5) / 15) * 100}%`,
-                width: "5.6%", height: "5.6%", transform: "translate(-50%,-58%)",
-                background: metal,
-                border: "2px solid rgba(255,255,255,.85)",
-                boxShadow: "0 4px 6px rgba(0,0,0,.45), inset 0 -3px 5px rgba(0,0,0,.45), inset 0 2px 3px rgba(255,255,255,.8)",
-                textShadow: "0 1px 2px rgba(0,0,0,.6)",
-                fontSize: "clamp(9px,2.4vw,14px)",
+                background: "linear-gradient(150deg,#ffffff 0%,#fef9ec 60%,#e7dcc3 100%)",
+                boxShadow: "inset 0 4px 10px rgba(0,0,0,.28), inset 0 -3px 6px rgba(255,255,255,.9), 0 2px 5px rgba(0,0,0,.3)",
               }}>
-              ♟
-            </button>
+              {/* recessed token sockets */}
+              {[[27, 27], [73, 27], [27, 73], [73, 73]].map(([x, y], j) => (
+                <span key={j} className="absolute rounded-full"
+                  style={{
+                    left: `${x}%`, top: `${y}%`, width: "30%", height: "30%",
+                    transform: "translate(-50%,-50%)",
+                    background: "radial-gradient(circle at 38% 32%, #ffffff, #e5d9bd 70%, #cbb98a 100%)",
+                    backgroundColor: "#efe4c8",
+                    border: `2px solid ${yard.ring}55`,
+                    boxShadow: "inset 0 4px 7px rgba(0,0,0,.35), inset 0 -2px 3px rgba(255,255,255,.9)",
+                  }} />
+              ))}
+            </div>
+          </div>
+        ))}
+
+        {/* centre pyramid */}
+        <div className="absolute left-[40%] top-[40%] h-[20%] w-[20%]"
+          style={{
+            background: "conic-gradient(from 45deg,#f59e0b 0 25%,#dc2626 0 50%,#059669 0 75%,#2563eb 0)",
+            boxShadow: "inset 0 0 0 2px rgba(120,72,10,.5), inset 0 6px 12px rgba(255,255,255,.45), inset 0 -8px 14px rgba(0,0,0,.4), 0 3px 8px rgba(0,0,0,.35)",
+            clipPath: "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)",
+          }} />
+        <div className="absolute left-1/2 top-1/2 z-[6] flex h-[9%] w-[9%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-base"
+          style={{
+            background: "radial-gradient(circle at 35% 28%,#ffffff,#fde68a 55%,#d97706)",
+            boxShadow: "0 4px 8px rgba(0,0,0,.45), inset 0 -3px 5px rgba(146,64,14,.6), inset 0 2px 3px rgba(255,255,255,.9)",
+          }}>
+          🏠
+        </div>
+
+        {/* raised glossy track tiles */}
+        {[...cells.entries()].map(([key, cell]) => {
+          const [r = 0, c = 0] = key.split(",").map(Number);
+          const bg = cell.home === 0 || cell.start === 0
+            ? "linear-gradient(150deg,#fde68a,#f59e0b 70%,#d97706)"
+            : cell.home === 1 || cell.start === 1
+              ? "linear-gradient(150deg,#a7f3d0,#10b981 70%,#047857)"
+              : "linear-gradient(150deg,#ffffff,#fff7e0 65%,#eadfc2)";
+          return (
+            <div key={key} className="absolute flex items-center justify-center text-[11px] font-bold"
+              style={{
+                left: `${(c / 15) * 100}%`, top: `${(r / 15) * 100}%`,
+                width: `${100 / 15}%`, height: `${100 / 15}%`,
+                background: bg,
+                color: "#b45309",
+                border: "1px solid rgba(120,72,10,.4)",
+                boxShadow: "inset 0 2px 2px rgba(255,255,255,.9), inset 0 -3px 4px rgba(120,72,10,.35), 0 1px 2px rgba(0,0,0,.22)",
+                textShadow: "0 1px 0 rgba(255,255,255,.8)",
+              }}>
+              {cell.safe && cell.start === undefined ? "★" : ""}
+            </div>
           );
-        }),
-      )}
+        })}
+
+        {/* glass gloss sweep over the board, under the tokens */}
+        <div className="pointer-events-none absolute inset-0 z-[5]"
+          style={{
+            background: "linear-gradient(118deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.06) 34%, transparent 52%, rgba(120,72,10,.10) 100%)",
+          }} />
+
+        {/* metal pawn tokens */}
+        {([0, 1] as LudoPlayer[]).map((player) =>
+          game.tokens[player].map((progress, token) => {
+            const [r, c] = tokenPos(player, token, progress);
+            const movable = player === game.turn && moves.includes(token);
+            return (
+              <button key={`${player}-${token}`} type="button" disabled={!movable}
+                onClick={() => onToken(token)}
+                aria-label={`${player === 0 ? "golden" : "emerald"} metal token ${token + 1}`}
+                className="absolute z-10 transition-all duration-500"
+                style={{
+                  left: `${((c + 0.5) / 15) * 100}%`, top: `${((r + 0.5) / 15) * 100}%`,
+                  width: "6.4%", height: "7%",
+                  transform: "translate(-50%,-72%)",
+                  filter: movable ? "drop-shadow(0 0 7px rgba(251,191,36,.95))" : undefined,
+                }}>
+                <span className={`block h-full w-full ${movable ? "animate-bounce" : ""}`}>
+                  <Pawn player={player} />
+                </span>
+              </button>
+            );
+          }),
+        )}
+      </div>
     </div>
   );
 }
