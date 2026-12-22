@@ -1450,6 +1450,84 @@ export type Database = {
         }
         Relationships: []
       }
+      site_analytics_events: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          memory_id: string | null
+          owner_id: string
+          path: string
+          subdomain: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          memory_id?: string | null
+          owner_id: string
+          path?: string
+          subdomain: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          memory_id?: string | null
+          owner_id?: string
+          path?: string
+          subdomain?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_analytics_events_memory_id_fkey"
+            columns: ["memory_id"]
+            isOneToOne: false
+            referencedRelation: "memories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_form_submissions: {
+        Row: {
+          created_at: string
+          fields: NonNullable<Json>
+          id: string
+          is_read: boolean
+          memory_id: string | null
+          owner_id: string
+          subdomain: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          is_read?: boolean
+          memory_id?: string | null
+          owner_id: string
+          subdomain: string
+        }
+        Update: {
+          created_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          is_read?: boolean
+          memory_id?: string | null
+          owner_id?: string
+          subdomain?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_form_submissions_memory_id_fkey"
+            columns: ["memory_id"]
+            isOneToOne: false
+            referencedRelation: "memories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       template_selections: {
         Row: {
           color: string
