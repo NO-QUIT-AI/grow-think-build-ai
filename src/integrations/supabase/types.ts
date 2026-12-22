@@ -39,6 +39,49 @@ export type Database = {
         }
         Relationships: []
       }
+      app_health_reports: {
+        Row: {
+          app_version: string
+          fingerprint: string
+          first_seen_at: string
+          id: string
+          kind: string
+          last_seen_at: string
+          message: string
+          report_count: number
+          route: string
+          status: string
+          tool: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_version?: string
+          fingerprint: string
+          first_seen_at?: string
+          id?: string
+          kind: string
+          last_seen_at?: string
+          message: string
+          report_count?: number
+          route?: string
+          status?: string
+          tool?: string
+        }
+        Update: {
+          app_version?: string
+          fingerprint?: string
+          first_seen_at?: string
+          id?: string
+          kind?: string
+          last_seen_at?: string
+          message?: string
+          report_count?: number
+          route?: string
+          status?: string
+          tool?: string
+        }
+        Relationships: []
+      }
       app_user_connections: {
         Row: {
           connection_key_ciphertext: string
@@ -1145,57 +1188,6 @@ export type Database = {
         }
         Relationships: []
       }
-      user_blocks: {
-        Row: {
-          blocked_id: string
-          blocker_id: string
-          created_at: string
-        }
-        Insert: {
-          blocked_id: string
-          blocker_id: string
-          created_at?: string
-        }
-        Update: {
-          blocked_id?: string
-          blocker_id?: string
-          created_at?: string
-        }
-        Relationships: []
-      }
-      user_reports: {
-        Row: {
-          context: string
-          created_at: string
-          details: string | null
-          id: string
-          reason: string
-          reported_id: string
-          reporter_id: string
-          status: string
-        }
-        Insert: {
-          context?: string
-          created_at?: string
-          details?: string | null
-          id?: string
-          reason: string
-          reported_id: string
-          reporter_id: string
-          status?: string
-        }
-        Update: {
-          context?: string
-          created_at?: string
-          details?: string | null
-          id?: string
-          reason?: string
-          reported_id?: string
-          reporter_id?: string
-          status?: string
-        }
-        Relationships: []
-      }
       nqai_wallets: {
         Row: {
           balance: number
@@ -1579,6 +1571,25 @@ export type Database = {
         }
         Relationships: []
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       user_plans: {
         Row: {
           plan: string
@@ -1595,6 +1606,40 @@ export type Database = {
           plan?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      user_reports: {
+        Row: {
+          context: string
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reported_id: string
+          reporter_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          context?: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason: string
+          reported_id: string
+          reporter_id: string
+          status?: string
+        }
+        Update: {
+          context?: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          reported_id?: string
+          reporter_id?: string
+          status?: string
         }
         Relationships: []
       }
@@ -1697,6 +1742,7 @@ export type Database = {
     Functions: {
       ad_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
+      block_exists: { Args: { a: string; b: string }; Returns: boolean }
       check_subdomain_availability: {
         Args: { _subdomain: string }
         Returns: boolean
@@ -1777,6 +1823,17 @@ export type Database = {
       rename_build_subdomain: {
         Args: { _build_id: string; _subdomain: string }
         Returns: string
+      }
+      report_app_health: {
+        Args: {
+          _app_version: string
+          _fingerprint: string
+          _kind: string
+          _message: string
+          _route: string
+          _tool: string
+        }
+        Returns: undefined
       }
       reserve_paid_video: {
         Args: {
