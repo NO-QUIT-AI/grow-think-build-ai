@@ -60,7 +60,6 @@ const TOOLS: Tool[] = [
   { id: "voice", icon: Mic, section: "daily" },
   { id: "scout", icon: Radar, section: "daily" },
   { id: "github", icon: Github, section: "builder" },
-  { id: "survival", icon: ShieldCheck, section: "daily" },
   { id: "site-inbox", icon: Inbox, section: "builder" },
 ];
 
@@ -123,7 +122,6 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "video-background-changer": onClose(); void navigate({ to: "/video-background-changer" }); return;
       case "background-remover": onClose(); void navigate({ to: "/background-remover" }); return;
       case "passport-photo": onClose(); void navigate({ to: "/passport-photo" }); return;
-      case "survival": onClose(); void navigate({ to: "/survival-game" }); return;
       case "auto-video": onClose(); void navigate({ to: "/auto-video" }); return;
       case "site-inbox": onClose(); void navigate({ to: "/site-inbox" }); return;
       case "scout": onClose(); void navigate({ to: "/scout" }); return;

@@ -134,14 +134,6 @@ export const HELP_ENTRIES: HelpEntry[] = [
     tip: "Never open a stranger's link or attachment.",
   },
   {
-    id: "games", title: "Games", icon: "game",
-    keywords: ["game", "khelna", "khel", "survival game", "desert survival", "گیم"],
-    route: "/survival-game",
-    what: "Play Desert Survival Adventure inside NO QUIT AI: climb, build, cross the sea and rescue people.",
-    steps: ["Open the Games page.", "Tap Play Desert Survival.", "Finish every goal, then reach the camp to unlock the next level."],
-    tip: "Finishing a level unlocks the next one.",
-  },
-  {
     id: "leaderboard", title: "Leaderboard (Top Builders)", icon: "trophy",
     keywords: ["leaderboard", "top builders", "ranking", "sab se upar"],
     route: "/leaderboard",

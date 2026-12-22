@@ -53,7 +53,6 @@ const en = {
     voice: "Voice Tools",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
-    survival: "Emergency Survival Game",
     "site-inbox": "Order Inbox + Analytics",
   },
 };
@@ -111,7 +110,6 @@ const ur: Texts = {
     voice: "Voice Tools",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
-    survival: "Emergency Survival Game",
     "site-inbox": "Order Inbox + Analytics",
   },
 };
@@ -167,7 +165,6 @@ const hi: Texts = {
     voice: "वॉइस टूल",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
-    survival: "आपातकालीन सर्वाइवल गेम",
     "site-inbox": "Order Inbox + Analytics",
   },
 };
@@ -223,7 +220,6 @@ const ar: Texts = {
     voice: "أدوات الصوت",
     scout: "Scott Coach / Master Scout Agent",
     github: "GitHub Connect",
-    survival: "لعبة البقاء في الطوارئ",
     "site-inbox": "Order Inbox + Analytics",
   },
 };

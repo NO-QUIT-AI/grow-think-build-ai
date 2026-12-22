@@ -31,7 +31,6 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScottRouteImport } from './routes/scott'
 import { Route as SpaceRouteImport } from './routes/space'
-import { Route as SurvivalGameRouteImport } from './routes/survival-game'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAutoVideoRouteImport } from './routes/_authenticated/auto-video'
 import { Route as AuthenticatedBackgroundRemoverRouteImport } from './routes/_authenticated/background-remover'
@@ -208,11 +207,6 @@ const ScottRoute = ScottRouteImport.update({
 const SpaceRoute = SpaceRouteImport.update({
   id: '/space',
   path: '/space',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SurvivalGameRoute = SurvivalGameRouteImport.update({
-  id: '/survival-game',
-  path: '/survival-game',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -596,7 +590,6 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
-  '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/background-remover': typeof AuthenticatedBackgroundRemoverRoute
@@ -688,7 +681,6 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
-  '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/background-remover': typeof AuthenticatedBackgroundRemoverRoute
@@ -782,7 +774,6 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
-  '/survival-game': typeof SurvivalGameRoute
   '/terms': typeof TermsRoute
   '/_authenticated/auto-video': typeof AuthenticatedAutoVideoRoute
   '/_authenticated/background-remover': typeof AuthenticatedBackgroundRemoverRoute
@@ -876,7 +867,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/scott'
     | '/space'
-    | '/survival-game'
     | '/terms'
     | '/auto-video'
     | '/background-remover'
@@ -968,7 +958,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/scott'
     | '/space'
-    | '/survival-game'
     | '/terms'
     | '/auto-video'
     | '/background-remover'
@@ -1061,7 +1050,6 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/scott'
     | '/space'
-    | '/survival-game'
     | '/terms'
     | '/_authenticated/auto-video'
     | '/_authenticated/background-remover'
@@ -1155,7 +1143,6 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScottRoute: typeof ScottRoute
   SpaceRoute: typeof SpaceRoute
-  SurvivalGameRoute: typeof SurvivalGameRoute
   TermsRoute: typeof TermsRoute
   ApiAgentsNightlyRoute: typeof ApiAgentsNightlyRoute
   ApiAgentsStatusRoute: typeof ApiAgentsStatusRoute
@@ -1350,13 +1337,6 @@ declare module '@tanstack/react-router' {
       path: '/space'
       fullPath: '/space'
       preLoaderRoute: typeof SpaceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/survival-game': {
-      id: '/survival-game'
-      path: '/survival-game'
-      fullPath: '/survival-game'
-      preLoaderRoute: typeof SurvivalGameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1940,7 +1920,6 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ScottRoute: ScottRoute,
   SpaceRoute: SpaceRoute,
-  SurvivalGameRoute: SurvivalGameRoute,
   TermsRoute: TermsRoute,
   ApiAgentsNightlyRoute: ApiAgentsNightlyRoute,
   ApiAgentsStatusRoute: ApiAgentsStatusRoute,

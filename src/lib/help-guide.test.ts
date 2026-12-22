@@ -37,7 +37,6 @@ test("every tool request routes straight to its own page", () => {
     ["ready design template chahiye", "/template-studio"],
     ["dukaan ki website banana hai", "/website-maker"],
     ["scam report karna hai hifazat", "/security-center"],
-    ["game khelna hai", "/survival-game"],
     ["top builders ranking dekho", "/leaderboard"],
     ["login karna hai password bhool gaya", "/auth"],
     ["dost ko call karna hai", "/messages"],
