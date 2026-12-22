@@ -155,9 +155,9 @@
   --sidebar-ring: #0f766e;
   --shadow-panel: 0 24px 60px -30px rgb(15 23 42 / 0.25);
   --gradient-surface: linear-gradient(160deg, #ffffff, #f8fafc);
-  background: #ffffff;
+  background: linear-gradient(180deg, #ecfdf5 0%, #f0fdf9 32%, #ffffff 68%, #f8fafc 100%);
   color: #0f172a;
-  box-shadow: 0 0 0 100vmax #ffffff;
+  box-shadow: 0 0 0 100vmax #ecfdf5;
   clip-path: inset(0 -100vmax);
 }
 .home-light .genesis-chat {

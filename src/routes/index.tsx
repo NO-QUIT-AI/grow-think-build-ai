@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, ArrowUp, Coins, FileText, Hammer, Home as HomeIcon, LogOut, Mic, User, Users, UserPlus, Radio, Wrench } from "lucide-react";
+import { ArrowRight, ArrowUp, Coins, FileText, Hammer, Home as HomeIcon, LogOut, Mic, User, Users, UserPlus, Radio, Wrench, Globe, Image as ImageIcon, Wallet, Search, Smartphone, Sparkles, Gift } from "lucide-react";
 import logoAsset from "@/assets/logo.jpg.asset.json";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { useJalsaMode } from "@/hooks/useJalsaMode";
 import type { StudioContext } from "@/lib/studio-edit";
 import type { BuildActivity } from "@/lib/build-activity";
 import { LiveBuildProgress } from "@/components/nova/LiveBuildProgress";
-import { OPEN_TOOLS_EVT, CHAT_ACTION_EVT } from "@/components/nova/ToolsMenu";
+import { OPEN_TOOLS_EVT } from "@/components/nova/ToolsMenu";
 import { parseVoiceCommand, storeVoicePrefill, VOICE_TOOL_ROUTES } from "@/lib/voice-command";
 
 export const Route = createFileRoute("/")({
@@ -192,7 +192,7 @@ function Home() {
       </div>
 
       <InviteDialog userId={user.id} open={inviteOpen} onOpenChange={setInviteOpen} />
-      <HomePrompt onChat={(text) => { setActiveTab("chat"); window.dispatchEvent(new CustomEvent(CHAT_ACTION_EVT, { detail: { prefill: text } })); }} />
+      <HomePrompt heroOnly />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mb-3 grid w-full grid-cols-5 gap-0.5">
@@ -239,7 +239,7 @@ function Home() {
 }
 
 /** Clean front: one prompt box with mic + 4 small shortcuts (design plan). */
-function HomePrompt({ guest, onChat }: { guest?: boolean; onChat?: (text: string) => void }) {
+function HomePrompt({ guest, heroOnly, onChat }: { guest?: boolean; heroOnly?: boolean; onChat?: (text: string) => void }) {
   const { lang } = useLanguage();
   const tx = homeAuthTexts(lang);
   const tools = toolsMenuTexts(lang).tools;
@@ -253,22 +253,24 @@ function HomePrompt({ guest, onChat }: { guest?: boolean; onChat?: (text: string
     if (onChat) onChat(text); else void navigate({ to: "/bol-kar-kaam" });
   };
   const shortcuts = [
-    ["/invoice-maker", tools.invoice],
-    ["/cv", tools.cvs],
-    ["/logo-maker", tools["logo-maker"]],
-    ["/whatsapp-order-maker", tools["whatsapp-order"]],
+    ["/invoice-maker", tools.invoice, "bg-emerald-100 text-emerald-800 border-emerald-200"],
+    ["/cv", tools.cvs, "bg-sky-100 text-sky-800 border-sky-200"],
+    ["/logo-maker", tools["logo-maker"], "bg-amber-100 text-amber-800 border-amber-200"],
+    ["/whatsapp-order-maker", tools["whatsapp-order"], "bg-rose-100 text-rose-800 border-rose-200"],
   ] as const;
   return (
-    <section className="mx-auto mb-6 w-full max-w-xl">
-      <h2 className="mb-3 text-center text-xl font-semibold">{tx.promptTitle}</h2>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex items-center gap-2 rounded-full border border-border bg-card p-1.5 shadow-sm focus-within:border-primary/60">
+    <section className="mx-auto mb-6 w-full max-w-xl rounded-[2rem] border border-emerald-100 bg-white/80 px-4 py-6 shadow-[0_20px_50px_-24px_rgba(5,150,105,0.45)] backdrop-blur">
+      <img src={logoAsset.url} alt="NO QUIT AI logo" className="mx-auto mb-3 h-20 w-20 rounded-[1.4rem] border border-emerald-100 object-cover shadow-lg" />
+      <h2 className="mb-1 text-center text-2xl font-bold tracking-tight">NO QUIT AI</h2>
+      <p className="mb-4 text-center text-sm font-medium text-emerald-700">{tx.promptTitle}</p>
+      {!heroOnly && <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex items-center gap-2 rounded-full border border-border bg-card p-1.5 shadow-sm focus-within:border-primary/60">
         <input value={value} onChange={(e) => setValue(e.target.value)} placeholder={tx.promptPlaceholder} aria-label={tx.promptTitle} className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" />
         <Link to="/bol-kar-kaam" aria-label={tools["bol-kar-kaam"]} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary hover:bg-secondary"><Mic className="h-5 w-5" /></Link>
         <button type="submit" aria-label={tx.promptGo} className="btn-green flex h-9 w-9 shrink-0 items-center justify-center rounded-full"><ArrowUp className="h-5 w-5" /></button>
-      </form>
+      </form>}
       <div className="mt-3 flex flex-wrap justify-center gap-2">
-        {shortcuts.map(([to, label]) => (
-          <Link key={to} to={to} className="rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-xs font-medium transition-colors hover:border-primary/60">{label}</Link>
+        {shortcuts.map(([to, label, tone]) => (
+          <Link key={to} to={to} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-transform hover:-translate-y-0.5 ${tone}`}>{label}</Link>
         ))}
       </div>
       {guest && <p className="mt-3 text-center text-xs text-muted-foreground">{tx.freeTools}</p>}
@@ -299,14 +301,14 @@ function BottomNav({ guest, onMakeApp, onTools }: { guest?: boolean; onMakeApp?:
 }
 
 const PROJECT_CARDS = [
-  { id: "website-builder", titleKey: "cardWebsiteTitle", textKey: "cardWebsiteText" },
-  { id: "cv-maker", titleKey: "cardCvTitle", textKey: "cardCvText" },
-  { id: "photo-editor", titleKey: "cardPhotoTitle", textKey: "cardPhotoText" },
-  { id: "expense-tracker", titleKey: "cardExpenseTitle", textKey: "cardExpenseText" },
-  { id: "domain-search", titleKey: "cardDomainTitle", textKey: "cardDomainText" },
-  { id: "phone-tools", titleKey: "cardPhoneTitle", textKey: "cardPhoneText" },
-  { id: "ai-tools", titleKey: "cardAiTitle", textKey: "cardAiText" },
-  { id: "community-rewards", titleKey: "cardCommunityTitle", textKey: "cardCommunityText" },
+  { id: "website-builder", titleKey: "cardWebsiteTitle", textKey: "cardWebsiteText", Icon: Globe, tone: "bg-emerald-100 text-emerald-700" },
+  { id: "cv-maker", titleKey: "cardCvTitle", textKey: "cardCvText", Icon: FileText, tone: "bg-sky-100 text-sky-700" },
+  { id: "photo-editor", titleKey: "cardPhotoTitle", textKey: "cardPhotoText", Icon: ImageIcon, tone: "bg-rose-100 text-rose-700" },
+  { id: "expense-tracker", titleKey: "cardExpenseTitle", textKey: "cardExpenseText", Icon: Wallet, tone: "bg-amber-100 text-amber-700" },
+  { id: "domain-search", titleKey: "cardDomainTitle", textKey: "cardDomainText", Icon: Search, tone: "bg-violet-100 text-violet-700" },
+  { id: "phone-tools", titleKey: "cardPhoneTitle", textKey: "cardPhoneText", Icon: Smartphone, tone: "bg-cyan-100 text-cyan-700" },
+  { id: "ai-tools", titleKey: "cardAiTitle", textKey: "cardAiText", Icon: Sparkles, tone: "bg-fuchsia-100 text-fuchsia-700" },
+  { id: "community-rewards", titleKey: "cardCommunityTitle", textKey: "cardCommunityText", Icon: Gift, tone: "bg-lime-100 text-lime-700" },
 ] as const;
 
 
@@ -332,10 +334,11 @@ function SeoContent() {
             key={card.id}
             to={card.id === "cv-maker" ? "/cv" : card.id === "photo-editor" || card.id === "expense-tracker" ? "/auth" : "/about-project"}
             {...(card.id === "photo-editor" || card.id === "expense-tracker" || card.id === "cv-maker" ? {} : { hash: card.id })}
-            className="group rounded-2xl border border-border bg-card/60 p-4 transition-colors hover:border-primary/60 hover:bg-card"
+            className="group rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-foreground">{tx[card.titleKey]}</h3>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.tone}`}><card.Icon className="h-5 w-5" /></span>
+              <h3 className="flex-1 text-sm font-semibold text-foreground">{tx[card.titleKey]}</h3>
               <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">{tx[card.textKey]}</p>
