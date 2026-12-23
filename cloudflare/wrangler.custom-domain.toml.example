@@ -1,0 +1,16 @@
+# PREPARED ONLY — do not deploy without owner approval.
+# Deploy steps (later, each approved): enable Cloudflare for SaaS on the
+# noquitai.com zone (payment method on file, $0 within first 100 hostnames),
+# set this Worker as the fallback origin, create proxied DNS record
+# sites.noquitai.com -> this Worker, apply the build_custom_domains
+# migration, set server secrets CUSTOM_DOMAINS_ENABLED=true,
+# CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN (names only here, never values),
+# and VITE_CUSTOM_DOMAINS_ENABLED=true for the UI.
+name = "noquit-custom-domain"
+main = "custom-domain-worker.mjs"
+compatibility_date = "2026-12-23"
+workers_dev = false
+
+# [vars]
+# SUPABASE_URL = ""              # set at deploy
+# SUPABASE_PUBLISHABLE_KEY = ""  # anon key, set as Worker secret at deploy

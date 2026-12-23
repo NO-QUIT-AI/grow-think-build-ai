@@ -8,6 +8,21 @@ import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 import { useServerFn } from "@tanstack/react-start";
 import { normalizeDomain } from "@/lib/build-domain";
 import { checkBuildDomainFn } from "@/lib/build-domain.functions";
+import {
+  checkCustomDomainFn,
+  removeCustomDomainFn,
+  startCustomDomainFn,
+  type CustomDomainState,
+} from "@/lib/custom-domain.functions";
+
+/**
+ * True custom domain (user's own name stays in the address bar) via
+ * Cloudflare for SaaS. OFF until the owner enables it end-to-end
+ * (Cloudflare + migration + Worker); forwarding help below stays the
+ * live path until then.
+ */
+const CUSTOM_DOMAINS_UI_ENABLED =
+  (import.meta.env as Record<string, string | undefined>)["VITE_CUSTOM_DOMAINS_ENABLED"] === "true";
 
 /**
  * Flip to true once *.noquitai.com wildcard DNS + hosting actually serves
@@ -126,6 +141,7 @@ export function BuildDomain({
       )}
       {editing && <p className="mt-1 text-[10px] text-muted-foreground">Can only be changed once.</p>}
       <p className="mt-2 text-[10px] text-muted-foreground">✅ Public — anyone with the link can view it.</p>
+      {CUSTOM_DOMAINS_UI_ENABLED && <TrueCustomDomain buildId={buildId} />}
       <CustomDomainHelp target={urls.working} buildId={buildId} />
     </div>
   );
@@ -230,6 +246,83 @@ function CustomDomainHelp({ target, buildId }: { target: string; buildId: string
             )}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+const TRUE_DOMAIN_TEXT: Record<string, string> = {
+  pending: "Waiting for your DNS settings. Add the records below where you bought the domain, then press Check. It can take 10 minutes to 24 hours.",
+  active: "Connected. Your website now opens on your own domain with HTTPS.",
+  failed: "This domain could not be connected. Remove it and try again, or check the records below.",
+  disabled: "This domain is switched off.",
+  domain_taken: "That domain is already connected to another website.",
+  free_limit_reached: "Free custom domains are full right now. Please try later.",
+  invalid_domain: "Enter a domain like myshop.com",
+  not_published: "Publish this website first, then connect your domain.",
+  not_enabled: "Custom domains are not switched on yet.",
+};
+
+function TrueCustomDomain({ buildId }: { buildId: string }) {
+  const start = useServerFn(startCustomDomainFn);
+  const check = useServerFn(checkCustomDomainFn);
+  const remove = useServerFn(removeCustomDomainFn);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<CustomDomainState | null>(null);
+
+  async function run(fn: () => Promise<CustomDomainState>) {
+    setBusy(true);
+    try { setState(await fn()); }
+    catch { toast.error("Something went wrong. Please try again."); }
+    finally { setBusy(false); }
+  }
+
+  const connected = state && "hostname" in state ? state : null;
+  return (
+    <div className="mt-3 border-t border-primary/20 pt-2">
+      <p className="text-[11px] font-medium text-foreground">Your own domain (your name stays on top)</p>
+      <div className="mt-2 flex gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="myshop.com"
+          aria-label="Your domain"
+          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-xs outline-hidden"
+        />
+        <Button size="sm" className="h-8 shrink-0 text-xs" disabled={busy || name.trim().length < 4}
+          onClick={() => void run(() => start({ data: { buildId, domain: name } }))}>
+          Connect
+        </Button>
+      </div>
+      {state && state.status !== "none" && (
+        <p role="status" className="mt-2 text-[11px] text-muted-foreground">
+          {connected ? <span className="font-mono text-foreground">{connected.hostname}</span> : null}{" "}
+          {TRUE_DOMAIN_TEXT[state.status] ?? ""}
+        </p>
+      )}
+      {connected && connected.records.length > 0 && (
+        <div className="mt-2 space-y-1">
+          {connected.records.map((r) => (
+            <button key={`${r.type}-${r.name}-${r.purpose}`} type="button"
+              className="block w-full rounded-lg bg-background px-2 py-1.5 text-left font-mono text-[10px] text-muted-foreground"
+              onClick={() => { void navigator.clipboard.writeText(`${r.type} ${r.name} ${r.value}`); toast.success("Record copied"); }}>
+              {r.type} · {r.name} → {r.value}
+            </button>
+          ))}
+          <p className="text-[10px] text-muted-foreground">
+            Add these where you bought the domain. Also forward myshop.com (without www) to www.myshop.com there.
+            Tap a record to copy it.
+          </p>
+        </div>
+      )}
+      {connected && (
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="secondary" className="h-7 text-xs" disabled={busy}
+            onClick={() => void run(() => check({ data: { buildId } }))}>Check</Button>
+          <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={busy}
+            onClick={() => void run(() => remove({ data: { buildId } }))}>Remove domain</Button>
+        </div>
       )}
     </div>
   );
