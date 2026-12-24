@@ -1528,6 +1528,45 @@ export type Database = {
           },
         ]
       }
+      site_storage: {
+        Row: {
+          created_at: string
+          id: string
+          memory_id: string
+          state: NonNullable<Json>
+          subdomain: string
+          updated_at: string
+          visitor_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          memory_id: string
+          state?: NonNullable<Json>
+          subdomain: string
+          updated_at?: string
+          visitor_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          memory_id?: string
+          state?: NonNullable<Json>
+          subdomain?: string
+          updated_at?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_storage_memory_id_fkey"
+            columns: ["memory_id"]
+            isOneToOne: false
+            referencedRelation: "memories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       template_selections: {
         Row: {
           color: string
