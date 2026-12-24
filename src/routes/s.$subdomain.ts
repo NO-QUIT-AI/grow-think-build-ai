@@ -8,7 +8,7 @@ const notFound = `<!doctype html><html><head><meta charset="utf-8"><title>Not fo
 
 export async function serveSubdomain(
   sub: string,
-  opts?: { sandbox?: boolean; cookieHeader?: string | null },
+  opts?: { sandbox?: boolean; cookieHeader?: string | null; queryToken?: string | null },
 ): Promise<Response> {
   const subdomain = sub.toLowerCase();
   const sb = createClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, {
@@ -28,7 +28,7 @@ export async function serveSubdomain(
     try {
       const { visitorTokenFor, visitorCookieHeader, loadSiteStorage } =
         await import("@/lib/site-storage.server");
-      const { token, isNew } = visitorTokenFor(subdomain, opts?.cookieHeader ?? null);
+      const { token, isNew } = visitorTokenFor(subdomain, opts?.cookieHeader ?? null, opts?.queryToken ?? null);
       if (isNew) setCookie = visitorCookieHeader(subdomain, token);
       const saved = await loadSiteStorage(subdomain, token);
       html = injectSiteStorageConfig(html, { subdomain, token, saved });
@@ -62,6 +62,7 @@ export const Route = createFileRoute("/s/$subdomain")({
         serveSubdomain(params.subdomain, {
           sandbox: true,
           cookieHeader: request.headers.get("cookie"),
+          queryToken: new URL(request.url).searchParams.get("nqv"),
         }),
     },
   },

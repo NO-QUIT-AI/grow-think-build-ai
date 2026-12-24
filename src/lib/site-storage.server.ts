@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   isEmptyState,
+  shouldKeepExisting,
   isValidVisitorToken,
   parseCookie,
   visitorCookieName,
@@ -21,9 +22,15 @@ export function visitorTokenHash(token: string): string {
 export function visitorTokenFor(
   subdomain: string,
   cookieHeader: string | null,
+  queryToken?: string | null,
 ): { token: string; isNew: boolean } {
   const existing = parseCookie(cookieHeader, visitorCookieName(subdomain));
   if (isValidVisitorToken(existing)) return { token: existing, isNew: false };
+  // Cookie blocked/not stored (some phone in-app browsers): the shim puts
+  // the token in the URL query, which refresh/back preserve, so identity
+  // survives even without the cookie. A copied link already carries the
+  // full data in its hash, so this exposes nothing new to its holder.
+  if (isValidVisitorToken(queryToken)) return { token: queryToken, isNew: true };
   return { token: newVisitorToken(), isNew: true };
 }
 
@@ -85,6 +92,14 @@ export async function saveSiteStorage(
     const db = await adminDb();
     const memoryId = await siteMemoryId(db, subdomain);
     if (!memoryId) return false;
+    // Never let an empty app default wipe a save that has entries.
+    const { data: existing } = await db
+      .from("site_storage")
+      .select("state")
+      .eq("memory_id", memoryId)
+      .eq("visitor_hash", visitorTokenHash(token))
+      .maybeSingle();
+    if (shouldKeepExisting(existing?.state as SiteStorageState | undefined, state)) return true;
     const { error } = await db.from("site_storage").upsert(
       {
         memory_id: memoryId,

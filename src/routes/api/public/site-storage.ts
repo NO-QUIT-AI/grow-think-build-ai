@@ -42,8 +42,9 @@ export const Route = createFileRoute("/api/public/site-storage")({
           request.headers.get("cf-connecting-ip") ??
           request.headers.get("x-forwarded-for")?.split(",")[0] ??
           "unknown";
-        const token = request.headers.get("x-nq-visitor");
-        const parsed = parseSiteStorageSave(await request.json().catch(() => null));
+        const raw = (await request.json().catch(() => null)) as { token?: unknown } | null;
+        const token = request.headers.get("x-nq-visitor") ?? raw?.token;
+        const parsed = parseSiteStorageSave(raw);
         const cors = corsHeaders(request, parsed?.subdomain ?? null);
         if (!parsed || !isValidVisitorToken(token))
           return Response.json({ ok: false }, { status: 400, headers: cors });
@@ -54,8 +55,11 @@ export const Route = createFileRoute("/api/public/site-storage")({
         return Response.json({ ok }, { status: ok ? 200 : 500, headers: cors });
       },
       DELETE: async ({ request }) => {
-        const token = request.headers.get("x-nq-visitor");
-        const body = (await request.json().catch(() => null)) as { subdomain?: unknown } | null;
+        const body = (await request.json().catch(() => null)) as {
+          subdomain?: unknown;
+          token?: unknown;
+        } | null;
+        const token = request.headers.get("x-nq-visitor") ?? body?.token;
         const subdomain = isValidSubdomain(body?.subdomain) ? body.subdomain : null;
         const cors = corsHeaders(request, subdomain);
         if (!subdomain || !isValidVisitorToken(token))

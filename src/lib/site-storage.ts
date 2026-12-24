@@ -95,6 +95,54 @@ export function isEmptyState(state: SiteStorageState | null | undefined): boolea
   return !state || (Object.keys(state.kv).length === 0 && state.hash === "");
 }
 
+function hasDataArray(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0 || value.some(hasDataArray);
+  if (value && typeof value === "object")
+    return Object.values(value as Record<string, unknown>).some(hasDataArray);
+  return false;
+}
+
+/**
+ * True when a state carries no real entries: no kv, and its hash is empty
+ * or a data= JSON blob whose arrays are all empty (a generated app's
+ * fresh default, e.g. Hisab profiles {"Rider 1": []}). Such a state must
+ * never overwrite a saved state that has entries — on a phone, one failed
+ * restore (cookie blocked / DB hiccup) made the app boot empty and its
+ * first auto-save wiped the good server copy (Rider Hisab, 2026-12-24).
+ * Clearing data stays possible via the explicit Delete button.
+ */
+export function isEmptyishState(state: SiteStorageState | null | undefined): boolean {
+  if (!state) return true;
+  if (Object.keys(state.kv).length > 0) return false;
+  if (!state.hash) return true;
+  const dataPart = state.hash.split("&").find((x) => x.startsWith("data="));
+  if (!dataPart) return false;
+  try {
+    return !hasDataArray(JSON.parse(decodeURIComponent(dataPart.slice(5))));
+  } catch {
+    return false;
+  }
+}
+
+/** Keep the existing save when the incoming one is an empty default. */
+export function shouldKeepExisting(
+  existing: SiteStorageState | null | undefined,
+  next: SiteStorageState,
+): boolean {
+  return !!existing && !isEmptyishState(existing) && isEmptyishState(next);
+}
+
+/** Visitor token carried in the page URL (?nqv=) as a cookie fallback. */
+export function visitorTokenFromSearch(search: string | null | undefined): string | null {
+  if (!search) return null;
+  try {
+    const token = new URLSearchParams(search).get("nqv");
+    return isValidVisitorToken(token) ? token : null;
+  } catch {
+    return null;
+  }
+}
+
 const CONFIG_PLACEHOLDER = "__NQ_STORAGE_CONFIG__";
 
 /**

@@ -52,7 +52,10 @@ export default {
       const m = host.match(/^([a-z0-9-]+)\.noquitai\.com$/);
       if (m && m[1] !== "www") {
         const { serveSubdomain } = await import("./routes/s.$subdomain");
-        return await serveSubdomain(m[1]!, { cookieHeader: request.headers.get("cookie") });
+        return await serveSubdomain(m[1]!, {
+          cookieHeader: request.headers.get("cookie"),
+          queryToken: new URL(request.url).searchParams.get("nqv"),
+        });
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

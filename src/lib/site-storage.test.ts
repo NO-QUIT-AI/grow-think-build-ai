@@ -2,10 +2,13 @@
 import { describe, expect, test } from "bun:test";
 import {
   injectSiteStorageConfig,
+  isEmptyishState,
   isEmptyState,
   parseCookie,
   parseSiteStorageSave,
+  shouldKeepExisting,
   visitorCookieName,
+  visitorTokenFromSearch,
 } from "./site-storage";
 import { sanitizeProjectHtml } from "./project-html";
 
@@ -55,6 +58,40 @@ describe("site-storage", () => {
   test("shim without config is safe (preview fallback)", () => {
     const html = sanitizeProjectHtml(`<html><head></head><body>Hisab</body></html>`);
     expect(html).toContain('typeof __NQ_STORAGE_CONFIG__!=="undefined"');
+  });
+
+  test("empty app default never wipes a save with entries (phone refresh)", () => {
+    const withEntries = {
+      kv: {},
+      hash: 'data={"active":"Rider 1","profiles":{"Rider 1":[{"date":"2026-12-24","orders":15}]}}',
+    };
+    const freshDefault = {
+      kv: {},
+      hash: 'data={"active":"Rider 1","profiles":{"Rider 1":[]}}',
+    };
+    expect(isEmptyishState(freshDefault)).toBe(true);
+    expect(isEmptyishState(withEntries)).toBe(false);
+    expect(isEmptyishState({ kv: { a: "1" }, hash: "" })).toBe(false);
+    expect(shouldKeepExisting(withEntries, freshDefault)).toBe(true);
+    expect(shouldKeepExisting(withEntries, withEntries)).toBe(false);
+    expect(shouldKeepExisting(null, freshDefault)).toBe(false);
+  });
+
+  test("visitor token from URL query (cookie-blocked phone fallback)", () => {
+    expect(visitorTokenFromSearch(`?nqv=${TOKEN}`)).toBe(TOKEN);
+    expect(visitorTokenFromSearch("?nqv=nope")).toBeNull();
+    expect(visitorTokenFromSearch("")).toBeNull();
+    expect(visitorTokenFromSearch(null)).toBeNull();
+  });
+
+  test("shim saves without CORS preflight and shows save status", () => {
+    const html = sanitizeProjectHtml(`<html><head></head><body>Hisab</body></html>`);
+    expect(html).toContain("text/plain");
+    expect(html).not.toContain("x-nq-visitor");
+    expect(html).toContain("sendBeacon");
+    expect(html).toContain("nqv");
+    expect(html).toContain("Not saved");
+    expect(html).toContain("visibilitychange");
   });
 
   test("empty state detection", () => {
