@@ -143,6 +143,79 @@ export function visitorTokenFromSearch(search: string | null | undefined): strin
   }
 }
 
+/**
+ * Which visitor identity a page load belongs to.
+ *
+ * An explicit ?nqv= token in the link WINS over the cookie. WhatsApp's
+ * in-app browser keeps its own cookie jar (separate from Chrome), so a
+ * plain Hisab link tapped inside WhatsApp looked like a brand-new
+ * visitor and the saved hisab "disappeared" (2026-12-24). The fix is a
+ * personal saved link carrying ?nqv=<token>: it must restore the same
+ * save in WhatsApp, Chrome, or any browser — even when that browser
+ * already set a different visitor cookie. Cookie-first resolution
+ * silently ignored the link token in exactly that case. isNew means
+ * "set/refresh the cookie to this token".
+ */
+export function resolveVisitorToken(
+  subdomain: string,
+  cookieHeader: string | null,
+  queryToken?: string | null,
+): { token: string; cookieToken: string | null; isNew: boolean } | null {
+  const cookieTokenRaw = parseCookie(cookieHeader, visitorCookieName(subdomain));
+  const cookieToken = isValidVisitorToken(cookieTokenRaw) ? cookieTokenRaw : null;
+  if (isValidVisitorToken(queryToken)) {
+    return { token: queryToken, cookieToken, isNew: cookieToken !== queryToken };
+  }
+  if (cookieToken) return { token: cookieToken, cookieToken, isNew: false };
+  return null; // caller mints a fresh token
+}
+
+/**
+ * Preserve data across split identities: when the link identity has no
+ * real entries but this browser's cookie identity does (entries were
+ * added inside WhatsApp before the personal link was used), serve the
+ * cookie save under the link identity so the next auto-save copies it
+ * there. Neither row is deleted.
+ */
+export function pickSavedState(
+  primary: SiteStorageState | null | undefined,
+  fallback: SiteStorageState | null | undefined,
+): SiteStorageState | null {
+  if (!isEmptyishState(primary)) return primary ?? null;
+  if (!isEmptyishState(fallback)) return fallback ?? null;
+  return primary ?? fallback ?? null;
+}
+
+/**
+ * Personal saved link: short, no hash JSON (braces/quotes/spaces break
+ * WhatsApp link detection and truncate copied #data= links), identity
+ * in ?nqv= so the same save opens in any browser. Private: anyone
+ * holding this link can see/delete that visitor's saved data, exactly
+ * like the old copied hash link — save it for yourself, don't post it.
+ */
+export function personalSavedLink(pageUrl: string, token: string): string | null {
+  if (!isValidVisitorToken(token)) return null;
+  try {
+    const u = new URL(pageUrl);
+    return `${u.origin}${u.pathname}?nqv=${token}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Link-preview fetchers (WhatsApp/Facebook/etc. fetching a pasted link
+ * to build its preview card) must never receive a visitor's saved
+ * state or token in the HTML. They still get the plain page + title.
+ * The WhatsApp in-app browser itself sends a normal Chrome/WebView UA,
+ * not "WhatsApp/<version>", so real taps are unaffected.
+ */
+const PREVIEW_CRAWLER_RE =
+  /^(WhatsApp\/|facebookexternalhit|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot)/i;
+export function isLinkPreviewCrawler(userAgent: string | null | undefined): boolean {
+  return !!userAgent && PREVIEW_CRAWLER_RE.test(userAgent.trim());
+}
+
 const CONFIG_PLACEHOLDER = "__NQ_STORAGE_CONFIG__";
 
 /**

@@ -55,6 +55,7 @@ export default {
         return await serveSubdomain(m[1]!, {
           cookieHeader: request.headers.get("cookie"),
           queryToken: new URL(request.url).searchParams.get("nqv"),
+          userAgent: request.headers.get("user-agent"),
         });
       }
       const handler = await getServerEntry();

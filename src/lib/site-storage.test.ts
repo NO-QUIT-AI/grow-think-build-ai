@@ -4,8 +4,12 @@ import {
   injectSiteStorageConfig,
   isEmptyishState,
   isEmptyState,
+  isLinkPreviewCrawler,
   parseCookie,
   parseSiteStorageSave,
+  personalSavedLink,
+  pickSavedState,
+  resolveVisitorToken,
   shouldKeepExisting,
   visitorCookieName,
   visitorTokenFromSearch,
@@ -92,6 +96,73 @@ describe("site-storage", () => {
     expect(html).toContain("nqv");
     expect(html).toContain("Not saved");
     expect(html).toContain("visibilitychange");
+  });
+
+  test("personal link token wins over WhatsApp in-app browser cookie", () => {
+    const sub = "complete-single-fi-member-0b0d4fd6";
+    const chromeToken = "a".repeat(64);
+    const whatsappCookie = "b".repeat(64);
+    const cookie = `${visitorCookieName(sub)}=${whatsappCookie}`;
+    // Tapping the personal link inside WhatsApp restores Chrome's save,
+    // and the WhatsApp cookie is refreshed to the link identity.
+    expect(resolveVisitorToken(sub, cookie, chromeToken)).toEqual({
+      token: chromeToken,
+      cookieToken: whatsappCookie,
+      isNew: true,
+    });
+    // Plain link: cookie identity as before. No cookie/token: mint fresh.
+    expect(resolveVisitorToken(sub, cookie, null)).toEqual({
+      token: whatsappCookie,
+      cookieToken: whatsappCookie,
+      isNew: false,
+    });
+    expect(resolveVisitorToken(sub, null, "nope")).toBeNull();
+    expect(resolveVisitorToken(sub, cookie, chromeToken)?.isNew).toBe(true);
+    expect(resolveVisitorToken(sub, `${visitorCookieName(sub)}=${chromeToken}`, chromeToken)?.isNew).toBe(false);
+  });
+
+  test("split-identity save is preserved, not hidden by empty link save", () => {
+    const withEntries = {
+      kv: {},
+      hash: 'data={"active":"Rider 1","profiles":{"Rider 1":[{"date":"2026-12-24","orders":15}]}}',
+    };
+    const emptyDefault = { kv: {}, hash: 'data={"active":"Rider 1","profiles":{"Rider 1":[]}}' };
+    expect(pickSavedState(null, withEntries)).toBe(withEntries);
+    expect(pickSavedState(emptyDefault, withEntries)).toBe(withEntries);
+    expect(pickSavedState(withEntries, emptyDefault)).toBe(withEntries);
+    expect(pickSavedState(null, null)).toBeNull();
+  });
+
+  test("personal saved link is WhatsApp-safe (no hash JSON to truncate)", () => {
+    const link = personalSavedLink(
+      'https://noquitai.com/s/complete-single-fi-member-0b0d4fd6?x=1#data={"active":"Rider 1"}',
+      TOKEN,
+    );
+    expect(link).toBe(`https://noquitai.com/s/complete-single-fi-member-0b0d4fd6?nqv=${TOKEN}`);
+    expect(link).not.toContain("#");
+    expect(link).not.toContain(" ");
+    expect(personalSavedLink("not a url", TOKEN)).toBeNull();
+    expect(personalSavedLink("https://noquitai.com/s/x", "nope")).toBeNull();
+  });
+
+  test("WhatsApp link-preview crawler gets no personal config", () => {
+    expect(isLinkPreviewCrawler("WhatsApp/2.24.1.0 A")).toBe(true);
+    expect(isLinkPreviewCrawler("facebookexternalhit/1.1")).toBe(true);
+    // Real in-app browser / Chrome taps are not crawlers.
+    expect(
+      isLinkPreviewCrawler(
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36",
+      ),
+    ).toBe(false);
+    expect(isLinkPreviewCrawler(null)).toBe(false);
+  });
+
+  test("shim: copy saved link button + empty hash cannot hide server save", () => {
+    const html = sanitizeProjectHtml(`<html><head></head><body>Hisab</body></html>`);
+    expect(html).toContain("Copy my saved link");
+    expect(html).toContain("nq-copy-link");
+    expect(html).toContain("emptyish(curHash,{})");
+    expect(html).toContain("save it in WhatsApp");
   });
 
   test("empty state detection", () => {

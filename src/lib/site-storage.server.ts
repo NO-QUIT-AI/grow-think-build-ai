@@ -1,9 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   isEmptyState,
+  resolveVisitorToken,
   shouldKeepExisting,
-  isValidVisitorToken,
-  parseCookie,
   visitorCookieName,
   type SiteStorageState,
 } from "./site-storage";
@@ -18,20 +17,25 @@ export function visitorTokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** Existing valid visitor token from the request cookie, else a fresh one. */
+/**
+ * Visitor identity for a page load. An explicit ?nqv= link token wins
+ * over the cookie (WhatsApp in-app browser has its own cookie jar, so
+ * the personal saved link must restore the same save there); see
+ * resolveVisitorToken. cookieToken is returned so the route can fall
+ * back to that identity's save instead of losing split entries.
+ */
 export function visitorTokenFor(
   subdomain: string,
   cookieHeader: string | null,
   queryToken?: string | null,
-): { token: string; isNew: boolean } {
-  const existing = parseCookie(cookieHeader, visitorCookieName(subdomain));
-  if (isValidVisitorToken(existing)) return { token: existing, isNew: false };
-  // Cookie blocked/not stored (some phone in-app browsers): the shim puts
-  // the token in the URL query, which refresh/back preserve, so identity
-  // survives even without the cookie. A copied link already carries the
-  // full data in its hash, so this exposes nothing new to its holder.
-  if (isValidVisitorToken(queryToken)) return { token: queryToken, isNew: true };
-  return { token: newVisitorToken(), isNew: true };
+): { token: string; cookieToken: string | null; isNew: boolean } {
+  return (
+    resolveVisitorToken(subdomain, cookieHeader, queryToken) ?? {
+      token: newVisitorToken(),
+      cookieToken: null,
+      isNew: true,
+    }
+  );
 }
 
 /**
