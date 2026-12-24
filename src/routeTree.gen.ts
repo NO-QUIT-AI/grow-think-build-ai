@@ -98,6 +98,7 @@ import { Route as ApiPublicGithubReturnRouteImport } from './routes/api/public/g
 import { Route as ApiPublicHealthReportRouteImport } from './routes/api/public/health-report'
 import { Route as ApiPublicR2VideoRouteImport } from './routes/api/public/r2-video'
 import { Route as ApiPublicSiteEventsRouteImport } from './routes/api/public/site-events'
+import { Route as ApiPublicSiteStorageRouteImport } from './routes/api/public/site-storage'
 import { Route as ApiPublicJobsDailyReportRouteImport } from './routes/api/public/jobs/daily-report'
 import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
@@ -561,6 +562,11 @@ const ApiPublicSiteEventsRoute = ApiPublicSiteEventsRouteImport.update({
   path: '/api/public/site-events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSiteStorageRoute = ApiPublicSiteStorageRouteImport.update({
+  id: '/api/public/site-storage',
+  path: '/api/public/site-storage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsDailyReportRoute =
   ApiPublicJobsDailyReportRouteImport.update({
     id: '/api/public/jobs/daily-report',
@@ -663,6 +669,7 @@ export interface FileRoutesByFullPath {
   '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/site-events': typeof ApiPublicSiteEventsRoute
+  '/api/public/site-storage': typeof ApiPublicSiteStorageRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -755,6 +762,7 @@ export interface FileRoutesByTo {
   '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/site-events': typeof ApiPublicSiteEventsRoute
+  '/api/public/site-storage': typeof ApiPublicSiteStorageRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -849,6 +857,7 @@ export interface FileRoutesById {
   '/api/public/health-report': typeof ApiPublicHealthReportRoute
   '/api/public/r2-video': typeof ApiPublicR2VideoRoute
   '/api/public/site-events': typeof ApiPublicSiteEventsRoute
+  '/api/public/site-storage': typeof ApiPublicSiteStorageRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -943,6 +952,7 @@ export interface FileRouteTypes {
     | '/api/public/health-report'
     | '/api/public/r2-video'
     | '/api/public/site-events'
+    | '/api/public/site-storage'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
@@ -1035,6 +1045,7 @@ export interface FileRouteTypes {
     | '/api/public/health-report'
     | '/api/public/r2-video'
     | '/api/public/site-events'
+    | '/api/public/site-storage'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
   id:
@@ -1128,6 +1139,7 @@ export interface FileRouteTypes {
     | '/api/public/health-report'
     | '/api/public/r2-video'
     | '/api/public/site-events'
+    | '/api/public/site-storage'
     | '/api/public/jobs/daily-report'
     | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
@@ -1192,6 +1204,7 @@ export interface RootRouteChildren {
   ApiPublicHealthReportRoute: typeof ApiPublicHealthReportRoute
   ApiPublicR2VideoRoute: typeof ApiPublicR2VideoRoute
   ApiPublicSiteEventsRoute: typeof ApiPublicSiteEventsRoute
+  ApiPublicSiteStorageRoute: typeof ApiPublicSiteStorageRoute
   ApiPublicJobsDailyReportRoute: typeof ApiPublicJobsDailyReportRoute
   ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
@@ -1821,6 +1834,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSiteEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/site-storage': {
+      id: '/api/public/site-storage'
+      path: '/api/public/site-storage'
+      fullPath: '/api/public/site-storage'
+      preLoaderRoute: typeof ApiPublicSiteStorageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/daily-report': {
       id: '/api/public/jobs/daily-report'
       path: '/api/public/jobs/daily-report'
@@ -1977,6 +1997,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHealthReportRoute: ApiPublicHealthReportRoute,
   ApiPublicR2VideoRoute: ApiPublicR2VideoRoute,
   ApiPublicSiteEventsRoute: ApiPublicSiteEventsRoute,
+  ApiPublicSiteStorageRoute: ApiPublicSiteStorageRoute,
   ApiPublicJobsDailyReportRoute: ApiPublicJobsDailyReportRoute,
   ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }

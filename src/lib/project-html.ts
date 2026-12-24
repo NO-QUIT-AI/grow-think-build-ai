@@ -48,22 +48,44 @@ const STORAGE_ID = "noquit-storage-shim";
 // Published /s/ pages run sandboxed with an opaque origin (deliberately:
 // generated scripts must never read the logged-in user's app token), so
 // real localStorage throws and generated apps silently lost all data on
-// refresh (Rider Hisab, 2026-12-21). This shim, injected first in <head>,
-// only activates when real storage is unavailable: localStorage becomes
-// an in-memory store persisted into the URL hash (#nqstore=...), so data
-// survives scroll/pull-refresh/reload and travels with a copied link.
-// Limits: ~120k encoded chars, data visible to anyone holding the link,
-// and hash-router apps that overwrite location.hash can wipe it. A real
-// per-site backend KV remains the long-term fix; allow-same-origin must
-// NOT be added instead (token theft).
+// refresh (Rider Hisab, 2026-12-21). Hash-only persistence then lost data
+// again when the plain link was reopened (Rider Hisab, 2026-12-24).
+// Permanent fix: the server injects __NQ_STORAGE_CONFIG__ (visitor token
+// from an HttpOnly cookie + that visitor's saved state, see
+// src/lib/site-storage.ts). This shim, first in <head>, restores the
+// saved localStorage KV and app hash state (e.g. #data=...) synchronously
+// before generated scripts run, then saves every change back to
+// /api/public/site-storage. The save stays until the visitor taps the
+// injected "Delete saved data" button. A copied hash link still wins
+// over the server copy. Without config (preview/migration pending) it
+// falls back to hash-only. allow-same-origin must NOT be added instead
+// (token theft). Limits: ~120k chars per visitor per site.
 const STORAGE_SCRIPT =
-  `<script id="${STORAGE_ID}">(function(){try{localStorage.setItem("__nq_t__","1");localStorage.removeItem("__nq_t__");return}catch(e){}` +
-  `var K="nqstore=",data={};function load(){try{var p=location.hash.slice(1).split("&");for(var i=0;i<p.length;i++){if(p[i].indexOf(K)===0){var v=JSON.parse(decodeURIComponent(p[i].slice(K.length)));if(v&&typeof v==="object")data=v}}}catch(e){}}` +
-  `function save(){try{var enc=encodeURIComponent(JSON.stringify(data));if(enc.length>120000)return;var p=location.hash.slice(1).split("&").filter(function(x){return x&&x.indexOf(K)!==0});p.push(K+enc);var u="#"+p.join("&");try{history.replaceState(null,"",u)}catch(e){location.hash=u}}catch(e){}}` +
-  `load();window.addEventListener("hashchange",load);` +
-  `function make(store,persist){return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null},setItem:function(k,v){store[String(k)]=String(v);if(persist)save()},removeItem:function(k){delete store[String(k)];if(persist)save()},clear:function(){for(var k in store)delete store[k];if(persist)save()},key:function(i){return Object.keys(store)[i]||null},get length(){return Object.keys(store).length}}}` +
-  `try{Object.defineProperty(window,"localStorage",{value:make(data,true),configurable:true})}catch(e){}` +
-  `try{Object.defineProperty(window,"sessionStorage",{value:make({},false),configurable:true})}catch(e){}})();</` +
+  `<script id="${STORAGE_ID}">(function(){var CFG=(typeof __NQ_STORAGE_CONFIG__!=="undefined"?__NQ_STORAGE_CONFIG__:null);` +
+  `var nativeOK=false;try{localStorage.setItem("__nq_t__","1");localStorage.removeItem("__nq_t__");nativeOK=true}catch(e){}` +
+  `var K="nqstore=",data={},hasSaved=!!(CFG&&CFG.saved&&(CFG.saved.hash||Object.keys(CFG.saved.kv||{}).length));` +
+  `function parts(){return location.hash.slice(1).split("&").filter(function(x){return x})}` +
+  `function appHash(){return parts().filter(function(x){return x.indexOf(K)!==0}).join("&")}` +
+  `function loadHashKv(){try{var p=parts();for(var i=0;i<p.length;i++){if(p[i].indexOf(K)===0){var v=JSON.parse(decodeURIComponent(p[i].slice(K.length)));if(v&&typeof v==="object")data=v}}}catch(e){}}` +
+  `function writeHash(){try{var p=parts().filter(function(x){return x.indexOf(K)!==0});var enc=encodeURIComponent(JSON.stringify(data));if(enc.length<=120000&&Object.keys(data).length)p.push(K+enc);var u=p.length?"#"+p.join("&"):location.pathname+location.search;try{history.replaceState(null,"",u)}catch(e){if(p.length)location.hash=u}}catch(e){}}` +
+  `loadHashKv();` +
+  `if(CFG&&CFG.saved){var skv=CFG.saved.kv||{};for(var k in skv){if(!(k in data))data[k]=skv[k]}` +
+  `if(CFG.saved.hash&&!appHash()){try{history.replaceState(null,"","#"+CFG.saved.hash)}catch(e){location.hash=CFG.saved.hash}}}` +
+  `if(nativeOK){try{for(var k2 in data){if(localStorage.getItem(k2)===null)localStorage.setItem(k2,data[k2])}}catch(e){}}else{writeHash()}` +
+  `function currentKv(){if(!nativeOK)return data;var out={};try{for(var i=0;i<localStorage.length;i++){var kk=localStorage.key(i);if(kk)out[kk]=localStorage.getItem(kk)}}catch(e){}return out}` +
+  `var timer=null,lastSent="";` +
+  `function persist(){if(!CFG)return;var state={kv:currentKv(),hash:appHash()};var body=JSON.stringify({subdomain:CFG.subdomain,state:state});if(body===lastSent||body.length>120000)return;if(!hasSaved&&!state.hash&&!Object.keys(state.kv).length)return;lastSent=body;try{fetch("https://noquitai.com/api/public/site-storage",{method:"POST",headers:{"content-type":"application/json","x-nq-visitor":CFG.token},body:body,keepalive:true}).then(function(r){if(r.ok){hasSaved=true;showDelete()}}).catch(function(){lastSent=""})}catch(e){}}` +
+  `function schedule(){if(!CFG)return;clearTimeout(timer);timer=setTimeout(persist,700)}` +
+  `window.addEventListener("hashchange",function(){loadHashKv();schedule()});` +
+  `window.addEventListener("pagehide",function(){clearTimeout(timer);persist()});` +
+  `var lastHash=appHash(),lastKv=JSON.stringify(currentKv());setInterval(function(){var h=appHash(),kv=JSON.stringify(currentKv());if(h!==lastHash||kv!==lastKv){lastHash=h;lastKv=kv;schedule()}},1500);` +
+  `function showDelete(){if(!CFG||!hasSaved||document.getElementById("nq-delete-saved")||!document.body)return;var b=document.createElement("button");b.id="nq-delete-saved";b.type="button";b.textContent="\\uD83D\\uDDD1 Delete saved data";b.style.cssText="position:fixed;right:10px;bottom:10px;z-index:2147483647;background:#fff;color:#b91c1c;border:1px solid #fca5a5;border-radius:999px;padding:7px 12px;font:600 12px system-ui;box-shadow:0 2px 10px rgba(0,0,0,.18)";` +
+  `b.onclick=function(){if(!confirm("Delete saved data from this phone? Your saved hisab/data will be removed. This cannot be undone."))return;b.disabled=true;b.textContent="Deleting...";fetch("https://noquitai.com/api/public/site-storage",{method:"DELETE",headers:{"content-type":"application/json","x-nq-visitor":CFG.token},body:JSON.stringify({subdomain:CFG.subdomain})}).then(function(r){if(!r.ok)throw 0;data={};hasSaved=false;lastSent="";try{if(nativeOK)localStorage.clear()}catch(e){}try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}alert("Saved data deleted.");location.reload()}).catch(function(){b.disabled=false;b.textContent="\\uD83D\\uDDD1 Delete saved data";alert("Delete failed. Saved data is still there, try again.")})};document.body.appendChild(b)}` +
+  `if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",showDelete);else showDelete();` +
+  `function make(store,persistLocal){return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null},setItem:function(k,v){store[String(k)]=String(v);if(persistLocal){writeHash();schedule()}},removeItem:function(k){delete store[String(k)];if(persistLocal){writeHash();schedule()}},clear:function(){for(var k in store)delete store[k];if(persistLocal){writeHash();schedule()}},key:function(i){return Object.keys(store)[i]||null},get length(){return Object.keys(store).length}}}` +
+  `if(!nativeOK){try{Object.defineProperty(window,"localStorage",{value:make(data,true),configurable:true})}catch(e){}` +
+  `try{Object.defineProperty(window,"sessionStorage",{value:make({},false),configurable:true})}catch(e){}}` +
+  `schedule();})();</` +
   `script>`;
 
 const RULE_RE = /[^{}]+\{[^{}]*:[^{}]*\}/g;
