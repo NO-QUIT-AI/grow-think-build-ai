@@ -18,16 +18,17 @@ type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?:
  * Its free tier logs traces to train the next version, so it is wired ONLY as a coding/app-making
  * backup (general build prompts), never for chat/voice/vision or private/customer data. Text-only,
  * reasoning always on, single provider — fallback chain only, never the sole provider.
- * GLM 5.3 free (z-ai/glm-5.3:free, checked 2026-12-22): $0, 1.05M context, text, tool calling,
- * existing OpenRouter key. Same shared 20/min + 50/day free pool (no extra quota), so it is only a
- * second coding door when INTELLECT-4 is busy/limited. Coding-only, never chat/voice/vision, and no
- * private/customer code on the free tier. */
+ * GLM Latest free (~z-ai/glm-latest:free, checked 2026-12-25): $0 rolling alias on the existing
+ * OpenRouter key — mostly GLM 5.3, sometimes the newer flagship (no guarantee which serves a given
+ * request), with the pinned z-ai/glm-5.3:free kept as the next fallback. Same shared 20/min +
+ * 50/day free pool (no extra quota), so it is only a second coding door when INTELLECT-4 is
+ * busy/limited. Coding-only, never chat/voice/vision, and no private/customer code on the free tier. */
 export const AI_FREE_LIMITS = [
   { provider: "Gemini", model: "gemini-3.5-flash-lite", rpm: 15, rpd: 500, capRpm: 12, capRpd: 450 },
   { provider: "Groq", model: "openai/gpt-oss-120b", rpm: 10, rpd: 100, capRpm: 8, capRpd: 90, tpm: 8000, tpd: 200000 },
   { provider: "OpenRouter", model: "openrouter/free", rpm: 20, rpd: 50, capRpm: 15, capRpd: 45 },
   { provider: "OpenRouter", model: "prime-intellect/intellect-4:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
-  { provider: "OpenRouter", model: "z-ai/glm-5.3:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
+  { provider: "OpenRouter", model: "~z-ai/glm-latest:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
 ] as const;
 // Per-instance counters + cooldowns: serverless instances each count separately, so these are a
 // safety brake, not a global quota ledger. Provider 429/402 still triggers failover + cooldown.
@@ -93,13 +94,15 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
   const intellect: Config[] = intellectModel && intellectModel !== "off"
     ? [{ ...openrouter, model: intellectModel, free: true, rpm: 8, rpd: 40, quotaKey: "OpenRouter:free-pool", textOnly: true }]
     : [];
-  // GLM 5.3 free: second coding-only door after INTELLECT-4, before the generic free router.
-  // Same shared OpenRouter free-pool counter, so INTELLECT-4 + GLM + router together stay under
-  // 50/day. Rollback without a code change: set OPENROUTER_GLM_MODEL=off in server secrets.
-  const glmModel = process.env["OPENROUTER_GLM_MODEL"] ?? "z-ai/glm-5.3:free";
-  const glm: Config[] = glmModel && glmModel !== "off"
-    ? [{ ...openrouter, model: glmModel, free: true, rpm: 8, rpd: 40, quotaKey: "OpenRouter:free-pool", textOnly: true }]
-    : [];
+  // GLM Latest free: second coding-only door after INTELLECT-4, before the generic free router.
+  // The rolling ~z-ai/glm-latest:free alias goes first (mostly GLM 5.3, sometimes the newer
+  // flagship), pinned z-ai/glm-5.3:free next as fallback. Same shared OpenRouter free-pool
+  // counter, so INTELLECT-4 + GLM + router together stay under 50/day. Rollback without a code
+  // change: set OPENROUTER_GLM_MODEL=z-ai/glm-5.3:free (pinned only) or =off in server secrets.
+  const glmModel = process.env["OPENROUTER_GLM_MODEL"];
+  const glmModels = glmModel === undefined ? ["~z-ai/glm-latest:free", "z-ai/glm-5.3:free"]
+    : glmModel && glmModel !== "off" ? [glmModel] : [];
+  const glm: Config[] = glmModels.map(model => ({ ...openrouter, model, free: true, rpm: 8, rpd: 40, quotaKey: "OpenRouter:free-pool", textOnly: true }));
   const configs: Config[] = task === "coding"
     ? [helium, flashLite, rest[0]!, ...intellect, ...glm, ...rest.slice(1)]
     : [flashLite, rest[0]!, rest[1]!, helium, ...rest.slice(2)];
