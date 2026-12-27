@@ -302,31 +302,36 @@ export const Route = createFileRoute("/api/chat")({
         const tools = {
           collect_project_images: tool({
             description:
-              "IMAGES FIRST for a new visual website/app: call this BEFORE website_start/build_website. Give 4-6 image slots (hero wide:true, then sections/products). It generates every image free from Pollinations one by one (about 45 seconds apart), collecting them all, and returns PROJECT_IMG_1... placeholders. Then write the code using those placeholders as img src values; the server swaps in the real collected images when saving. Never invent image URLs.",
+              "IMAGES FIRST for a new visual website/app: call this BEFORE website_start/build_website. Give 4-6 image slots (hero wide:true, then sections/products). It generates every image free in parallel (each image races Pollinations at 0s, our API at 25s, free fallback at 47s), collecting them all, and returns PROJECT_IMG_1... placeholders. Then write the code using those placeholders as img src values; the server swaps in the real collected images when saving. Never invent image URLs.",
             inputSchema: z.object({
               slots: z.array(z.object({ label: z.string().max(60), prompt: z.string().max(500), wide: z.boolean().optional() })).min(1).max(6),
             }),
             execute: async function* ({ slots }) {
               const cleaned = cleanImageSlots(slots);
               imagesAttempted = true;
-              const { generateProjectImage } = await import("@/lib/project-images.server");
-              const collected: Array<{ placeholder: string; label: string; ok: boolean; url?: string }> = [];
-              for (let i = 0; i < cleaned.length; i++) {
-                const slot = cleaned[i];
-                if (!slot) continue;
-                yield { collecting: true, progress: `Image ${i + 1}/${cleaned.length}: ${slot.label}`, done: i, total: cleaned.length };
-                let result: { url: string; provider: string } | null = null;
-                const gen = generateProjectImage(userId, slot);
-                for (;;) {
-                  const step = await gen.next();
-                  if (step.done) { result = step.value; break; }
-                  yield { collecting: true, progress: `Image ${i + 1}/${cleaned.length}: ${slot.label} (free image in ${step.value.waitSeconds}s)`, done: i, total: cleaned.length };
-                }
+              const { generateProjectImages } = await import("@/lib/project-images.server");
+              yield { collecting: true, progress: `Images 0/${cleaned.length}: generating in parallel`, done: 0, total: cleaned.length };
+              const gen = generateProjectImages(userId, cleaned);
+              let results: Array<{ url: string; provider: string } | null> = [];
+              for (;;) {
+                const step = await gen.next();
+                if (step.done) { results = step.value; break; }
+                const p = step.value;
+                yield {
+                  collecting: true,
+                  progress: p.waitSeconds
+                    ? `Images ${p.done}/${p.total}: ${p.label} (free image in ${p.waitSeconds}s)`
+                    : `Images ${p.done}/${p.total} collected`,
+                  done: p.done,
+                  total: p.total,
+                };
+              }
+              const collected = cleaned.map((slot, i) => {
+                const result = results[i] ?? null;
                 const placeholder = projectImagePlaceholder(i);
                 if (result) collectedImages.set(placeholder, result.url);
-                collected.push({ placeholder, label: slot.label, ok: Boolean(result), ...(result && /^https:\/\//.test(result.url) ? { url: result.url } : {}) });
-                yield { collecting: true, progress: `Images ${i + 1}/${cleaned.length} collected`, done: i + 1, total: cleaned.length };
-              }
+                return { placeholder, label: slot.label, ok: Boolean(result), ...(result && /^https:\/\//.test(result.url) ? { url: result.url } : {}) };
+              });
               yield {
                 collecting: false,
                 progress: `Images ${collected.filter(c => c.ok).length}/${cleaned.length} collected — now writing code`,

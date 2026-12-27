@@ -38,7 +38,7 @@ IMAGE-TO-APP MODE (the user attached a screenshot/photo of an app or website and
 0. LANGUAGE (highest priority): the user selected ${languageName} in NO QUIT AI. Write ALL visible text of the generated app/website in ${languageName} — headings, navigation, buttons, labels, placeholders, sample data, success/error messages and delete options — and write your chat reply in ${languageName} too. Even if the screenshot is in another language, translate its labels into ${languageName}; never copy the screenshot's language. Only exceptions: a proper name/number the user gave, or the user explicitly asks in this request for the generated app in a different language. Set <html lang> to match, and dir="rtl" for Arabic/Urdu script (Roman Urdu and English stay dir="ltr").
 1. STUDY the attached image first: layout, sections top-to-bottom, navigation/bottom tabs, colours, cards, buttons, forms, lists and what each control should DO. Recreate that layout and functionality as closely as you can in ONE complete single-file HTML (inline <style> and <script>, no external files, no CDN scripts).
 2. ORIGINAL CONTENT ONLY: do NOT copy the other brand's logo, trademark, brand name, copyrighted text, photos or icons from the screenshot. Keep the layout/function idea, but use the user's own name if they gave one, otherwise a neutral name in the selected language (the "My App" / "My Shop" equivalent), your own short labels/sample data, and simple inline SVG/CSS icons you draw yourself. Never embed the attached screenshot itself in the page.
-3. EVERYTHING MUST WORK, no dead UI: every button/tab/menu item does something visible (switch page/tab, open/close panel, add/edit/delete item, search/filter, quantity +/-, etc.). No href="#" or empty links. Wire every form exactly like this pattern (a form id alone does nothing): <form id="entryForm">…<button type="submit">Save</button></form> plus document.getElementById("entryForm").addEventListener("submit",function(e){e.preventDefault();/* read inputs, save, render, show success, e.target.reset() */}). A type="button" Save button MUST have its own click handler that does the saving. Save with localStorage.setItem and restore on load with localStorage.getItem, wrapped in try/catch so a blocked storage never crashes the page; saved entries are shown again on load and can be deleted. Every form validates input and shows a success message. If the screenshot shows a list/cart/hisab, seed 3-4 sample items and make add/remove/total actually compute.
+3. EVERYTHING MUST WORK, no dead UI: every button/tab/menu item does something visible (switch page/tab, open/close panel, add/edit/delete item, search/filter, quantity +/-, etc.). No href="#" or empty links. Wire every form exactly like this pattern (a form id alone does nothing): <form id="entryForm">…<button type="submit">Save</button></form> plus document.getElementById("entryForm").addEventListener("submit",function(e){e.preventDefault();/* read inputs, save, render, show success, e.target.reset() */}). A type="button" Save button MUST have its own click handler that does the saving. Save with localStorage.setItem and restore on load with localStorage.getItem using ONE shared KEY constant for both, wrapped in try/catch so a blocked storage never crashes the page; saved entries are shown again on load and can be deleted. The save chain must be exactly: read input .value -> entries.push(entry) -> localStorage.setItem(KEY, JSON.stringify(entries)) -> render() -> success message -> reset. render() reads the entries array/storage, writes the history/list innerHTML, recomputes any balance/total from the entries (reduce/loop) and writes it into the balance element; call render() after every save/delete AND once on load. A success toast without render() after saving is a bug — the entry must visibly appear in the list and move the balance before you claim success. Every form validates input and shows a success message. If the screenshot shows a list/cart/hisab, seed 3-4 sample items and make add/remove/total actually compute.
 4. PHONE-FIRST, BUG-FREE: <meta name="viewport" content="width=device-width, initial-scale=1">, all CSS inside <style> in <head>, full-width sections on mobile, no horizontal scroll, tap targets at least 40px, readable text (never white text on white). The first screen must show real content immediately — never a blank body, never content hidden behind a script that might fail.
 5. IMAGES: do not hotlink or invent image URLs and do not use emoji as pictures. Use CSS gradients, coloured blocks and inline SVG for visuals. Only use an <img> if it has a real working src.
 6. Call build_website DIRECTLY with the complete HTML (parts if big). Do NOT call collect_project_images or website_start in this mode — the screenshot is your design reference. After saving, reply in the selected language above: what you made, which buttons/forms work, and that their saved data stays after refresh. Never claim it is an exact copy of the other app.
@@ -87,7 +87,51 @@ function scriptParses(code: string): boolean {
  * images, duplicate ids, JS syntax errors and desktop-width overflow.
  * Issues are written for the model to fix and resend the complete HTML.
  */
-export function validateGeneratedHtml(html: string): HtmlValidation {
+/** Brace-matched body starting at the "{" at/after `from` (string-aware). */
+function braceBody(code: string, from: number): string {
+  const start = code.indexOf("{", from);
+  if (start === -1) return "";
+  let depth = 0;
+  let quote = "";
+  for (let i = start; i < code.length; i++) {
+    const ch = code[i]!;
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return code.slice(start + 1, i);
+  }
+  return code.slice(start + 1);
+}
+
+/** Named function/arrow bodies defined in the generated script. */
+function functionBodies(scripts: string): Map<string, string> {
+  const fns = new Map<string, string>();
+  for (const m of scripts.matchAll(/(?:function\s+|(?:const|let|var)\s+|window\.)([A-Za-z_$][\w$]*)\s*(?:=\s*(?:async\s*)?(?:function\s*)?)?\([^)]*\)\s*(?:=>\s*)?\{/g)) {
+    fns.set(m[1]!, braceBody(scripts, m.index ?? 0));
+  }
+  return fns;
+}
+
+/** Inline submit/click listener bodies (addEventListener / onsubmit=). */
+function inlineHandlerBodies(scripts: string): string[] {
+  const bodies: string[] = [];
+  for (const m of scripts.matchAll(/addEventListener\(\s*["'](?:submit|click)["']\s*,\s*(?:async\s*)?(?:function\s*\([^)]*\)|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)\s*\{/g)) {
+    bodies.push(braceBody(scripts, m.index ?? 0));
+  }
+  for (const m of scripts.matchAll(/\.on(?:submit|click)\s*=\s*(?:async\s*)?(?:function\s*\([^)]*\)|\([^)]*\)\s*=>)\s*\{/g)) {
+    bodies.push(braceBody(scripts, m.index ?? 0));
+  }
+  return bodies;
+}
+
+export function validateGeneratedHtml(rawHtml: string): HtmlValidation {
+  // The deterministic form-repair shim is injected by sanitize/preview;
+  // it must never mask a broken generated save path in this gate.
+  const html = rawHtml.replace(/<script\b[^>]*id=["']noquit-form-repair["'][^>]*>[\s\S]*?<\/script\s*>/gi, " ");
   const issues: string[] = [];
   const text = visibleText(html);
   if (text.length < 25) issues.push("Page body is almost empty/blank — include real visible heading, sections and content.");
@@ -154,6 +198,84 @@ export function validateGeneratedHtml(html: string): HtmlValidation {
     }
     if (!/preventDefault\s*\(/.test(scripts) && !/onsubmit\s*=\s*["'][^"']*return\s+false/i.test(html)) {
       issues.push("Submit handler never calls e.preventDefault() — the page reloads and the user's entry is lost.");
+    }
+
+    // Toast-but-no-render gate (round-2 live retest 2026-12-27): Save
+    // showed a success toast and cleared the form, but history/balance
+    // never changed and nothing persisted. A toast is not a save. Require
+    // the full chain in the generated code itself: read the inputs, push
+    // to the collection, setItem with the SAME key getItem reads back,
+    // then render from that state/storage, recompute any balance/total,
+    // and render again on load.
+    const fns = functionBodies(scripts);
+    const handlerBodies = inlineHandlerBodies(scripts);
+    for (const m of html.matchAll(/\bon(?:submit|click)\s*=\s*["']\s*(?:return\s+)?([A-Za-z_$][\w$]*)\s*\(/gi)) {
+      const body = fns.get(m[1]!);
+      if (body) handlerBodies.push(body);
+    }
+    const allBodies = [...fns.values(), ...handlerBodies];
+    const domWrite = /\.innerHTML\s*=|\.textContent\s*=|\.innerText\s*=|appendChild|insertAdjacentHTML/;
+    const renderFns = new Map([...fns].filter(([, b]) => domWrite.test(b) && /getElementById|querySelector/.test(b)));
+    const saveFnNames = new Set([...fns].filter(([, b]) => /localStorage\s*\.\s*setItem/.test(b)).map(([n]) => n));
+
+    const setKeys = new Set([...scripts.matchAll(/localStorage\s*\.\s*setItem\(\s*([^,)]+)/g)].map((m) => m[1]!.trim()));
+    const getKeys = new Set([...scripts.matchAll(/localStorage\s*\.\s*getItem\(\s*([^)]+)\)/g)].map((m) => m[1]!.trim()));
+    if (setKeys.size && getKeys.size && ![...setKeys].some((k) => getKeys.has(k))) {
+      issues.push(`Storage key mismatch: saved with setItem(${[...setKeys][0]}) but read back with getItem(${[...getKeys][0]}) — entries silently vanish on refresh. Use one KEY constant for both.`);
+    }
+
+    const rendersAfter = (body: string, from: number) => {
+      const rest = body.slice(from);
+      // A toast textContent write after saving is NOT rendering the
+      // entry — only a write into the list/history/balance counts.
+      if (/(?:getElementById|querySelector)\(\s*["'][^"']*(?:list|history|entries|records|balance|total)[^"']*["']\s*\)[^;]*(?:innerHTML|textContent|innerText)\s*=/i.test(rest)) return true;
+      if (/\b(?:list|history|entries|records)\w*\s*\.\s*(?:innerHTML|appendChild|insertAdjacentHTML)/i.test(rest)) return true;
+      return [...renderFns.keys()].some((n) => new RegExp(`\\b${n}\\s*\\(`).test(rest));
+    };
+    const saveRenders = allBodies.some((body) => {
+      const setAt = body.search(/localStorage\s*\.\s*setItem/);
+      if (setAt !== -1 && rendersAfter(body, setAt)) return true;
+      // Handler delegates saving to a helper, then renders itself.
+      for (const n of saveFnNames) {
+        const callAt = body.search(new RegExp(`\\b${n}\\s*\\(`));
+        if (callAt !== -1 && rendersAfter(body, callAt)) return true;
+      }
+      return false;
+    });
+    if (/localStorage\s*\.\s*setItem/.test(scripts) && !saveRenders) {
+      issues.push("Save shows success but never renders the entry (toast-but-no-render): after localStorage.setItem(...) the handler must call render() so the new entry appears in the history/list immediately — a toast and form reset alone silently drop the entry.");
+    }
+    if (!renderFns.size && !allBodies.some((b) => domWrite.test(b))) {
+      issues.push("No render function updates the list/history from saved entries — add render() that reads the entries (from storage or the entries array) and writes them into the list element, called after every save and on load.");
+    } else if (renderFns.size) {
+      const pushedVars = new Set([...scripts.matchAll(/([A-Za-z_$][\w$]*)\s*\.\s*(?:push|unshift)\s*\(/g)].map((m) => m[1]!));
+      const fromState = [...renderFns.values()].some(
+        (b) => /localStorage\s*\.\s*getItem/.test(b) || [...pushedVars].some((v) => new RegExp(`\\b${v}\\b`).test(b)),
+      );
+      if (!fromState) {
+        issues.push("render() does not read the saved entries (neither localStorage.getItem nor the array Save pushes to) — it will always show an empty/static history. Render from storage/state after save and on load.");
+      }
+      const rendersOnLoad = [...renderFns.keys()].some((n) =>
+        // Top-level startup call (own line) or a load/DOMContentLoaded hook.
+        new RegExp(`(?:^|\\n)\\s*${n}\\s*\\(\\s*\\)\\s*;?\\s*(?:\\n|$)`).test(scripts)
+        || new RegExp(`(?:DOMContentLoaded|window\\.onload|addEventListener\\(\\s*["']load["'])[\\s\\S]{0,200}\\b${n}\\s*\\(`).test(scripts),
+      );
+      if (!rendersOnLoad) {
+        issues.push("Saved entries are never rendered on page load — call render() once at startup (after reading localStorage.getItem) so entries survive refresh visibly.");
+      }
+    }
+    if (!/\.value\b|FormData/.test(allBodies.join("\n")) && !/\.value\b|FormData/.test(scripts)) {
+      issues.push("Save handler never reads the form inputs (.value / FormData) — it cannot save what the user typed.");
+    }
+    // Balance/total on screen must actually recompute from the entries.
+    const balanceIds = ids.filter((id) => /balance|total|baqaya|remaining/i.test(id));
+    for (const id of balanceIds) {
+      const referenced = scripts.includes(`"${id}"`) || scripts.includes(`'${id}'`);
+      const recomputes = /reduce\s*\(|\+=|\bsum\b|\btotal\s*[+\-=]/i.test(scripts);
+      if (!referenced || !recomputes) {
+        issues.push(`Balance/total element #${id} never recomputes from the entries — in render(), sum the entries (reduce/loop) and write the new balance into #${id} after every save/delete and on load.`);
+        break;
+      }
     }
   }
   // Dead buttons: no onclick, not a submit inside a wired form, no id wired

@@ -11,6 +11,8 @@
  * Legit text and <script> contents are left untouched.
  */
 
+import { repairFormAppHtml } from "./form-app-repair";
+
 const GUARD_ID = "noquit-responsive-guard";
 const GUARD_CSS = [
   // overflow-x:hidden on html/body makes overflow-y compute to auto,
@@ -213,5 +215,9 @@ export function sanitizeProjectHtml(raw: string): string {
       ? html.replace(/<\/body\s*>/i, `${RESCUE_SCRIPT}</body>`)
       : html + RESCUE_SCRIPT;
   }
-  return html;
+  // Form-app repair (round-2 retest 2026-12-27): generated Save showed a
+  // toast but dropped the entry. Serve-time injection heals already
+  // published form apps; the shim only acts when the app itself fails
+  // to render a submitted entry.
+  return repairFormAppHtml(html);
 }

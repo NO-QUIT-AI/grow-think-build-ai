@@ -4,6 +4,7 @@ import {
   IMAGE_RACE_FREE_FALLBACK_MS,
   IMAGE_RACE_MAX_MS,
   IMAGE_RACE_OUR_API_MS,
+  mapConcurrent,
   staggeredImageRace,
 } from "./image-race";
 
@@ -162,5 +163,38 @@ describe("staggered image race 0s / 25s / 47s", () => {
     clock.advance(1);
     expect(await race).toBeNull();
     expect(a.aborted.sort()).toEqual(["huggingface", "pollinations-flux", "pollinations-turbo"]);
+  });
+});
+
+describe("mapConcurrent (parallel image collection, round-2 retest)", () => {
+  test("4 images run in parallel under the cap, order preserved", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const doneOrder = [];
+    const started = Date.now();
+    const results = await mapConcurrent([40, 10, 30, 20], 3, async (ms, i) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, ms));
+      active -= 1;
+      return `img${i}`;
+    }, (i) => doneOrder.push(i));
+    expect(results).toEqual(["img0", "img1", "img2", "img3"]);
+    expect(maxActive).toBe(3); // parallel, but capped for free providers
+    expect(doneOrder.length).toBe(4);
+    // Sequential would take >=100ms; parallel batch finishes far sooner.
+    expect(Date.now() - started).toBeLessThan(90);
+  });
+  test("limit 1 stays sequential; empty batch is empty", async () => {
+    let active = 0;
+    let maxActive = 0;
+    await mapConcurrent([1, 2, 3], 1, async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active -= 1;
+    });
+    expect(maxActive).toBe(1);
+    expect(await mapConcurrent([], 3, async () => 1)).toEqual([]);
   });
 });

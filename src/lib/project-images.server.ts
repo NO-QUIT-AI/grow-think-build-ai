@@ -1,5 +1,5 @@
 import { fetchPollinationsImage } from "@/lib/pollinations.server";
-import { IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, staggeredImageRace } from "@/lib/image-race";
+import { IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, mapConcurrent, staggeredImageRace } from "@/lib/image-race";
 import type { ProjectImageSlot } from "@/lib/project-images";
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -48,13 +48,16 @@ async function imageBytes(res: Response): Promise<{ bytes: ArrayBuffer; type: st
 export async function* generateProjectImage(
   userId: string,
   slot: ProjectImageSlot,
+  options: { skipCooldown?: boolean } = {},
 ): AsyncGenerator<{ waitSeconds: number }, { url: string; provider: string } | null> {
-  const { claimPhotoSlot } = await import("@/lib/photo-cooldown.server");
-  for (;;) {
-    const claim = await claimPhotoSlot(userId, "project_image");
-    if (claim.ok) break;
-    yield { waitSeconds: claim.waitSeconds };
-    await sleep(Math.min(claim.waitSeconds, 10) * 1000);
+  if (!options.skipCooldown) {
+    const { claimPhotoSlot } = await import("@/lib/photo-cooldown.server");
+    for (;;) {
+      const claim = await claimPhotoSlot(userId, "project_image");
+      if (claim.ok) break;
+      yield { waitSeconds: claim.waitSeconds };
+      await sleep(Math.min(claim.waitSeconds, 10) * 1000);
+    }
   }
   const width = slot.wide ? 1024 : 768;
   const height = slot.wide ? 640 : 768;
@@ -76,4 +79,89 @@ export async function* generateProjectImage(
   if (!winner) return null; // caller uses gradient fallback
   const url = await store(userId, winner.value.bytes, winner.value.type);
   return { url, provider: winner.provider };
+}
+
+/** Free-provider-safe parallelism for one build's image batch. */
+export const PROJECT_IMAGE_CONCURRENCY = 3;
+/** Small start stagger so a batch never bursts the free providers. */
+export const PROJECT_IMAGE_STAGGER_MS = 1_200;
+
+export type ProjectImageBatchProgress = { done: number; total: number; label: string; waitSeconds?: number };
+
+/**
+ * Collect a build's images in parallel (round-2 retest 2026-12-27: the
+ * old one-by-one loop took 185s for 4 images — every image waited out
+ * its own 45s cooldown plus its race sequentially). Now the cooldown is
+ * claimed ONCE for the batch, then up to PROJECT_IMAGE_CONCURRENCY slots
+ * run concurrently, each with its own 0/25/47s staggered race. Results
+ * keep slot order; progress yields as each image lands.
+ */
+export async function* generateProjectImages(
+  userId: string,
+  slots: readonly ProjectImageSlot[],
+  deps: {
+    generateOne?: (slot: ProjectImageSlot, index: number) => Promise<{ url: string; provider: string } | null>;
+    claimCooldown?: () => Promise<{ ok: boolean; waitSeconds?: number }>;
+    sleepMs?: (ms: number) => Promise<void>;
+    concurrency?: number;
+  } = {},
+): AsyncGenerator<ProjectImageBatchProgress, Array<{ url: string; provider: string } | null>> {
+  const sleepMs = deps.sleepMs ?? sleep;
+  // One cooldown claim for the whole batch, waiting it out with progress.
+  for (;;) {
+    const claim = deps.claimCooldown
+      ? await deps.claimCooldown()
+      : await (await import("@/lib/photo-cooldown.server")).claimPhotoSlot(userId, "project_image");
+    if (claim.ok) break;
+    const waitSeconds = claim.waitSeconds ?? 10;
+    yield { done: 0, total: slots.length, label: slots[0]?.label ?? "", waitSeconds };
+    await sleepMs(Math.min(waitSeconds, 10) * 1000);
+  }
+
+  const generateOne = deps.generateOne ?? (async (slot: ProjectImageSlot) => {
+    const gen = generateProjectImage(userId, slot, { skipCooldown: true });
+    for (;;) {
+      const step = await gen.next();
+      if (step.done) return step.value;
+    }
+  });
+
+  // Progress queue: mapConcurrent finishes out of order; stream each
+  // completion to the caller while the batch keeps running.
+  const progressQueue: ProjectImageBatchProgress[] = [];
+  let notify: (() => void) | null = null;
+  let finished = false;
+  let doneCount = 0;
+  const batch = mapConcurrent(
+    slots,
+    deps.concurrency ?? PROJECT_IMAGE_CONCURRENCY,
+    async (slot, index) => {
+      if (!deps.generateOne && index > 0) await sleepMs(PROJECT_IMAGE_STAGGER_MS * Math.min(index, PROJECT_IMAGE_CONCURRENCY));
+      try {
+        return await generateOne(slot, index);
+      } catch (e) {
+        console.error("[project-images] slot failed", slot.label, e);
+        return null;
+      }
+    },
+    (index) => {
+      doneCount += 1;
+      progressQueue.push({ done: doneCount, total: slots.length, label: slots[index]?.label ?? "" });
+      notify?.();
+    },
+  ).then((results) => {
+    finished = true;
+    notify?.();
+    return results;
+  });
+
+  while (!finished || progressQueue.length) {
+    if (progressQueue.length) {
+      yield progressQueue.shift()!;
+      continue;
+    }
+    await new Promise<void>((resolve) => { notify = resolve; });
+    notify = null;
+  }
+  return batch;
 }

@@ -30,6 +30,7 @@ import { useExternalRead } from "@/lib/use-heavy-read";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 import { BuildVersions } from "./BuildVersions";
 import { previewHtml } from "@/lib/preview-html";
+import { studioPreviewKey, studioPreviewSource, type DebouncedPreview } from "@/lib/studio-preview";
 
 type Memory = {
   id: string;
@@ -123,22 +124,30 @@ export function StudioPanel({
     }
   }
   // Preview debounce: har keystroke par iframe reload/flicker band.
-  // First load/restore renders immediately — blank white preview on open
-  // (live self-test 2026-12-27) came from waiting on the debounce.
-  const [previewCode, setPreviewCode] = useState("");
+  // Entry/build-switch renders immediately (round-2 retest 2026-12-27:
+  // blank preview on entry until editor click, blank on edit until
+  // Save — iframe first mounted with empty srcDoc and srcDoc-only
+  // updates did not reliably reload it; see studio-preview.ts).
+  const [debouncedPreview, setDebouncedPreview] = useState<DebouncedPreview>({ buildId: "", code: "" });
   const [editorKey, setEditorKey] = useState(0);
   useEffect(() => {
-    if (!previewCode && code) { setPreviewCode(code); return; }
-    const t = window.setTimeout(() => setPreviewCode(code), 600);
+    if (!active || !code) return;
+    if (debouncedPreview.buildId !== active.id || !debouncedPreview.code) {
+      setDebouncedPreview({ buildId: active.id, code });
+      return;
+    }
+    if (debouncedPreview.code === code) return;
+    const t = window.setTimeout(() => setDebouncedPreview({ buildId: active.id, code }), 600);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
+  }, [code, active?.id]);
 
   useEffect(() => {
     if (active?.project_type === "website") onContextChanged({ memoryId: active.id, code });
   }, [active?.id, code]);
 
   const html = active?.project_type === "website" ? code : "";
+  const previewSource = studioPreviewSource(active?.id ?? null, html, debouncedPreview);
 
   // Har website build ka apna live link: agar subdomain nahi hai to abhi bana do.
   const [publishing, setPublishing] = useState(false);
@@ -176,7 +185,7 @@ export function StudioPanel({
   function savedCode(next: string, canUndo: boolean) {
     if (!active) return;
     delete draftsRef.current[active.id];
-    setCode(next); setPreviewCode(next);
+    setCode(next); setDebouncedPreview({ buildId: active.id, code: next });
     // Remount editor + preview so a restore/save can never leave stale code
     // on screen that a later Save would write back over the restored version.
     setEditorKey((k) => k + 1); setReloadKey((k) => k + 1);
@@ -492,13 +501,22 @@ export function StudioPanel({
             </div>
             <div className="flex flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
               <div className={device === "mobile" ? "h-full w-full max-w-[390px]" : "h-full w-full"}>
-                <iframe
-                  key={`${active?.id}-${reloadKey}`}
-                  title={active?.prompt ?? "Live preview"}
-                  srcDoc={previewHtml(previewCode || html)}
-                  sandbox="allow-scripts allow-forms allow-popups"
-                  className="h-full min-h-[240px] w-full bg-white"
-                />
+                {previewSource ? (
+                  <iframe
+                    // Key includes a content hash: every debounced
+                    // preview change remounts/reloads the iframe instead
+                    // of relying on a srcDoc-only update (blank preview).
+                    key={studioPreviewKey(active?.id ?? null, reloadKey, previewSource)}
+                    title={active?.prompt ?? "Live preview"}
+                    srcDoc={previewHtml(previewSource)}
+                    sandbox="allow-scripts allow-forms allow-popups"
+                    className="h-full min-h-[240px] w-full bg-white"
+                  />
+                ) : (
+                  <div className="flex h-full min-h-[240px] w-full items-center justify-center bg-white">
+                    <Loader2 className="animate-spin text-muted-foreground" />
+                  </div>
+                )}
               </div>
             </div>
           </Panel>

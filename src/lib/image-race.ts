@@ -22,6 +22,34 @@ export type ImageRaceAttempt<T> = {
   run: (signal: AbortSignal) => Promise<T>;
 };
 
+/**
+ * Run async work over items with a bounded concurrency (round-2 retest
+ * 2026-12-27: 4 project images took 185s collected one-by-one, each with
+ * its own free-image wait). Results keep input order; onDone fires as
+ * each item finishes so progress can stream. The cap respects free
+ * provider limits — every item still runs its own 0/25/47s race.
+ */
+export async function mapConcurrent<T, R>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T, index: number) => Promise<R>,
+  onDone?: (index: number, result: R) => void,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      const result = await run(items[index]!, index);
+      results[index] = result;
+      onDone?.(index, result);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 export type ImageRaceTimers = {
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;

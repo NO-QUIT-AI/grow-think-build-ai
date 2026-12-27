@@ -89,6 +89,53 @@ describe("validateGeneratedHtml", () => {
     expect(v2.ok).toBe(false);
     expect(v2.issues.join(" ")).toContain("does nothing");
   });
+  test("toast-but-no-render regression (round-2 retest): success toast, entry dropped", () => {
+    // Shape that shipped live: Save toasts + resets, history/balance
+    // never change, entry silently dropped in preview and published.
+    const toastOnly = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>main{width:100%}</style></head><body><header><h1>TEST Expense App</h1></header>
+      <main><section><p>Kul Balance <span id="balance">Rs. 5,000</span></p>
+      <form id="expenseForm"><input id="name" placeholder="Kharchay Ka Naam"><input id="amount" type="number" placeholder="Raqam">
+      <button type="submit">Save</button></form>
+      <h2>History / Tareekh</h2><ul id="historyList"><li>Abhi tak koi kharcha shamil nahi kiya gaya.</li></ul>
+      <div id="toast"></div></section></main>
+      <script>
+      const KEY="expenses";let entries=JSON.parse(localStorage.getItem(KEY)||"[]");
+      function render(){document.getElementById("historyList").innerHTML=entries.map(e=>"<li>"+e.name+" "+e.amount+"</li>").join("")}
+      document.getElementById("expenseForm").addEventListener("submit",function(e){e.preventDefault();
+        entries.push({name:document.getElementById("name").value,amount:Number(document.getElementById("amount").value)});
+        localStorage.setItem(KEY,JSON.stringify(entries));
+        document.getElementById("toast").textContent="Kharcha save ho gaya!";
+        e.target.reset()});
+      render();
+      </script></body></html>`;
+    const v = validateGeneratedHtml(toastOnly);
+    expect(v.ok).toBe(false);
+    const all = v.issues.join(" ");
+    expect(all).toContain("toast-but-no-render");
+    expect(all).toContain("Balance/total");
+    // The fixed version (render after save + balance recompute) passes.
+    const fixed = toastOnly
+      .replace(
+        `function render(){document.getElementById("historyList").innerHTML=entries.map(e=>"<li>"+e.name+" "+e.amount+"</li>").join("")}`,
+        `function render(){document.getElementById("historyList").innerHTML=entries.map(e=>"<li>"+e.name+" "+e.amount+"</li>").join("");const total=entries.reduce((s,e)=>s+e.amount,0);document.getElementById("balance").textContent="Rs. "+(5000-total)}`,
+      )
+      .replace(`document.getElementById("toast").textContent`, `render();document.getElementById("toast").textContent`);
+    expect(validateGeneratedHtml(fixed)).toEqual({ ok: true, issues: [] });
+  });
+  test("storage key mismatch and render-from-nothing fail", () => {
+    const mismatch = GOOD.replace('localStorage.getItem(KEY)', 'localStorage.getItem("otherKey")');
+    const v = validateGeneratedHtml(mismatch);
+    expect(v.ok).toBe(false);
+    expect(v.issues.join(" ")).toContain("key mismatch");
+    const staticRender = GOOD.replace(
+      'document.getElementById("list").innerHTML=orders.map((o,i)=>"<li>"+o+" <button onclick=\'del("+i+")\'>Delete</button></li>").join("")',
+      'document.getElementById("list").innerHTML="<li>Abhi tak kuch nahi</li>"',
+    );
+    const v2 = validateGeneratedHtml(staticRender);
+    expect(v2.ok).toBe(false);
+    expect(v2.issues.join(" ")).toContain("does not read the saved entries");
+  });
   test("hotlinked image and desktop fixed width fail", () => {
     const v = validateGeneratedHtml(GOOD.replace("</main>", `<img src="https://example.com/a.jpg"><div style="width:1200px"></div></main>`));
     expect(v.ok).toBe(false);
