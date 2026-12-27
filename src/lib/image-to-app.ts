@@ -38,7 +38,7 @@ IMAGE-TO-APP MODE (the user attached a screenshot/photo of an app or website and
 0. LANGUAGE (highest priority): the user selected ${languageName} in NO QUIT AI. Write ALL visible text of the generated app/website in ${languageName} — headings, navigation, buttons, labels, placeholders, sample data, success/error messages and delete options — and write your chat reply in ${languageName} too. Even if the screenshot is in another language, translate its labels into ${languageName}; never copy the screenshot's language. Only exceptions: a proper name/number the user gave, or the user explicitly asks in this request for the generated app in a different language. Set <html lang> to match, and dir="rtl" for Arabic/Urdu script (Roman Urdu and English stay dir="ltr").
 1. STUDY the attached image first: layout, sections top-to-bottom, navigation/bottom tabs, colours, cards, buttons, forms, lists and what each control should DO. Recreate that layout and functionality as closely as you can in ONE complete single-file HTML (inline <style> and <script>, no external files, no CDN scripts).
 2. ORIGINAL CONTENT ONLY: do NOT copy the other brand's logo, trademark, brand name, copyrighted text, photos or icons from the screenshot. Keep the layout/function idea, but use the user's own name if they gave one, otherwise a neutral name in the selected language (the "My App" / "My Shop" equivalent), your own short labels/sample data, and simple inline SVG/CSS icons you draw yourself. Never embed the attached screenshot itself in the page.
-3. EVERYTHING MUST WORK, no dead UI: every button/tab/menu item does something visible (switch page/tab, open/close panel, add/edit/delete item, search/filter, quantity +/-, etc.). No href="#" or empty links. Every form validates input, shows a success message, and saves entries to localStorage so data survives refresh; saved entries are shown again on load and can be deleted. If the screenshot shows a list/cart/hisab, seed 3-4 sample items and make add/remove/total actually compute.
+3. EVERYTHING MUST WORK, no dead UI: every button/tab/menu item does something visible (switch page/tab, open/close panel, add/edit/delete item, search/filter, quantity +/-, etc.). No href="#" or empty links. Wire every form exactly like this pattern (a form id alone does nothing): <form id="entryForm">…<button type="submit">Save</button></form> plus document.getElementById("entryForm").addEventListener("submit",function(e){e.preventDefault();/* read inputs, save, render, show success, e.target.reset() */}). A type="button" Save button MUST have its own click handler that does the saving. Save with localStorage.setItem and restore on load with localStorage.getItem, wrapped in try/catch so a blocked storage never crashes the page; saved entries are shown again on load and can be deleted. Every form validates input and shows a success message. If the screenshot shows a list/cart/hisab, seed 3-4 sample items and make add/remove/total actually compute.
 4. PHONE-FIRST, BUG-FREE: <meta name="viewport" content="width=device-width, initial-scale=1">, all CSS inside <style> in <head>, full-width sections on mobile, no horizontal scroll, tap targets at least 40px, readable text (never white text on white). The first screen must show real content immediately — never a blank body, never content hidden behind a script that might fail.
 5. IMAGES: do not hotlink or invent image URLs and do not use emoji as pictures. Use CSS gradients, coloured blocks and inline SVG for visuals. Only use an <img> if it has a real working src.
 6. Call build_website DIRECTLY with the complete HTML (parts if big). Do NOT call collect_project_images or website_start in this mode — the screenshot is your design reference. After saving, reply in the selected language above: what you made, which buttons/forms work, and that their saved data stays after refresh. Never claim it is an exact copy of the other app.
@@ -126,15 +126,61 @@ export function validateGeneratedHtml(html: string): HtmlValidation {
   }
   if (missing.size) issues.push(`Button/form handler(s) call undefined function(s): ${[...missing].slice(0, 5).join(", ")} — define them in the inline script.`);
 
-  const forms = [...html.matchAll(/<form\b([^>]*)>/gi)];
+  // Dead-save gate (live self-test 2026-12-27): a form id alone, a
+  // type="button" Save with no click handler, or a handler that only
+  // preventDefault()s all LOOK wired but save nothing. Require real wiring:
+  // onsubmit attribute, or a submit listener on the form's id; a real
+  // localStorage.setItem + getItem pair; and no dead buttons.
+  const formSpans: { start: number; end: number; attrs: string }[] = [];
+  for (const f of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form\s*>/gi)) {
+    formSpans.push({ start: f.index ?? 0, end: (f.index ?? 0) + f[0].length, attrs: f[1] ?? "" });
+  }
+  const forms = formSpans.length ? formSpans : [...html.matchAll(/<form\b([^>]*)>/gi)].map((f) => ({ start: f.index ?? 0, end: (f.index ?? 0) + f[0].length, attrs: f[1] ?? "" }));
   for (const f of forms) {
-    const attrs = f[1] ?? "";
-    if (!/\bonsubmit\s*=/i.test(attrs) && !/\bid\s*=/i.test(attrs)) {
-      issues.push("A <form> has no onsubmit handler and no id — submitting it would reload and lose the user's data. Handle it in JS.");
+    const id = f.attrs.match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1];
+    const idRef = id ? new RegExp(`(?:getElementById\\(\\s*["']${id}["']|querySelector\\(\\s*["']#${id}["']|\\b${id}\\s*\\.)`) : null;
+    const wired = /\bonsubmit\s*=/i.test(f.attrs)
+      || (idRef !== null && idRef.test(scripts) && /addEventListener\(\s*["']submit["']|\.onsubmit\s*=/.test(scripts));
+    if (!wired) {
+      issues.push(`Dead form${id ? ` #${id}` : ""}: it has no working submit handler (an id alone does nothing) — add document.getElementById("${id ?? "entryForm"}").addEventListener("submit",function(e){e.preventDefault();…save…}) so Save actually saves.`);
     }
   }
-  if (forms.length && !/localStorage/.test(scripts)) {
-    issues.push("Form data is not saved — save entries to localStorage and show them again after refresh, with a delete option.");
+  if (forms.length) {
+    if (!/localStorage\s*\.\s*setItem/.test(scripts)) {
+      issues.push("Form data is never saved — call localStorage.setItem(...) in the submit handler so entries survive refresh, with a delete option.");
+    }
+    if (!/localStorage\s*\.\s*getItem/.test(scripts)) {
+      issues.push("Saved data is never restored — read localStorage.getItem(...) on load and render the saved entries again.");
+    }
+    if (!/preventDefault\s*\(/.test(scripts) && !/onsubmit\s*=\s*["'][^"']*return\s+false/i.test(html)) {
+      issues.push("Submit handler never calls e.preventDefault() — the page reloads and the user's entry is lost.");
+    }
+  }
+  // Dead buttons: no onclick, not a submit inside a wired form, no id wired
+  // to a click listener, and no data-* delegation.
+  const delegated = /addEventListener\(\s*["']click["']/.test(scripts) && /closest\(|dataset\./.test(scripts);
+  for (const b of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button\s*>/gi)) {
+    const attrs = b[1] ?? "";
+    if (/\bonclick\s*=/i.test(attrs)) continue;
+    const type = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    const at = b.index ?? 0;
+    const inForm = formSpans.some((f) => at > f.start && at < f.end);
+    if (inForm && (type === undefined || type === "submit")) continue;
+    const id = attrs.match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (id && new RegExp(`(?:getElementById\\(\\s*["']${id}["']|querySelector\\(\\s*["']#${id}["'])`).test(scripts)
+      && /addEventListener\(\s*["']click["']|\.onclick\s*=/.test(scripts)) continue;
+    if (delegated && /\bdata-[\w-]+\s*=/.test(attrs)) continue;
+    const label = (b[2] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 30);
+    issues.push(`Dead button "${label || "button"}": it has no click handler and does not submit a form — wire it (onclick or addEventListener) so tapping it visibly works.`);
+    break;
+  }
+  // Handler that exists but does nothing (only preventDefault/console/alert).
+  for (const m of scripts.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{([^{}]*)\}/g)) {
+    const body = m[2]!.replace(/\/\/[^\n]*/g, "").trim();
+    const noop = body === "" || /^(?:[\w$]+\.preventDefault\(\);?\s*|console\.log\([^)]*\);?\s*|alert\([^)]*\);?\s*|return\s+(?:false|true);?\s*)+$/.test(body);
+    if (noop && new RegExp(`\\bon(?:click|submit)\\s*=\\s*["'][^"']*\\b${m[1]}\\s*\\(`).test(html)) {
+      issues.push(`Handler ${m[1]}() does nothing (empty/preventDefault only) — make it save the entry, update the list and show a success message.`);
+    }
   }
 
   const interactive = (html.match(/<(button|input|select|textarea)\b/gi) ?? []).length;

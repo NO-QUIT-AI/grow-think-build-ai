@@ -42,7 +42,7 @@ export function BuildVersions({ memoryId, disabled, onRestored }: {
   }
 
   return <>
-    <Button variant="outline" disabled={disabled} onClick={() => void openList()}><History />{tx.button}</Button>
+    <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1 text-xs" disabled={disabled} title={disabled ? tx.hint : tx.button} onClick={() => void openList()}><History className="h-3.5 w-3.5" />{tx.button}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="w-[96vw] max-w-md">
         <DialogHeader>

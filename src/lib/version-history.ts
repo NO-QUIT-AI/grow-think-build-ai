@@ -55,8 +55,10 @@ export function pushVersion(versions: BuildVersion[], code: string, now: Date, i
 
 /**
  * Plan a one-tap restore: returns the code to make current and the new
- * history. The current code is pushed as a version first (reversible), and
- * the restored entry leaves the list (it is now the live code).
+ * history. The current code is pushed as a version first (reversible).
+ * The restored entry STAYS in the list — history accumulates toward the
+ * last-10 cap instead of swap-style replacing one entry with another
+ * (live self-test 2026-12-27: list forever showed a single entry).
  */
 export function planRestore(
   versions: BuildVersion[],
@@ -68,8 +70,7 @@ export function planRestore(
   const target = versions.find((v) => v.id === versionId);
   if (!target) return null;
   if (target.code === currentCode) return { code: currentCode, versions: capVersions(versions) };
-  const rest = versions.filter((v) => v.id !== versionId);
-  return { code: target.code, versions: pushVersion(rest, currentCode, now, newId) };
+  return { code: target.code, versions: pushVersion(versions, currentCode, now, newId) };
 }
 
 /** Metadata for the version list UI — never sends old code to the client. */

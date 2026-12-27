@@ -35,14 +35,26 @@ describe("pushVersion", () => {
 });
 
 describe("planRestore", () => {
-  test("restore is reversible: current saved first, restored entry leaves list", () => {
+  test("restore is reversible and history accumulates (not swap-style)", () => {
     let v = pushVersion([], html("old"), now, "v-old");
     const plan = planRestore(v, html("new"), "v-old", now, "v-cur");
     expect(plan.code).toBe(html("old"));
-    expect(plan.versions.map((x) => x.id)).toEqual(["v-cur"]);
-    // And restoring back works.
+    // Restored entry stays; current is added — list grows toward last 10.
+    expect(plan.versions.map((x) => x.id)).toEqual(["v-old", "v-cur"]);
+    // And restoring back works, growing again.
     const back = planRestore(plan.versions, plan.code, "v-cur", now, "v-back");
     expect(back.code).toBe(html("new"));
+    expect(back.versions.map((x) => x.id)).toEqual(["v-old", "v-cur", "v-back"]);
+  });
+  test("each save adds a version until the last-10 cap", () => {
+    let v = [];
+    let current = html("0");
+    for (let i = 1; i <= 12; i++) {
+      v = pushVersion(v, current, now, `save-${i}`);
+      current = html(String(i));
+    }
+    expect(v.length).toBe(MAX_VERSIONS);
+    expect(versionList(v)[0].id).toBe("save-12");
   });
   test("unknown version returns null, same code is a no-op", () => {
     const v = pushVersion([], html("a"), now, "1");

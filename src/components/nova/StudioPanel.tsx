@@ -29,6 +29,7 @@ import { liveUrls } from "@/components/nova/BuildDomain";
 import { useExternalRead } from "@/lib/use-heavy-read";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
 import { BuildVersions } from "./BuildVersions";
+import { previewHtml } from "@/lib/preview-html";
 
 type Memory = {
   id: string;
@@ -122,10 +123,15 @@ export function StudioPanel({
     }
   }
   // Preview debounce: har keystroke par iframe reload/flicker band.
+  // First load/restore renders immediately — blank white preview on open
+  // (live self-test 2026-12-27) came from waiting on the debounce.
   const [previewCode, setPreviewCode] = useState("");
+  const [editorKey, setEditorKey] = useState(0);
   useEffect(() => {
+    if (!previewCode && code) { setPreviewCode(code); return; }
     const t = window.setTimeout(() => setPreviewCode(code), 600);
     return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
   useEffect(() => {
@@ -171,7 +177,13 @@ export function StudioPanel({
     if (!active) return;
     delete draftsRef.current[active.id];
     setCode(next); setPreviewCode(next);
-    setMemories((prev) => prev.map((m) => m.id === active.id ? { ...m, code: next, blueprint: { ...m.blueprint, studio_history: canUndo ? ["saved"] : [] } } : m));
+    // Remount editor + preview so a restore/save can never leave stale code
+    // on screen that a later Save would write back over the restored version.
+    setEditorKey((k) => k + 1); setReloadKey((k) => k + 1);
+    // Keep the real server history in local state (never fake ["saved"]);
+    // onMemorySaved refetches the authoritative blueprint/history.
+    setMemories((prev) => prev.map((m) => m.id === active.id ? { ...m, code: next } : m));
+    void canUndo;
     onMemorySaved();
   }
 
@@ -450,26 +462,27 @@ export function StudioPanel({
         </div>
       ) : (
         <Group orientation={isMobile ? "vertical" : "horizontal"} className="panel min-h-0 flex-1 overflow-hidden p-1">
-          <Panel defaultSize="50" minSize="20" className="flex min-h-0 flex-col">
-            <div className="mb-2 flex items-center justify-between px-2 pt-1">
-              <span className="text-xs font-medium text-muted-foreground">Code Editor{dirty ? " · Unsaved" : ""}</span>
+          <Panel defaultSize={isMobile ? "55" : "50"} minSize="25" className="flex min-h-0 min-w-0 flex-col">
+            <div className="mb-2 flex flex-wrap items-center gap-2 px-2 pt-1">
+              <span className="mr-auto text-xs font-medium text-muted-foreground">Code Editor{dirty ? " · Unsaved" : ""}</span>
               {active && <BuildVersions memoryId={active.id} disabled={saving || dirty} onRestored={(html) => savedCode(html, true)} />}
               <Button
                 size="sm"
-                className="h-7 gap-1 text-xs"
+                className="h-7 shrink-0 gap-1 text-xs"
                 disabled={saving || !dirty}
+                title={dirty ? "Save changes" : "No unsaved changes"}
                 onClick={() => void save()}
               >
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                 Save
               </Button>
             </div>
-            {active && <Suspense fallback={<div className="flex h-[440px] items-center justify-center"><Loader2 className="animate-spin" /></div>}>
-              <StudioCodeEditor key={active.id} memoryId={active.id} code={code} baseCode={active.code} onChange={changeCode} canUndo={Array.isArray(active.blueprint?.["studio_history"]) && active.blueprint["studio_history"].length > 0} onSaved={savedCode} />
+            {active && <Suspense fallback={<div className="flex min-h-[280px] flex-1 items-center justify-center md:min-h-[440px]"><Loader2 className="animate-spin" /></div>}>
+              <StudioCodeEditor key={`${active.id}-${editorKey}`} memoryId={active.id} code={code} baseCode={active.code} onChange={changeCode} canUndo={Array.isArray(active.blueprint?.["studio_history"]) && active.blueprint["studio_history"].length > 0} onSaved={savedCode} />
             </Suspense>}
           </Panel>
-          <Separator className="mx-1 w-1 rounded-full bg-border transition hover:bg-primary" />
-          <Panel defaultSize="50" minSize="20" className="flex min-h-0 flex-col">
+          <Separator className={isMobile ? "my-1 h-1 w-full rounded-full bg-border transition hover:bg-primary" : "mx-1 w-1 rounded-full bg-border transition hover:bg-primary"} />
+          <Panel defaultSize={isMobile ? "45" : "50"} minSize="25" className="flex min-h-0 min-w-0 flex-col">
             <div className="mb-2 flex items-center justify-between px-2 pt-1">
               <span className="text-xs font-medium text-muted-foreground">Live Preview</span>
               <div className="flex items-center gap-1">
@@ -482,9 +495,9 @@ export function StudioPanel({
                 <iframe
                   key={`${active?.id}-${reloadKey}`}
                   title={active?.prompt ?? "Live preview"}
-                  srcDoc={previewCode || html}
+                  srcDoc={previewHtml(previewCode || html)}
                   sandbox="allow-scripts allow-forms allow-popups"
-                  className="h-full w-full bg-white"
+                  className="h-full min-h-[240px] w-full bg-white"
                 />
               </div>
             </div>

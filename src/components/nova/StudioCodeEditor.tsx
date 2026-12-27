@@ -87,7 +87,7 @@ export default function StudioCodeEditor({ memoryId, code, baseCode, canUndo, on
     } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); }
     finally { setApplying(false); }
   }
-  return <div className="studio-editor flex min-h-[440px] flex-1 flex-col overflow-hidden rounded-md border border-border">
+  return <div className="studio-editor flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-md border border-border md:min-h-[440px]">
     <div className="flex flex-wrap items-center gap-2 border-b border-border p-2">
       <span className="mr-auto font-mono text-xs text-muted-foreground">index.html</span>
       <Button variant="ghost" size="sm" disabled={!canUndo || busy || applying || code !== baseCode} title={code !== baseCode ? "Save or discard unsaved changes first" : "Undo saved file edit"} onClick={() => void apply(true)}><Undo2 /> Undo</Button>
@@ -106,8 +106,8 @@ export default function StudioCodeEditor({ memoryId, code, baseCode, canUndo, on
         <Button variant="ghost" size="sm" disabled={busy || applying} onClick={() => setDraft(null)}><X /> Discard</Button>
         <Button size="sm" disabled={busy || applying} onClick={() => void apply()}>{applying ? <Loader2 className="animate-spin" /> : <Check />} Apply</Button>
       </div>
-      <DiffEditor height="420px" original={original} modified={draft} originalModelPath={`studio/${memoryId}/original.html`} modifiedModelPath={`studio/${memoryId}/proposed.html`} keepCurrentOriginalModel keepCurrentModifiedModel language="html" theme="vs-dark" options={{ readOnly: true, renderSideBySide: false, diffWordWrap: "on", wordWrap: "on", minimap: { enabled: false }, automaticLayout: true, fontSize: 12, scrollBeyondLastLine: false }} />
-    </> : <Editor height="420px" language="html" theme="vs-dark" value={code} onChange={(value) => onChange(value ?? "")} options={{ minimap: { enabled: false }, automaticLayout: true, wordWrap: "on", fontSize: 12, scrollBeyondLastLine: false }} onMount={(editor) => {
+      <DiffEditor height="100%" original={original} modified={draft} originalModelPath={`studio/${memoryId}/original.html`} modifiedModelPath={`studio/${memoryId}/proposed.html`} keepCurrentOriginalModel keepCurrentModifiedModel language="html" theme="vs-dark" options={{ readOnly: true, renderSideBySide: false, diffWordWrap: "on", wordWrap: "on", minimap: { enabled: false }, automaticLayout: true, fontSize: 12, scrollBeyondLastLine: false }} />
+    </> : <Editor height="100%" language="html" theme="vs-dark" value={code} onChange={(value) => onChange(value ?? "")} options={{ minimap: { enabled: false }, automaticLayout: true, wordWrap: "on", fontSize: 12, scrollBeyondLastLine: false }} onMount={(editor) => {
       editor.addAction({ id: "nqai-inline-edit", label: "NO QUIT AI Edit", keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK], run: () => setOpen(true) });
     }} />}
   </div>;

@@ -236,10 +236,24 @@ export function BuildsPanel({
             <Button variant="secondary" size="sm" className="h-7 gap-1 text-xs" onClick={() => onOpenStudio(item.id)}>
               <Code2 className="h-3.5 w-3.5" /> Code
             </Button>
-            <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" disabled>
+            <Button
+              variant="outline" size="sm" className="h-7 gap-1 text-xs"
+              disabled={item.project_type !== "website"}
+              title={item.project_type === "website"
+                ? "Studio kholo — wahan AI Edit se is build ko behtar karo"
+                : "Improve sirf website builds ke liye hai"}
+              onClick={() => onOpenStudio(item.id)}
+            >
               <Wand2 className="h-3.5 w-3.5" /> Improve
             </Button>
-            <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" disabled>
+            <Button
+              variant="outline" size="sm" className="h-7 gap-1 text-xs"
+              disabled={item.project_type !== "website"}
+              title={item.project_type === "website"
+                ? (item.subdomain ? "Live link pehle se bana hai — Studio mein Publish/Visit karo" : "Studio kholo — wahan Publish live link se deploy karo")
+                : "Deploy sirf website builds ke liye hai"}
+              onClick={() => onOpenStudio(item.id)}
+            >
               <MessageSquareQuote className="h-3.5 w-3.5" /> Deploy
             </Button>
             {item.project_type === "website" && (

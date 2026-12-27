@@ -55,6 +55,40 @@ describe("validateGeneratedHtml", () => {
     expect(all).toContain("Duplicate");
     expect(all).toContain("syntax error");
   });
+  test("dead Save regression (live self-test 2026-12-27): form id only + type=button Save", () => {
+    // Exactly the shape that passed the old gate and saved nothing live.
+    const dead = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>main{width:100%}</style></head><body><header><h1>My Hisab</h1></header>
+      <main><section><h2>Add entry</h2>
+      <form id="entryForm"><input id="amount" placeholder="Amount"><button type="button" id="saveBtn">Save</button></form>
+      <ul id="list"></ul></section></main>
+      <script>const KEY="entries";let entries=[];function render(){document.getElementById("list").innerHTML=entries.join("")}render();</script>
+      </body></html>`;
+    const v = validateGeneratedHtml(dead);
+    expect(v.ok).toBe(false);
+    const all = v.issues.join(" ");
+    expect(all).toContain("Dead form");
+    expect(all).toContain("Dead button");
+    expect(all).toContain("setItem");
+  });
+  test("submit handler that only preventDefaults fails; wired save passes", () => {
+    const noop = GOOD.replace(
+      /document\.getElementById\("orderForm"\)\.addEventListener\("submit",function\(e\)\{[^}]*\}\);/,
+      `document.getElementById("orderForm").addEventListener("submit",function(e){e.preventDefault()});`,
+    );
+    // setItem still exists in del(), so the gate must catch it another way:
+    // remove del's setItem too, leaving no save path at all.
+    const v = validateGeneratedHtml(noop.replace("localStorage.setItem(KEY,JSON.stringify(orders));render()}", "render()}"));
+    expect(v.ok).toBe(false);
+    expect(v.issues.join(" ")).toContain("setItem");
+    const emptyHandler = GOOD.replace(
+      `<button type="button" onclick="showTab('home')">Home</button>`,
+      `<button type="button" onclick="saveIt()">Save</button>`,
+    ).replace("</script>", `function saveIt(e){e.preventDefault()}</script>`);
+    const v2 = validateGeneratedHtml(emptyHandler);
+    expect(v2.ok).toBe(false);
+    expect(v2.issues.join(" ")).toContain("does nothing");
+  });
   test("hotlinked image and desktop fixed width fail", () => {
     const v = validateGeneratedHtml(GOOD.replace("</main>", `<img src="https://example.com/a.jpg"><div style="width:1200px"></div></main>`));
     expect(v.ok).toBe(false);

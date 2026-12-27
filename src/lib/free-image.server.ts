@@ -1,4 +1,5 @@
 import { fetchPollinationsImage } from "@/lib/pollinations.server";
+import { IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, staggeredImageRace } from "@/lib/image-race";
 
 /** Prompt enhancement uses the same direct text-provider fallback. */
 export async function enhanceImagePrompt(prompt: string) {
@@ -24,25 +25,43 @@ export async function generateImageFree(prompt: string) {
   return { prompt: enhanced, url: urls[0], urls, provider: "huggingface-space" };
 }
 
-/** Server fallback: Pollinations with the saved owner key, then HuggingFace FLUX.1-schnell. */
-export async function serverImage(prompt: string): Promise<Response> {
-  try {
-    const r = await fetchPollinationsImage({ prompt });
-    if (r.ok && r.headers.get("content-type")?.startsWith("image/")) return r;
-    const credential = process.env["POLLINATIONS_API_KEY"] ?? process.env["POLLINATIONS_TOKEN"];
-    const detail = (await r.text()).slice(0, 300);
-    console.error("[free-image] pollinations", r.status, credential ? detail.split(credential).join("[redacted]") : detail);
-  } catch (e) { console.error("[free-image] pollinations", e); }
+/** Free HuggingFace FLUX.1-schnell image; throws unless a real image returns. */
+export async function huggingFaceImage(prompt: string, signal?: AbortSignal): Promise<Response> {
   const hf = process.env["HUGGINGFACE_API_KEY"];
   const headers: Record<string, string> = { "content-type": "application/json", accept: "image/png" };
   if (hf) headers["authorization"] = `Bearer ${hf}`;
   // api-inference.huggingface.co is retired; router is the current free endpoint.
   const r = await fetch("https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell", {
-    method: "POST", headers, body: JSON.stringify({ inputs: prompt }),
+    method: "POST", headers, body: JSON.stringify({ inputs: prompt }), signal,
   });
   if (!r.ok || !r.headers.get("content-type")?.startsWith("image/")) {
     console.error("[free-image] huggingface", r.status, (await r.text()).slice(0, 200));
-    return new Response("All free image providers failed", { status: 502 });
+    throw new Error(`HuggingFace image: ${r.status}`);
   }
   return r;
+}
+
+async function pollinationsImage(prompt: string, model: "flux" | "turbo", signal: AbortSignal): Promise<Response> {
+  const r = await fetchPollinationsImage({ prompt, model, signal });
+  if (r.ok && r.headers.get("content-type")?.startsWith("image/")) return r;
+  const credential = process.env["POLLINATIONS_API_KEY"] ?? process.env["POLLINATIONS_TOKEN"];
+  const detail = (await r.text()).slice(0, 300);
+  console.error("[free-image] pollinations", model, r.status, credential ? detail.split(credential).join("[redacted]") : detail);
+  throw new Error(`Pollinations ${model} image: ${r.status}`);
+}
+
+/**
+ * Server image, staggered free race (owner rule 2026-12-27): Pollinations
+ * flux at t=0, our API (Pollinations turbo, owner key server-side) joins at
+ * 25s, free HuggingFace fallback joins at 47s. First image wins, losers are
+ * aborted; hard cap 90s. No paid provider is ever called.
+ */
+export async function serverImage(prompt: string): Promise<Response> {
+  const winner = await staggeredImageRace<Response>([
+    { provider: "pollinations-flux", delayMs: 0, run: (signal) => pollinationsImage(prompt, "flux", signal) },
+    { provider: "pollinations-turbo", delayMs: IMAGE_RACE_OUR_API_MS, run: (signal) => pollinationsImage(prompt, "turbo", signal) },
+    { provider: "huggingface", delayMs: IMAGE_RACE_FREE_FALLBACK_MS, run: (signal) => huggingFaceImage(prompt, signal) },
+  ]);
+  if (!winner) return new Response("All free image providers failed", { status: 502 });
+  return winner.value;
 }
