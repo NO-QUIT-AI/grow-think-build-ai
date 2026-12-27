@@ -11,93 +11,283 @@ const FORM_APP = `<!doctype html><html><head><title>TEST Expense App</title></he
 <script>document.getElementById("expenseForm").addEventListener("submit",function(e){e.preventDefault();e.target.reset()})</script>
 </body></html>`;
 
+function repairCode(html = FORM_APP) {
+  return repairFormAppHtml(html).match(
+    new RegExp(`<script id="${FORM_REPAIR_ID}">([\\s\\S]*?)</script>`),
+  )[1];
+}
+
+/** Minimal fake DOM element with parent/children/attrs/contains. */
+function fakeEl(tag = "div", ownText = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: "",
+    className: "",
+    children: [],
+    parentNode: null,
+    style: {},
+    attrs: {},
+    _text: ownText,
+    onclick: null,
+    appendChild(c) {
+      c.parentNode = this;
+      this.children.push(c);
+      return c;
+    },
+    contains(other) {
+      let n = other;
+      while (n) {
+        if (n === this) return true;
+        n = n.parentNode;
+      }
+      return false;
+    },
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      return k in this.attrs ? this.attrs[k] : null;
+    },
+    removeAttribute(k) {
+      delete this.attrs[k];
+    },
+    remove() {
+      if (this.parentNode)
+        this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+    },
+    querySelector: () => null,
+  };
+  Object.defineProperty(el, "innerText", {
+    get() {
+      return [el._text, ...el.children.map((c) => c.innerText)].filter(Boolean).join(" ");
+    },
+    set(v) {
+      el._text = String(v);
+      el.children = [];
+    },
+  });
+  Object.defineProperty(el, "textContent", {
+    get() {
+      return el.innerText;
+    },
+    set(v) {
+      el._text = String(v);
+    },
+  });
+  Object.defineProperty(el, "innerHTML", {
+    get() {
+      return el.innerText;
+    },
+    set(v) {
+      if (!v) {
+        el.children = [];
+        el._text = "";
+      } else el._text = String(v);
+    },
+  });
+  return el;
+}
+
+function allOf(root) {
+  const out = [];
+  (function walk(el) {
+    out.push(el);
+    el.children.forEach(walk);
+  })(root);
+  return out;
+}
+
 describe("repairFormAppHtml (toast-but-no-render safety net)", () => {
   test("injects once into form apps, leaves non-form apps untouched", () => {
     const out = repairFormAppHtml(FORM_APP);
     expect(out).toContain(FORM_REPAIR_ID);
-    expect(repairFormAppHtml(out)).toBe(out);
+    expect(repairFormAppHtml(out).match(new RegExp(FORM_REPAIR_ID, "g")).length).toBe(1);
     const noForm = "<html><body><main><h1>Shop</h1></main></body></html>";
     expect(repairFormAppHtml(noForm)).toBe(noForm);
     expect(repairFormAppHtml("")).toBe("");
   });
+
+  test("old baked-in shim is replaced at serve time, not kept", () => {
+    const old = FORM_APP.replace(
+      "</body>",
+      `<script id="${FORM_REPAIR_ID}">/* old round2 shim */</script></body>`,
+    );
+    const served = sanitizeProjectHtml(old);
+    expect(served).not.toContain("old round2 shim");
+    expect(served.match(new RegExp(FORM_REPAIR_ID, "g")).length).toBe(1);
+    expect(served).toContain("__nqai_repair_entries__");
+  });
+
   test("sanitize (save + /s/ serve) and preview both carry the repair", () => {
     expect(sanitizeProjectHtml(FORM_APP)).toContain(FORM_REPAIR_ID);
-    // Already-saved broken app healed at serve time, no double inject.
     const served = sanitizeProjectHtml(sanitizeProjectHtml(FORM_APP));
     expect(served.match(new RegExp(FORM_REPAIR_ID, "g")).length).toBe(1);
     expect(previewHtml(FORM_APP)).toContain(FORM_REPAIR_ID);
   });
-  test("repair script parses and only acts when entry is not rendered", () => {
-    const out = repairFormAppHtml(FORM_APP);
-    const code = out.match(new RegExp(`<script id="${FORM_REPAIR_ID}">([\\s\\S]*?)</script>`))[1];
-    expect(() => new Function(code)).not.toThrow();
-    expect(code).toContain("rendered(name)");
-    expect(code).toContain("__nqai_repair_entries__");
+
+  test("repair script parses", () => {
+    expect(() => new Function(repairCode())).not.toThrow();
   });
 
-  test("dropped expense entry is rendered, balance moves, persists on reload", async () => {
-    const code = repairFormAppHtml(FORM_APP).match(
-      new RegExp(`<script id="${FORM_REPAIR_ID}">([\\s\\S]*?)</script>`),
-    )[1];
-
-    // Minimal fake DOM: history list + balance + form inputs.
-    function fakeEl(tag = "div") {
-      const el = {
-        tagName: tag.toUpperCase(), innerText: "", innerHTML: "", children: [], style: {},
-        appendChild(c) { this.children.push(c); this.innerText += c.innerText; return c; },
-        querySelector: () => null,
-        setAttribute() {}, remove() {},
-      };
-      Object.defineProperty(el, "textContent", {
-        get() { return el.innerText; },
-        set(v) { el.innerText = v; },
-      });
-      return el;
-    }
+  /**
+   * Round-3 regression: the already-published broken app pattern.
+   * Main balance figure + balance sublabel, native empty-history text,
+   * amount/category/note form, handler only toasts + resets.
+   * Bugs were: no immediate render, main balance stuck at 5,000 while
+   * sublabel moved, empty text stayed, second save inconsistent.
+   */
+  test("published pattern: immediate render, both balances, empty hidden, repeat saves persist, delete restores", async () => {
+    const code = repairCode();
     const store = {};
     const localStorage = {
       getItem: (k) => store[k] ?? null,
-      setItem: (k, v) => { store[k] = String(v); },
+      setItem: (k, v) => {
+        store[k] = String(v);
+      },
     };
+
     function runPage() {
-      const list = fakeEl("ul");
-      list.innerText = "Abhi tak koi kharcha shamil nahi kiya gaya.";
-      const balance = fakeEl("span");
-      balance.innerText = "Rs. 5,000";
+      const body = fakeEl("body");
+      const card = fakeEl("div");
+      const mainBalance = fakeEl("div", "AED 5,000");
+      mainBalance.id = "totalAmount";
+      const subLabel = fakeEl("small", "Kul Balance: AED 5,000");
+      subLabel.id = "balanceSub";
+      card.appendChild(fakeEl("p", "Kul Balance"));
+      card.appendChild(mainBalance);
+      card.appendChild(subLabel);
+      const history = fakeEl("div");
+      history.id = "historyList";
+      const empty = fakeEl("p", "Abhi tak koi kharcha add nahi kiya gaya.");
+      history.appendChild(empty);
+      body.appendChild(card);
+      body.appendChild(history);
       const handlers = {};
       const document = {
-        title: "TEST Expense App", readyState: "complete",
-        body: { innerText: "Kul Balance Rs. 5,000 History" },
-        querySelector: (sel) => (sel.includes("list") ? list : sel.includes("balance") ? balance : null),
-        querySelectorAll: () => [],
+        title: "TEST Expense App",
+        readyState: "complete",
+        body,
+        querySelector: (sel) =>
+          sel.includes("h1") ? fakeEl("h1", "TEST Expense App") : null,
+        querySelectorAll: () => allOf(body),
         createElement: (tag) => fakeEl(tag),
-        addEventListener: (type, fn) => { handlers[type] = fn; },
+        addEventListener: (type, fn) => {
+          handlers[type] = fn;
+        },
       };
-      const window = {};
       new Function("window", "document", "localStorage", "location", code)(
-        window, document, localStorage, { pathname: "/s/test-expense" },
+        {},
+        document,
+        localStorage,
+        { pathname: "/s/test-expense-member-0b0d4fd6" },
       );
-      return { list, balance, handlers };
+      const form = (amount, category, note) => ({
+        innerText: "Raqam Category Note Save",
+        querySelectorAll: () => [
+          { type: "number", id: "amount", placeholder: "Raqam", value: String(amount), tagName: "INPUT" },
+          { type: "select-one", id: "category", placeholder: "", value: category, tagName: "SELECT" },
+          { type: "text", id: "note", placeholder: "Note", value: note, tagName: "INPUT" },
+        ],
+      });
+      return { body, mainBalance, subLabel, history, empty, handlers, form };
     }
 
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    // First save: renders immediately (next tick), both balances move.
     const page = runPage();
+    page.handlers.submit({ target: page.form(123, "Khana", "TEST") });
+    await wait(30);
+    expect(page.history.innerText).toContain("Khana — TEST");
+    expect(page.history.innerText).toContain("123");
+    expect(page.mainBalance.innerText).toContain("4,877");
+    expect(page.subLabel.innerText).toContain("4,877");
+    expect(page.empty.style.display).toBe("none");
+
+    // Second save, same name/amount: still counts (id-tracked, not name).
+    await wait(600);
+    page.handlers.submit({ target: page.form(123, "Khana", "TEST") });
+    await wait(30);
+    expect(page.mainBalance.innerText).toContain("4,754");
+    expect(page.subLabel.innerText).toContain("4,754");
+    const rows = allOf(page.history).filter(
+      (el) => el.getAttribute && el.getAttribute("data-nq-repair") === "row",
+    );
+    expect(rows.length).toBe(2);
+
+    // Reload: both entries + balances restored, empty still hidden.
+    const page2 = runPage();
+    await wait(30);
+    expect(page2.history.innerText).toContain("Khana — TEST");
+    expect(page2.mainBalance.innerText).toContain("4,754");
+    expect(page2.subLabel.innerText).toContain("4,754");
+    expect(page2.empty.style.display).toBe("none");
+    const rows2 = allOf(page2.history).filter(
+      (el) => el.getAttribute && el.getAttribute("data-nq-repair") === "row",
+    );
+    expect(rows2.length).toBe(2);
+
+    // Delete both: balance back to base, empty text returns.
+    const deleteButtons = () =>
+      allOf(page2.history).filter((el) => el.tagName === "BUTTON");
+    deleteButtons()[0].onclick();
+    await wait(10);
+    expect(page2.mainBalance.innerText).toContain("4,877");
+    deleteButtons()[0].onclick();
+    await wait(10);
+    expect(page2.mainBalance.innerText).toContain("5,000");
+    expect(page2.subLabel.innerText).toContain("5,000");
+    expect(page2.empty.style.display).toBe("");
+    expect(page2.history.innerText).not.toContain("Khana — TEST");
+  });
+
+  test("working app that renders itself is left untouched", async () => {
+    const code = repairCode();
+    const store = {};
+    const localStorage = {
+      getItem: (k) => store[k] ?? null,
+      setItem: (k, v) => {
+        store[k] = String(v);
+      },
+    };
+    const body = fakeEl("body");
+    const balance = fakeEl("div", "AED 5,000");
+    balance.id = "balance";
+    const history = fakeEl("ul");
+    history.id = "historyList";
+    body.appendChild(balance);
+    body.appendChild(history);
+    const handlers = {};
+    const document = {
+      title: "TEST Expense App",
+      readyState: "complete",
+      body,
+      querySelector: () => fakeEl("h1", "TEST Expense App"),
+      querySelectorAll: () => allOf(body),
+      createElement: (tag) => fakeEl(tag),
+      addEventListener: (type, fn) => {
+        handlers[type] = fn;
+      },
+    };
+    new Function("window", "document", "localStorage", "location", code)(
+      {},
+      document,
+      localStorage,
+      { pathname: "/s/working" },
+    );
+    // Native app renders the entry synchronously on submit.
+    const li = fakeEl("li", "Chai TEST — 100");
+    history.appendChild(li);
     const form = {
       innerText: "Kharchay Ka Naam Raqam Save",
       querySelectorAll: () => [
-        { type: "text", id: "name", placeholder: "Kharchay Ka Naam", value: "Chai TEST" },
-        { type: "number", id: "amount", placeholder: "Raqam", value: "100" },
+        { type: "text", id: "name", placeholder: "Kharchay Ka Naam", value: "Chai TEST", tagName: "INPUT" },
+        { type: "number", id: "amount", placeholder: "Raqam", value: "100", tagName: "INPUT" },
       ],
     };
-    page.handlers.submit({ target: form });
-    await new Promise((r) => setTimeout(r, 260));
-    expect(page.list.innerText).toContain("Chai TEST");
-    expect(page.balance.innerText).toContain("4,900");
-    expect(Object.values(store).join("")).toContain("Chai TEST");
-
-    // Reload: fresh page, same storage — entry + balance restored.
-    const page2 = runPage();
-    await new Promise((r) => setTimeout(r, 460));
-    expect(page2.list.innerText).toContain("Chai TEST");
-    expect(page2.balance.innerText).toContain("4,900");
+    handlers.submit({ target: form });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(Object.keys(store).length).toBe(0);
+    expect(balance.innerText).toContain("5,000");
   });
 });
