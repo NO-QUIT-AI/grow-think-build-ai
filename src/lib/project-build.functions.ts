@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { buildExportChanges } from "./project-card";
+import { parseVersions, planRestore, versionList } from "./version-history";
 
 const buildInput = z.object({ memoryId: z.string().uuid() });
 export const getChatBuild = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -32,4 +33,35 @@ export const prepareBuildGitHub = createServerFn({ method: "POST" }).middleware(
     const { error: saveError } = await supabaseAdmin.from("github_self_updates").insert({ id, user_id: context.userId, repo: workspace.repo, base_branch: info.default_branch, base_sha: base.object.sha, target_branch: branch, request: `Export built project ${build.id}`, summary: `Built project export: ${build.summary ?? ""}. Exact saved HTML; repository ke existing files unchanged. Tests run nahi hue.`, changes });
     if (saveError) throw saveError;
     return { previewId: id, repo: workspace.repo, branch, needsApproval: true };
+  });
+// "Purani Version Wapas Lao": owner-only version list + one-tap restore.
+// Versions live in blueprint.studio_history (no migration). Restore pushes
+// the current code as a version first, so it is always reversible.
+export const listBuildVersions = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(input => buildInput.parse(input)).handler(async ({ context, data }) => {
+    const { data: build, error } = await context.supabase.from("memories").select("id,blueprint").eq("id", data.memoryId).eq("user_id", context.userId).single();
+    if (error || !build) throw new Error("Build unavailable for this account.");
+    return { versions: versionList(parseVersions(build.blueprint)) };
+  });
+
+const restoreInput = z.object({ memoryId: z.string().uuid(), versionId: z.string().min(1).max(80) });
+export const restoreBuildVersion = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(input => restoreInput.parse(input)).handler(async ({ context, data }) => {
+    const { data: build, error } = await context.supabase.from("memories").select("id,code,blueprint,version").eq("id", data.memoryId).eq("user_id", context.userId).single();
+    if (error || !build?.code) throw new Error("Build unavailable for this account.");
+    const plan = planRestore(parseVersions(build.blueprint), build.code, data.versionId, new Date(), crypto.randomUUID());
+    if (!plan) throw new Error("That version is no longer saved.");
+    const blueprint = build.blueprint && typeof build.blueprint === "object" && !Array.isArray(build.blueprint) ? build.blueprint : {};
+    const { data: updated, error: updateError } = await context.supabase.from("memories").update({
+      code: plan.code, version: build.version + 1,
+      blueprint: { ...blueprint, html: plan.code, studio_history: plan.versions },
+    }).eq("id", data.memoryId).eq("user_id", context.userId).eq("version", build.version).select("id").maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!updated) throw new Error("File changed. Reload before restoring.");
+    try {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const { scheduleHeavyMirror } = await import("./heavy-mirror.server");
+      scheduleHeavyMirror(getRequest(), context.supabase, context.userId, { table: "memories", operation: "upsert", ids: [data.memoryId] });
+    } catch { console.warn("[versions] Restore saved; mirror pending"); }
+    return { restored: true, html: plan.code, versions: versionList(plan.versions) };
   });

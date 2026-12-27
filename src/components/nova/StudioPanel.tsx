@@ -28,6 +28,7 @@ import { ProVideoButtons } from "@/components/nova/ProVideoButtons";
 import { liveUrls } from "@/components/nova/BuildDomain";
 import { useExternalRead } from "@/lib/use-heavy-read";
 import { useHeavyMirror } from "@/lib/use-heavy-mirror";
+import { BuildVersions } from "./BuildVersions";
 
 type Memory = {
   id: string;
@@ -452,6 +453,7 @@ export function StudioPanel({
           <Panel defaultSize="50" minSize="20" className="flex min-h-0 flex-col">
             <div className="mb-2 flex items-center justify-between px-2 pt-1">
               <span className="text-xs font-medium text-muted-foreground">Code Editor{dirty ? " · Unsaved" : ""}</span>
+              {active && <BuildVersions memoryId={active.id} disabled={saving || dirty} onRestored={(html) => savedCode(html, true)} />}
               <Button
                 size="sm"
                 className="h-7 gap-1 text-xs"

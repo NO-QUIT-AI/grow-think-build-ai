@@ -4,7 +4,8 @@ import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { applyProjectLogo } from "./project-logo";
 import { applyProjectImage } from "./project-image";
-import { assertEditBase, capHistory, validateStudioCode } from "./studio-edit";
+import { assertEditBase, validateStudioCode } from "./studio-edit";
+import { parseVersions, pushVersion } from "./version-history";
 import { BUILD_CHUNK_CHARS, createChunkAssembler } from "./build-chunks";
 
 type Client = SupabaseClient<Database>;
@@ -19,15 +20,18 @@ export async function saveStudioFile(sb: Client, userId: string, id: string, con
   const memory = await studioMemory(sb, userId, id);
   assertEditBase(memory.code, expected);
   const blueprint = memory.blueprint && typeof memory.blueprint === "object" && !Array.isArray(memory.blueprint) ? memory.blueprint : {};
-  const history = Array.isArray(blueprint["studio_history"]) ? blueprint["studio_history"].filter((v): v is string => typeof v === "string") : [];
-  const next = undo ? history.at(-1) : content;
+  // Version history: every save/edit keeps the previous code as a timestamped
+  // version (last 10) for "Purani Version Wapas Lao"; undo pops the newest.
+  let history = parseVersions(blueprint);
+  const next = undo ? history.at(-1)?.code : content;
   if (next === undefined) throw new Error("No previous file version.");
   const invalid = validateStudioCode(next);
   if (invalid) throw new Error(invalid);
-  if (undo) history.pop(); else history.push(memory.code);
+  if (undo) history = history.slice(0, -1);
+  else if (next !== memory.code) history = pushVersion(history, memory.code, new Date(), crypto.randomUUID());
   const { data, error } = await sb.from("memories").update({
     code: next, version: memory.version + 1,
-    blueprint: { ...blueprint, html: next, studio_history: capHistory(history) } as { [key: string]: Json },
+    blueprint: { ...blueprint, html: next, studio_history: history } as unknown as { [key: string]: Json },
   }).eq("id", id).eq("user_id", userId).eq("version", memory.version).select("id").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("File changed. Reload before applying.");
