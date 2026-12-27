@@ -1,0 +1,63 @@
+// @ts-nocheck -- Bun test runner.
+import { describe, expect, test } from "bun:test";
+import { isImageToAppRequest, validateGeneratedHtml, IMAGE_TO_APP_MARKER } from "./image-to-app";
+
+describe("isImageToAppRequest", () => {
+  test("Roman Urdu screenshot recreation", () => {
+    expect(isImageToAppRequest("Bhai is image jaisi app bna kr dy")).toBe(true);
+    expect(isImageToAppRequest("ye screenshot hai, is jaisi website banao")).toBe(true);
+    expect(isImageToAppRequest("screenshot se app banao")).toBe(true);
+    expect(isImageToAppRequest(`${IMAGE_TO_APP_MARKER} Is image jaisi app banao`)).toBe(true);
+  });
+  test("does not hijack logo/analyze/edit requests", () => {
+    expect(isImageToAppRequest("mera logo website par laga do")).toBe(false);
+    expect(isImageToAppRequest("is photo ko edit karo, background change karo")).toBe(false);
+    expect(isImageToAppRequest("website banao meri dukaan ke liye")).toBe(false);
+    expect(isImageToAppRequest("")).toBe(false);
+  });
+});
+
+const GOOD = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;font-family:system-ui}main{width:100%;max-width:480px;margin:auto}</style></head>
+<body><header><h1>My Shop</h1></header><main><section><h2>Orders</h2>
+<form id="orderForm"><input id="name" placeholder="Name" required><button type="submit">Save order</button></form>
+<ul id="list"></ul><button type="button" onclick="showTab('home')">Home</button></section></main>
+<script>
+function showTab(id){document.title=id}
+const KEY="orders";let orders=JSON.parse(localStorage.getItem(KEY)||"[]");
+function render(){document.getElementById("list").innerHTML=orders.map((o,i)=>"<li>"+o+" <button onclick='del("+i+")'>Delete</button></li>").join("")}
+function del(i){orders.splice(i,1);localStorage.setItem(KEY,JSON.stringify(orders));render()}
+document.getElementById("orderForm").addEventListener("submit",function(e){e.preventDefault();orders.push(document.getElementById("name").value);localStorage.setItem(KEY,JSON.stringify(orders));render();e.target.reset()});
+render();
+</script></body></html>`;
+
+describe("validateGeneratedHtml", () => {
+  test("working app passes", () => {
+    expect(validateGeneratedHtml(GOOD)).toEqual({ ok: true, issues: [] });
+  });
+  test("blank body, dead link and placeholder image fail", () => {
+    const v = validateGeneratedHtml(`<html><body><a href="#">x</a><img src="PROJECT_IMG_1"></body></html>`);
+    expect(v.ok).toBe(false);
+    expect(v.issues.join(" ")).toContain("blank");
+    expect(v.issues.join(" ")).toContain("Dead link");
+    expect(v.issues.join(" ")).toContain("placeholder");
+  });
+  test("undefined handler, unsaved form, duplicate id and JS syntax error fail", () => {
+    const v = validateGeneratedHtml(`<html><body><main><h1>Shop orders page with enough visible text here</h1>
+      <form><input placeholder="Name"><button onclick="saveOrder()">Save</button></form>
+      <div id="x"></div><div id="x"></div></main>
+      <script>function broken( {</script></body></html>`);
+    expect(v.ok).toBe(false);
+    const all = v.issues.join(" ");
+    expect(all).toContain("saveOrder");
+    expect(all).toContain("localStorage");
+    expect(all).toContain("Duplicate");
+    expect(all).toContain("syntax error");
+  });
+  test("hotlinked image and desktop fixed width fail", () => {
+    const v = validateGeneratedHtml(GOOD.replace("</main>", `<img src="https://example.com/a.jpg"><div style="width:1200px"></div></main>`));
+    expect(v.ok).toBe(false);
+    expect(v.issues.join(" ")).toContain("Hotlinked");
+    expect(v.issues.join(" ")).toContain("1200px");
+  });
+});

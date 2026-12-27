@@ -65,7 +65,7 @@ export function isCodingRequest(text: string) {
 }
 
 // Called only from authenticated server handlers; no keys are read at import time.
-export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[] {
+export function aiCandidates(vision = false, task: AITask = "chat", freeOnly = false): Candidate[] {
   // Free-first with existing keys only, paid models last. Chat: Gemini Flash-Lite → Groq gpt-oss →
   // OpenRouter free router → Gemini Helium (minimal thinking) → Gemini Flash → paid. Coding puts
   // Helium (medium thinking) first for app-making quality, then the same chain as fallback, with
@@ -109,7 +109,7 @@ export function aiCandidates(vision = false, task: AITask = "chat"): Candidate[]
   const seen = new Set<string>();
   return configs.flatMap(c => {
     // DeepSeek chat and Groq text models do not accept images; do not silently discard attachments.
-    if (!c.key || (vision && (c.name === "DeepSeek" || c.name === "Groq" || c.textOnly))) return [];
+    if (!c.key || (freeOnly && !c.free) || (vision && (c.name === "DeepSeek" || c.name === "Groq" || c.textOnly))) return [];
     const id = `${c.name}:${c.model}`; if (seen.has(id)) return []; seen.add(id);
     const provider = createOpenAICompatible({ name: c.name.toLowerCase(), baseURL: c.baseURL, apiKey: c.key });
     return [{ name: c.name, model: provider.chatModel(c.model), free: c.free, rpm: c.rpm, rpd: c.rpd,
@@ -223,8 +223,8 @@ export function fallbackModel(candidates: Candidate[], waitMs = WAIT_MS, idleMs 
   };
 }
 
-export function createAIModel(vision = false, task: AITask = "chat") { return fallbackModel(aiCandidates(vision, task)); }
-export function createChatModel(coding = false) { return createAIModel(false, coding ? "coding" : "chat"); }
+export function createAIModel(vision = false, task: AITask = "chat", freeOnly = false) { return fallbackModel(aiCandidates(vision, task, freeOnly)); }
+export function createChatModel(coding = false, vision = false, freeOnly = false) { return createAIModel(vision, coding ? "coding" : "chat", freeOnly); }
 export async function aiText(system: string, input: string | ModelMessage[], signal?: AbortSignal, task: AITask = "chat") {
   const result = await generateText({ model: createAIModel(false, task), system,
     ...(typeof input === "string" ? { prompt: input } : { messages: input }), ...(signal ? { abortSignal: signal } : {}), maxRetries: 0 });

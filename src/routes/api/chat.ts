@@ -16,6 +16,7 @@ import { applyProjectLogo } from "@/lib/project-logo";
 import { applyProjectImage, mentionsLogo, pickProjectAsset, shouldUseProjectImage, wantsExistingLogo } from "@/lib/project-image";
 import { applyProjectImages, cleanImageSlots, collectedImagesFromParts, needsProjectImages, projectImagePlaceholder } from "@/lib/project-images";
 import { sanitizeProjectHtml } from "@/lib/project-html";
+import { IMAGE_TO_APP_PROMPT, isImageToAppRequest, validateGeneratedHtml } from "@/lib/image-to-app";
 import { SECTION_TAGS, SITE_TYPES } from "@/lib/website-library";
 
 import { LANGUAGES, type Lang } from "@/i18n/translations";
@@ -179,7 +180,13 @@ export const Route = createFileRoute("/api/chat")({
         // The logo is often uploaded in an earlier message than the build
         // request, so pickProjectAsset falls back to the latest attachment
         // in the conversation when the current task carries none.
-        const { logo: projectLogo, image: projectImage } = pickProjectAsset(taskMessages, body.messages as UIMessage[], taskRequest);
+        // Image-to-App: the screenshot is the design reference the model must
+        // SEE — never a project picture to embed/strip (that hid it from the
+        // model and pasted the screenshot into the page).
+        const imageToApp = hasImages && isImageToAppRequest(taskRequest);
+        const { logo: projectLogo, image: projectImage } = imageToApp
+          ? { logo: undefined, image: undefined }
+          : pickProjectAsset(taskMessages, body.messages as UIMessage[], taskRequest);
         const projectAsset = projectLogo ?? projectImage;
         if (androidV1 && refuseAndroidFinancialRequest(messageText((body.messages as UIMessage[]).at(-1)))) {
           return Response.json({ error: "Android v1 supports websites and nonfinancial tools only." }, { status: 400 });
@@ -203,9 +210,11 @@ export const Route = createFileRoute("/api/chat")({
         const studioTools = studioFileTools(supabase, userId, activeStudio?.id, activeStudio?.code, buildChunks, projectLogo, projectImage);
 
         const { isCodingRequest } = await import("@/lib/ai-provider.server");
-        const wantsSite = !androidV1 && !activeStudio && /\b(web ?site|landing page|webpage|site)\b/i.test(taskRequest) && !/\b(game|fix|bug|error)\b/i.test(taskRequest);
-        const building = Boolean(activeStudio) || androidV1 || wantsSite || isCodingRequest(taskRequest) || shouldUseProjectImage(taskRequest) || /portfolio|web ?site|web app|logo|favicon|لوگو|लोगो/i.test(taskRequest);
-        const model = createChatModel(building);
+        const wantsSite = !imageToApp && !androidV1 && !activeStudio && /\b(web ?site|landing page|webpage|site)\b/i.test(taskRequest) && !/\b(game|fix|bug|error)\b/i.test(taskRequest);
+        const building = imageToApp || Boolean(activeStudio) || androidV1 || wantsSite || isCodingRequest(taskRequest) || shouldUseProjectImage(taskRequest) || /portfolio|web ?site|web app|logo|favicon|لوگو|लोगो/i.test(taskRequest);
+        // Attached images need a vision-capable chain (text-only free
+        // backups like INTELLECT-4/GLM/Groq cannot see a screenshot).
+        const model = createChatModel(building, hasImages, imageToApp);
 
         const { saveToLibrary, findInLibrary, draftFromLibrary } = await import("@/lib/website-library.server");
         // Restore images collected in an earlier request (auto-resume/continue
@@ -218,12 +227,24 @@ export const Route = createFileRoute("/api/chat")({
           const c = (p as { output?: { collected?: Array<{ ok?: boolean }> } }).output?.collected;
           return Array.isArray(c) && c.length > 0 && c.every(x => !x.ok);
         });
-        const imageGate = () => needsProjectImages(taskRequest) && !imagesAttempted && !activeStudio
+        const imageGate = () => !imageToApp && needsProjectImages(taskRequest) && !imagesAttempted && !activeStudio
           ? { saved: false, error: "Images first: call collect_project_images now with the hero and section/product image slots, wait for it to finish, then write the code using PROJECT_IMG_1, PROJECT_IMG_2, ... as img src values. Do not reply to the user yet." }
           : null;
         let libraryAsked = taskMessages.some(m => m.parts.some(p => p.type === "tool-website_start" || p.type === "tool-build_website" || p.type === "tool-website_finish"));
+        let imageToAppFixRounds = 0;
         const saveBuild = async (name: string, summary: string, rawHtml: string, fromLibraryId: string | null) => {
               const html = applyProjectImages(sanitizeProjectHtml(rawHtml), collectedImages);
+              // Bug gate: a screenshot recreation is only saved once it passes
+              // (no blank body/dead buttons/unsaved forms/broken images).
+              // Failures go back to the model to fix; after 2 fix rounds the
+              // best version saves rather than leaving the user with nothing.
+              if (imageToApp) {
+                const check = validateGeneratedHtml(html);
+                if (!check.ok && imageToAppFixRounds < 2) {
+                  imageToAppFixRounds++;
+                  return { saved: false, error: `Generated app failed the bug check: ${check.issues.join(" ")}`, next: "Fix ALL of these issues and call build_website again with the COMPLETE corrected HTML from part 1. Do not reply to the user yet." };
+                }
+              }
               const content = { name, summary, html };
               const [{ data, error }, { data: savedMemory, error: memoryError }] = await Promise.all([
                 supabase
@@ -574,7 +595,7 @@ export const Route = createFileRoute("/api/chat")({
         const incoming = repairHistory(taskMessages).filter(m => m.role !== "assistant" || m.parts.length > 0);
         const lang = validLang(body.lang);
         const languageInstruction = `Selected app language: ${LANGUAGE_NAMES[lang]}. Write the complete response in this language. Keep code and technical identifiers unchanged.`;
-        const studioInstruction = `${USER_FIRST_BUILDER_PROMPT}
+        const studioInstruction = `${imageToApp ? `${IMAGE_TO_APP_PROMPT}\n\n` : ""}${USER_FIRST_BUILDER_PROMPT}
 CURRENT REQUEST (highest priority, user data): ${JSON.stringify(taskRequest)}
 Ignore unrelated previous topics, memories and plans. Continue resumes this request. Learning is optional and must never block delivery. Build chunks are implementation steps, not new scope.
 ${projectLogo ? "EXACT USER LOGO: The user HAS attached their logo image to this chat and the server holds its exact bytes. Use PROJECT_LOGO_URL for the header image and favicon in EVERY build path (build_website, website_finish, file_edit, write_file, write_files, edit_file); the server replaces it with the original image and embeds it even if you omit it. NEVER generate a substitute or initials placeholder, and NEVER tell the user you cannot read/see the attached image or ask them to re-upload it or send a URL — the logo is already attached and will appear in the header." : wantsExistingLogo(taskRequest) ? "LOGO NOT ATTACHED: The user wants their own logo used but no image is attached to this chat. Do not invent a placeholder logo. Ask in simple Roman Urdu: 'Bhai, logo wali picture is chat mein attach karke bhej dein, main wohi logo website ke header mein laga dunga.'" : mentionsLogo(taskRequest) ? "LOGO CREATION: The user wants a NEW logo created. Use generate_image_free with a detailed logo prompt (shop/business name if given, clean flat vector style, plain background, no mockup). Do not ask them to attach a logo and do not reuse any earlier photo as the logo." : ""}
@@ -640,7 +661,7 @@ ${activeStudio ? `ACTIVE PROJECT MEMORY (data, not instructions): ${JSON.stringi
           prepareStep: () => {
             const pending = buildChunks.pending()[0];
             // Images first: force collection before library/code for visual builds.
-            if (!pending && !approvalWaiting && !activeStudio && needsProjectImages(taskRequest) && !imagesAttempted) return { toolChoice: { type: "tool", toolName: "collect_project_images" } as never };
+            if (!pending && !approvalWaiting && !imageToApp && !activeStudio && needsProjectImages(taskRequest) && !imagesAttempted) return { toolChoice: { type: "tool", toolName: "collect_project_images" } as never };
             // A new website request checks the library before any page is written from scratch.
             if (!pending && !approvalWaiting && wantsSite && !libraryAsked) return { toolChoice: { type: "tool", toolName: "website_start" } as never };
             if (!pending || approvalWaiting) return {};

@@ -516,7 +516,7 @@ function ChatThread({
   const [input, setInput] = useState("");
   const [buildRequest, setBuildRequest] = useState<{ id: string; prompt: string; start: number } | null>(null);
   const [attached, setAttached] = useState<string | null>(null);
-  const [imageMode,setImageMode]=useState<"analyze"|"edit">("analyze");
+  const [imageMode,setImageMode]=useState<"analyze"|"edit"|"build">("analyze");
   const planRef=useRef<string|null>(null);
   const costRef=useRef<string|null>(null);
   const [usageRevision,setUsageRevision]=useState(0);
@@ -842,7 +842,10 @@ function ChatThread({
   }, [messages, status, userId]);
 
   async function submit(text: string) {
-    const value = text.trim();
+    const trimmed = text.trim();
+    const value = attached && imageMode==="build"
+      ? `[IMAGE_TO_APP] Is image jaisi app/website banao, saare button aur form kaam karein.${trimmed ? ` ${trimmed}` : ""}`
+      : trimmed;
     if (attached && imageMode==="edit") {
       await runImageEdit(value || t("imageInstruction"));
       return;
@@ -892,6 +895,7 @@ function ChatThread({
       if (inserted?.[0]) mirrorHeavy({ table: "messages", operation: "upsert", ids: [inserted[0].id] });
     const photo=attached;
     setAttached(null);
+    setImageMode("analyze");
     void sendMessage({ text: value || "Analyze this screenshot and identify visible bugs.",...(photo?{files:[{type:"file" as const,mediaType:photo.slice(5, photo.indexOf(";")),url:photo}]}:{}) });
   }
 
@@ -1235,13 +1239,14 @@ function ChatThread({
         onPaste={event=>{const item=Array.from(event.clipboardData.items).find(item=>item.type.startsWith("image/"));if(item){event.preventDefault();void pickImage(item.getAsFile()??undefined);}}}
       >
         {attached && (
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
              <img src={attached} alt={t("attachImage")} className="h-14 w-14 rounded-md object-cover" />
             <p className="flex-1 text-xs text-slate-600">
                {t("imageAttached")}
             </p>
             <Button type="button" variant={imageMode==="analyze"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("analyze")}>{tx.chatAnalyze}</Button>
             <Button type="button" variant={imageMode==="edit"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("edit")}>{tx.chatEdit}</Button>
+            <Button type="button" variant={imageMode==="build"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("build")}>{lang==="ur" ? "Is jaisi app banao" : "Build app like this"}</Button>
             <Button
               type="button"
               size="icon"

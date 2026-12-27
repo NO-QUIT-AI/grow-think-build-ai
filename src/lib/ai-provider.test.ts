@@ -241,3 +241,23 @@ test("GLM can be switched off or rolled back to pinned 5.3 by env without code c
     expect(rolledBack.filter(id => id === "z-ai/glm-5.3:free")).toHaveLength(1);
   } finally { delete process.env.OPENROUTER_GLM_MODEL; }
 });
+test("vision coding chain (image-to-app) is Gemini-first and excludes text-only models", () => {
+  process.env.GEMINI_API_KEY = "test-gemini";
+  process.env.GROQ_API_KEY = "test-groq";
+  process.env.DEEPSEEK_API_KEY = "test-deepseek";
+  process.env.OPENROUTER_API_KEY = "test-openrouter";
+  const ids = aiCandidates(true, "coding").map(c => `${c.name}:${c.model.modelId}`);
+  expect(ids[0]).toBe("Gemini:gemini-helium");
+  expect(ids).toContain("Gemini:gemini-3.5-flash-lite");
+  for (const banned of ["Groq:openai/gpt-oss-120b", "DeepSeek:deepseek-chat",
+    "OpenRouter:prime-intellect/intellect-4:free", "OpenRouter:~z-ai/glm-latest:free"]) {
+    expect(ids).not.toContain(banned);
+  }
+});
+test("freeOnly vision chain contains no paid candidate (earning-first image-to-app)", () => {
+  process.env.GEMINI_API_KEY = "test-gemini";
+  process.env.OPENROUTER_API_KEY = "test-openrouter";
+  const chain = aiCandidates(true, "coding", true);
+  expect(chain.length).toBeGreaterThan(0);
+  expect(chain.every(c => c.free)).toBe(true);
+});
