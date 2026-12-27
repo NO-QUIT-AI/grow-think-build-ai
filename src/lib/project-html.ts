@@ -138,6 +138,16 @@ function extractLeakedCss(text: string): [string, string] {
 
 export function sanitizeProjectHtml(raw: string): string {
   let html = raw.trim();
+  // Round-4 (2026-12-27, served /s/test-expense-*): the generated
+  // escapeHtml was `.replace(>g, "&gt;")` — a dropped regex slash made
+  // the whole app script syntax-dead, so no submit handler ever ran.
+  // The Workers runtime bans the Function constructor, so the syntax
+  // gate could not catch it. Heal the mangled single-char regex
+  // pattern at save/serve time so published apps run again.
+  html = html.replace(
+    /\.replace\(\s*([<>&"'])(gi?)\s*,/g,
+    ".replace(/$1/$2,",
+  );
   // Strip markdown fences the model sometimes wraps HTML in.
   html = html.replace(/^```(?:html)?\s*/i, "").replace(/\s*```$/, "");
   // Unescape escaped style blocks so the CSS actually applies.

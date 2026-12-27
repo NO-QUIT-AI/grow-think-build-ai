@@ -144,6 +144,9 @@ describe("repairFormAppHtml (toast-but-no-render safety net)", () => {
       setItem: (k, v) => {
         store[k] = String(v);
       },
+      removeItem: (k) => {
+        delete store[k];
+      },
     };
 
     function runPage() {
@@ -241,6 +244,104 @@ describe("repairFormAppHtml (toast-but-no-render safety net)", () => {
     expect(page2.history.innerText).not.toContain("Khana — TEST");
   });
 
+  /**
+   * Round-4 regression, exact served /s/test-expense-member-0b0d4fd6
+   * pattern (fetched live 2026-12-27): app script syntax-dead
+   * (.replace(>g, "&gt;")), so NO native submit handler and nothing
+   * preventDefaults — the browser default-navigates and unloads before
+   * any setTimeout save/render. The shim must preventDefault itself
+   * and persist synchronously. Fake-DOM tests that dispatch submit
+   * without default navigation cannot catch this, so assert both.
+   */
+  test("syntax-dead app (exact served pattern): shim preventDefaults + persists synchronously", async () => {
+    const served = sanitizeProjectHtml(
+      `<!doctype html><html><head><title>TEST Expense App</title></head><body>` +
+        `<div><span>Kull Balance</span><div>Shuruati raqam: 5,000</div>` +
+        `<div class="balance-amount" id="balanceDisplay">AED 5,000</div></div>` +
+        `<form id="expenseForm"><input type="number" id="amount" placeholder="Misal: 250">` +
+        `<select id="category"><option value="Khana (Food)">Khana (Food)</option></select>` +
+        `<textarea id="note" placeholder="Misal: lunch"></textarea>` +
+        `<button type="submit" class="btn-save">Save</button></form>` +
+        `<div class="history-list" id="historyList"><div class="empty-state">Abhi tak koi kharcha add nahi kiya gaya.</div></div>` +
+        `<div class="toast" id="toast">Entry mehfooz ho gayi hai!</div>` +
+        `<script>function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(>g,"&gt;")}</script>` +
+        `</body></html>`,
+    );
+    // Serve-time heal: the mangled regex is repaired, script parses.
+    expect(served).toContain('.replace(/>/g,"&gt;")');
+    expect(served).not.toContain(".replace(>g");
+    const appScript = served.match(/<script>([\s\S]*?)<\/script>/)[1];
+    expect(() => new Function(appScript)).not.toThrow();
+
+    const code = repairCode();
+    const store = {};
+    const localStorage = {
+      getItem: (k) => store[k] ?? null,
+      setItem: (k, v) => {
+        store[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete store[k];
+      },
+    };
+    const body = fakeEl("body");
+    const balance = fakeEl("div", "AED 5,000");
+    balance.id = "balanceDisplay";
+    balance.className = "balance-amount";
+    const history = fakeEl("div");
+    history.id = "historyList";
+    history.className = "history-list";
+    const empty = fakeEl("div", "Abhi tak koi kharcha add nahi kiya gaya.");
+    empty.className = "empty-state";
+    history.appendChild(empty);
+    body.appendChild(balance);
+    body.appendChild(history);
+    const handlers = {};
+    const document = {
+      title: "TEST Expense App",
+      readyState: "complete",
+      body,
+      querySelector: () => fakeEl("h1", "TEST Expense App"),
+      querySelectorAll: () => allOf(body),
+      createElement: (tag) => fakeEl(tag),
+      addEventListener: (type, fn) => {
+        handlers[type] = fn;
+      },
+    };
+    new Function("window", "document", "localStorage", "location", code)(
+      {},
+      document,
+      localStorage,
+      { pathname: "/s/test-expense-member-0b0d4fd6", href: "https://noquitai.com/s/test-expense-member-0b0d4fd6", origin: "https://noquitai.com" },
+    );
+    const form = {
+      innerText: "Raqam Category Note Save",
+      getAttribute: () => null,
+      querySelectorAll: () => [
+        { type: "number", id: "amount", placeholder: "Misal: 250", value: "123", tagName: "INPUT" },
+        { type: "select-one", id: "category", placeholder: "", value: "Khana (Food)", tagName: "SELECT" },
+        { type: "textarea", id: "note", placeholder: "Misal: lunch", value: "TEST", tagName: "TEXTAREA" },
+      ],
+    };
+    let prevented = false;
+    handlers.submit({
+      target: form,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    // No native handler exists: without this the browser navigates and
+    // the entry is lost (the live round-3 failure).
+    expect(prevented).toBe(true);
+    // Persisted synchronously, before any timer fires.
+    expect(Object.values(store).join("")).toContain("Khana (Food)");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(history.innerText).toContain("Khana (Food) — TEST");
+    expect(history.innerText).toContain("123");
+    expect(balance.innerText).toContain("4,877");
+    expect(empty.style.display).toBe("none");
+  });
+
   test("working app that renders itself is left untouched", async () => {
     const code = repairCode();
     const store = {};
@@ -248,6 +349,9 @@ describe("repairFormAppHtml (toast-but-no-render safety net)", () => {
       getItem: (k) => store[k] ?? null,
       setItem: (k, v) => {
         store[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete store[k];
       },
     };
     const body = fakeEl("body");

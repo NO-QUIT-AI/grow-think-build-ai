@@ -153,6 +153,13 @@ export function validateGeneratedHtml(rawHtml: string): HtmlValidation {
   }
 
   const scripts = scriptBodies(html).join("\n");
+  // Round-4: Workers bans the Function constructor, so scriptParses
+  // below silently passes there. A dropped regex slash
+  // (`.replace(>g, "&gt;")`, live /s/test-expense-*) kills the whole
+  // app script — catch that exact mangling deterministically.
+  if (/\.replace\(\s*[<>&"']gi?\s*,/.test(scripts)) {
+    issues.push("JavaScript syntax error in an inline <script> — a regex lost its slashes (e.g. .replace(>g, ...) must be .replace(/>/g, ...)); fix it so buttons and forms actually run.");
+  }
   for (const code of scriptBodies(html)) {
     if (code.trim() && !scriptParses(code)) {
       issues.push("JavaScript syntax error in an inline <script> — fix it so buttons and forms actually run.");
