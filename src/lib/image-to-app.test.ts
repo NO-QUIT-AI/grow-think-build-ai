@@ -1,6 +1,7 @@
 // @ts-nocheck -- Bun test runner.
 import { describe, expect, test } from "bun:test";
-import { isImageToAppRequest, validateGeneratedHtml, IMAGE_TO_APP_MARKER } from "./image-to-app";
+import { isImageToAppRequest, validateGeneratedHtml, imageToAppPrompt, IMAGE_TO_APP_MARKER } from "./image-to-app";
+import { homeAuthTexts } from "../i18n/home-auth";
 
 describe("isImageToAppRequest", () => {
   test("Roman Urdu screenshot recreation", () => {
@@ -59,5 +60,29 @@ describe("validateGeneratedHtml", () => {
     expect(v.ok).toBe(false);
     expect(v.issues.join(" ")).toContain("Hotlinked");
     expect(v.issues.join(" ")).toContain("1200px");
+  });
+});
+
+describe("selected language (owner: language user select kare wahi ho)", () => {
+  test("prompt bakes in selected language for generated app + reply, not screenshot language", () => {
+    for (const name of ["English", "Roman Urdu (Urdu written in Latin letters, as the app UI uses)", "Hindi", "Arabic"]) {
+      const prompt = imageToAppPrompt(name);
+      expect(prompt).toContain(`user selected ${name} in NO QUIT AI`);
+      expect(prompt).toContain("ALL visible text of the generated app/website");
+      expect(prompt).toContain("never copy the screenshot's language");
+      expect(prompt).toContain('dir="rtl"');
+    }
+  });
+  test("button + sent request exist in every selectable language", () => {
+    for (const lang of ["en", "ur", "hi", "ar"] as const) {
+      const tx = homeAuthTexts(lang);
+      expect(tx.chatBuildLikeThis.length).toBeGreaterThan(3);
+      expect(tx.chatBuildLikeThisRequest.length).toBeGreaterThan(10);
+      // The marker makes detection language-independent.
+      expect(isImageToAppRequest(`${IMAGE_TO_APP_MARKER} ${tx.chatBuildLikeThisRequest}`)).toBe(true);
+    }
+    expect(homeAuthTexts("hi").chatBuildLikeThis).not.toContain("Build app");
+    expect(homeAuthTexts("ar").chatBuildLikeThis).not.toContain("Build app");
+    expect(homeAuthTexts("ur").chatBuildLikeThis).toBe("Is jaisi app banao");
   });
 });

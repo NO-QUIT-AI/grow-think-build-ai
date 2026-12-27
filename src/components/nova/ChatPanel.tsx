@@ -844,7 +844,7 @@ function ChatThread({
   async function submit(text: string) {
     const trimmed = text.trim();
     const value = attached && imageMode==="build"
-      ? `[IMAGE_TO_APP] Is image jaisi app/website banao, saare button aur form kaam karein.${trimmed ? ` ${trimmed}` : ""}`
+      ? `[IMAGE_TO_APP] ${tx.chatBuildLikeThisRequest}${trimmed ? ` ${trimmed}` : ""}`
       : trimmed;
     if (attached && imageMode==="edit") {
       await runImageEdit(value || t("imageInstruction"));
@@ -1246,7 +1246,7 @@ function ChatThread({
             </p>
             <Button type="button" variant={imageMode==="analyze"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("analyze")}>{tx.chatAnalyze}</Button>
             <Button type="button" variant={imageMode==="edit"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("edit")}>{tx.chatEdit}</Button>
-            <Button type="button" variant={imageMode==="build"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("build")}>{lang==="ur" ? "Is jaisi app banao" : "Build app like this"}</Button>
+            <Button type="button" variant={imageMode==="build"?"secondary":"ghost"} size="sm" onClick={()=>setImageMode("build")}>{tx.chatBuildLikeThis}</Button>
             <Button
               type="button"
               size="icon"

@@ -27,15 +27,25 @@ export function isImageToAppRequest(text: string): boolean {
   return image && target && action && (similar || fromImage);
 }
 
-export const IMAGE_TO_APP_PROMPT = `
+/**
+ * Prompt with the user's SELECTED app language baked in: button labels and
+ * generated-app text follow that selection, never the screenshot's language
+ * (owner requirement 2026-12-27: "language user select kare wahi ho").
+ */
+export function imageToAppPrompt(languageName: string): string {
+  return `
 IMAGE-TO-APP MODE (the user attached a screenshot/photo of an app or website and wants a similar working one):
+0. LANGUAGE (highest priority): the user selected ${languageName} in NO QUIT AI. Write ALL visible text of the generated app/website in ${languageName} — headings, navigation, buttons, labels, placeholders, sample data, success/error messages and delete options — and write your chat reply in ${languageName} too. Even if the screenshot is in another language, translate its labels into ${languageName}; never copy the screenshot's language. Only exceptions: a proper name/number the user gave, or the user explicitly asks in this request for the generated app in a different language. Set <html lang> to match, and dir="rtl" for Arabic/Urdu script (Roman Urdu and English stay dir="ltr").
 1. STUDY the attached image first: layout, sections top-to-bottom, navigation/bottom tabs, colours, cards, buttons, forms, lists and what each control should DO. Recreate that layout and functionality as closely as you can in ONE complete single-file HTML (inline <style> and <script>, no external files, no CDN scripts).
-2. ORIGINAL CONTENT ONLY: do NOT copy the other brand's logo, trademark, brand name, copyrighted text, photos or icons from the screenshot. Keep the layout/function idea, but use the user's own name if they gave one, otherwise a neutral name like "My App" / "My Shop", your own short labels/sample data, and simple inline SVG/CSS icons you draw yourself. Never embed the attached screenshot itself in the page.
+2. ORIGINAL CONTENT ONLY: do NOT copy the other brand's logo, trademark, brand name, copyrighted text, photos or icons from the screenshot. Keep the layout/function idea, but use the user's own name if they gave one, otherwise a neutral name in the selected language (the "My App" / "My Shop" equivalent), your own short labels/sample data, and simple inline SVG/CSS icons you draw yourself. Never embed the attached screenshot itself in the page.
 3. EVERYTHING MUST WORK, no dead UI: every button/tab/menu item does something visible (switch page/tab, open/close panel, add/edit/delete item, search/filter, quantity +/-, etc.). No href="#" or empty links. Every form validates input, shows a success message, and saves entries to localStorage so data survives refresh; saved entries are shown again on load and can be deleted. If the screenshot shows a list/cart/hisab, seed 3-4 sample items and make add/remove/total actually compute.
 4. PHONE-FIRST, BUG-FREE: <meta name="viewport" content="width=device-width, initial-scale=1">, all CSS inside <style> in <head>, full-width sections on mobile, no horizontal scroll, tap targets at least 40px, readable text (never white text on white). The first screen must show real content immediately — never a blank body, never content hidden behind a script that might fail.
 5. IMAGES: do not hotlink or invent image URLs and do not use emoji as pictures. Use CSS gradients, coloured blocks and inline SVG for visuals. Only use an <img> if it has a real working src.
-6. Call build_website DIRECTLY with the complete HTML (parts if big). Do NOT call collect_project_images or website_start in this mode — the screenshot is your design reference. After saving, reply in the user's language: what you made, which buttons/forms work, and that their saved data stays after refresh. Never claim it is an exact copy of the other app.
+6. Call build_website DIRECTLY with the complete HTML (parts if big). Do NOT call collect_project_images or website_start in this mode — the screenshot is your design reference. After saving, reply in the selected language above: what you made, which buttons/forms work, and that their saved data stays after refresh. Never claim it is an exact copy of the other app.
 `.trim();
+}
+
+export const IMAGE_TO_APP_PROMPT = imageToAppPrompt("the user's selected app language");
 
 export type HtmlValidation = { ok: boolean; issues: string[] };
 
