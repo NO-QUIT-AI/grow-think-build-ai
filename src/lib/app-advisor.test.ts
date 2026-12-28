@@ -28,7 +28,7 @@ describe("app advisor", () => {
   test("earning question keeps earning-first, no spend suggestion", () => {
     const a = answerAdvisor("paisa kab aayega, earning ka mashwara do", []);
     expect(a.text).toContain("earning-first");
-    expect(a.suggestions.map((s) => s.id)).toContain("seo-share");
+    expect(a.suggestions.map((s) => s.id)).toContain("data-table-csv");
   });
   test("tool question does not re-suggest existing tools", () => {
     const a = answerAdvisor("naya tool add karen?", []);
@@ -41,3 +41,6 @@ describe("app advisor", () => {
     expect(b).toContain(ADVISOR_RULE);
   });
 });
+// fazool/needed distinct
+import { answerAdvisor as aa } from "./app-advisor";
+describe("fazool",()=>{test("honest",()=>{expect(aa("kaun se tools fazool hain jo nahi hone chahiye").text).toContain("core tools rakho")});test("needed",()=>{expect(aa("tumhein kya tools chahiye").text).toContain("chahiye")})});

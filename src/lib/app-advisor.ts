@@ -42,8 +42,6 @@ export const ADVISOR_TOOLS = [
 
 /** Known next steps (free-first). Advisor ranks these; it does not start them. */
 const ROADMAP: Omit<AdvisorSuggestion, "score">[] = [
-  { id: "seo-share", title: "SEO + share-card auto banao", why: "User ki website Google par mile aur WhatsApp par khoobsurat card ke saath share ho — dukaan ko customer milega.", priority: "high", cost: "Free", effort: "Chhota", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
-  { id: "pwa-install", title: "Generated website ko phone par install (PWA)", why: "Customer dukaan ki website home-screen par app ki tarah rakhega — wapas aana asaan, retention barhega.", priority: "high", cost: "Free", effort: "Chhota", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
   { id: "call-turn-test", title: "Call ka asal 2/3-phone test + TURN", why: "Community/call hi app ki pehchan hai; mobile-to-mobile call har network par chale to user app rakhega.", priority: "high", cost: "Free tier pehle", effort: "Test + chhota setup", source: "retention", approval: "Secret sirf secure tareeqe se, Imran ki haan se" },
   { id: "data-table-csv", title: "Data table + CSV download", why: "Dukaan wala apne orders/hisaab Excel mein nikaal sakega — roz ka kaam, app delete nahi hoga.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
   { id: "template-gallery", title: "Template Gallery (tayyar design chunno)", why: "Naya user khaali screen se ghabrata hai; tayyar dukaan/salon design chun kar foran shuru karega.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
@@ -101,14 +99,20 @@ export function answerAdvisor(question: string, health: AdvisorHealth[] = []): A
       : `Bhai, abhi koi open problem report nahi — app theek chal rahi hai. ✅ Phir agla qadam roadmap se lete hain. ${ADVISOR_RULE}`;
     if (!suggestions.length) suggestions = all.slice(0, 3);
   } else if (has(q, ["paisa", "earning", "kamai", "ads", "admob", "adsense", "پیسہ", "کمائی"])) {
-    suggestions = pick(["seo-share", "custom-domain-on", "invite-funnel"]);
+    suggestions = pick(["custom-domain-on", "invite-funnel", "data-table-csv"]);
     text = `Bhai, earning-first rule yaad hai: pehle free cheezen jo user laayen aur roken, paisa baad mein. AdMob/AdSense review ka result aane tak kharcha zero rakho. ${ADVISOR_RULE}`;
   } else if (has(q, ["download", "user", "retention", "delete", "wapas", "ڈاؤن لوڈ"])) {
-    suggestions = pick(["call-turn-test", "pwa-install", "invite-funnel"]);
+    suggestions = pick(["call-turn-test", "invite-funnel", "template-gallery"]);
     text = `Bhai, log poochte hain “mujhe kya faida?” — jawab roz ka kaam aur doston se call/chat hai. Jo cheez user ko kal wapas laaye, wahi pehle. ${ADVISOR_RULE}`;
   } else if (has(q, ["call", "chat", "community", "dost", "کال"])) {
     suggestions = pick(["call-turn-test"]);
     text = `Bhai, call/chat hamari pehchan hai. Asal 2/3-phone test pass ho jaye to is ka video bhi sachai se ban sakega. ${ADVISOR_RULE}`;
+  } else if (has(q, ["fazool", "fazol", "extra", "duplicate", "hide", "hatao", "nahi hone", "نہیں ہونے", "فضول"])) {
+    suggestions = [];
+    text = `Bhai, sach ye hai: core tools rakho — App Maker, Community/Call, Bol Kar Kaam Karo, Order Inbox. Duplicate/overlap wale chhupao, delete nahi: QR Shop + WhatsApp Order ek jagah, Business Card + CV ek jagah, Video tools ek group mein. Ludo sirf Friends mein rakho, home par nahi. Passport tab dikhao jab real-photo test pass ho. Is se app saaf lagegi, user confuse nahi hoga. ${ADVISOR_RULE}`;
+  } else if (has(q, ["chahiye", "needed", "missing", "kami hai tool", "چاہیے"])) {
+    suggestions = pick(["data-table-csv", "template-gallery", "project-health-autofix"]);
+    text = `Bhai, mujhe ye tools chahiye jo abhi nahi hain: data table+CSV, Template Gallery, project health+Auto-Fix. Ye roz ke kaam aur customer laane ke liye hain. ${ADVISOR_RULE}`;
   } else if (has(q, ["tool", "feature", "naya", "add", "daalo", "dalo", "ٹیول", "نیا"])) {
     suggestions = all.filter((s) => s.source !== "health").slice(0, 4);
     text = `Bhai, app mein pehle se ${ADVISOR_TOOLS.length} tools hain (${ADVISOR_TOOLS.slice(0, 5).join(", ")} waghera). Naya tool wahi jo roz kaam aaye — neeche sab se faida-mand hain. ${ADVISOR_RULE}`;
