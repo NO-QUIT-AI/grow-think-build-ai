@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { isOwnerEmail } from "@/lib/owner-allowlist";
 
 /** Owner-only self-health review: list app error reports, resolve/ignore. */
 async function ownerFromRequest(request: Request) {
@@ -11,8 +12,8 @@ async function ownerFromRequest(request: Request) {
   });
   const { data } = await sb.auth.getUser(token);
   if (!data.user) return null;
-  const { data: ok } = await sb.rpc("is_owner", { _uid: data.user.id });
-  return ok ? data.user : null;
+  // Exactly Imran's two accounts (verified email from the auth token).
+  return isOwnerEmail(data.user.email) ? data.user : null;
 }
 
 export const Route = createFileRoute("/api/owner-health")({

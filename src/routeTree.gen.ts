@@ -88,6 +88,7 @@ import { Route as SSubdomainRouteImport } from './routes/s.$subdomain'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as AuthenticatedAdminAdsRouteImport } from './routes/_authenticated/admin.ads'
 import { Route as AuthenticatedAdminHealthRouteImport } from './routes/_authenticated/admin.health'
+import { Route as AuthenticatedAdminAdvisorRouteImport } from './routes/_authenticated/admin.advisor'
 import { Route as AuthenticatedAdminLibraryRouteImport } from './routes/_authenticated/admin.library'
 import { Route as AuthenticatedAdminOwnerRouteImport } from './routes/_authenticated/admin.owner'
 import { Route as AuthenticatedCallRoomIdRouteImport } from './routes/_authenticated/call.$roomId'
@@ -510,6 +511,12 @@ const AuthenticatedAdminHealthRoute =
     path: '/admin/health',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminAdvisorRoute =
+  AuthenticatedAdminAdvisorRouteImport.update({
+    id: '/admin/advisor',
+    path: '/admin/advisor',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminLibraryRoute =
   AuthenticatedAdminLibraryRouteImport.update({
     id: '/admin/library',
@@ -659,6 +666,7 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
   '/admin/health': typeof AuthenticatedAdminHealthRoute
+  '/admin/advisor': typeof AuthenticatedAdminAdvisorRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -752,6 +760,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
   '/admin/health': typeof AuthenticatedAdminHealthRoute
+  '/admin/advisor': typeof AuthenticatedAdminAdvisorRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -847,6 +856,7 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/_authenticated/admin/ads': typeof AuthenticatedAdminAdsRoute
   '/_authenticated/admin/health': typeof AuthenticatedAdminHealthRoute
+  '/_authenticated/admin/advisor': typeof AuthenticatedAdminAdvisorRoute
   '/_authenticated/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/_authenticated/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/_authenticated/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -942,6 +952,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/admin/ads'
     | '/admin/health'
+    | '/admin/advisor'
     | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
@@ -1035,6 +1046,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/admin/ads'
     | '/admin/health'
+    | '/admin/advisor'
     | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
@@ -1129,6 +1141,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/_authenticated/admin/ads'
     | '/_authenticated/admin/health'
+    | '/_authenticated/admin/advisor'
     | '/_authenticated/admin/library'
     | '/_authenticated/admin/owner'
     | '/_authenticated/call/$roomId'
@@ -1764,6 +1777,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminHealthRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/advisor': {
+      id: '/_authenticated/admin/advisor'
+      path: '/admin/advisor'
+      fullPath: '/admin/advisor'
+      preLoaderRoute: typeof AuthenticatedAdminAdvisorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/library': {
       id: '/_authenticated/admin/library'
       path: '/admin/library'
@@ -1885,6 +1905,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWhatsappOrderMakerRoute: typeof AuthenticatedWhatsappOrderMakerRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
   AuthenticatedAdminHealthRoute: typeof AuthenticatedAdminHealthRoute
+  AuthenticatedAdminAdvisorRoute: typeof AuthenticatedAdminAdvisorRoute
   AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
   AuthenticatedCallRoomIdRoute: typeof AuthenticatedCallRoomIdRoute
@@ -1918,6 +1939,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWhatsappOrderMakerRoute: AuthenticatedWhatsappOrderMakerRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
   AuthenticatedAdminHealthRoute: AuthenticatedAdminHealthRoute,
+  AuthenticatedAdminAdvisorRoute: AuthenticatedAdminAdvisorRoute,
   AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,
   AuthenticatedCallRoomIdRoute: AuthenticatedCallRoomIdRoute,

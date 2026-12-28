@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -7,6 +7,7 @@ import { CommunityShell } from "@/components/community/CommunityShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { isOwnerEmail } from "@/lib/owner-allowlist";
 
 export const Route = createFileRoute("/_authenticated/admin/health")({
   head: () => ({
@@ -111,6 +112,11 @@ function HealthPage() {
               <Button size="sm" variant="outline" onClick={() => void load()}>
                 Refresh
               </Button>
+              {isOwnerEmail(user.email) && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/admin/advisor">App Advisor</Link>
+                </Button>
+              )}
             </div>
           </section>
 

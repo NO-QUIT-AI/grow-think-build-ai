@@ -1,0 +1,128 @@
+/**
+ * App Advisor — owner-only improvement advisor (pure, deterministic, $0).
+ *
+ * NO QUIT AI looks at its own health reports + tool list and SUGGESTS what
+ * to add/fix next, in chat-like Q&A. It NEVER modifies code, publishes,
+ * spends, or messages anyone: every suggestion is for Imran + Muse to
+ * approve and build together (agreed 2026-12-18: app reports, Muse fixes,
+ * Imran approves publish). No AI call is made here, so it costs nothing
+ * and cannot leak data; health messages arrive already sanitized.
+ */
+export const ADVISOR_RULE =
+  "Main sirf suggestion deti hun — code khud nahi badalti, publish nahi karti, paisa nahi lagati. Har kaam Imran Bhai ki haan se Muse karega.";
+
+export interface AdvisorHealth {
+  tool: string;
+  message: string;
+  status: string;
+  report_count: number;
+}
+
+export interface AdvisorSuggestion {
+  id: string;
+  title: string;
+  why: string; // user benefit, plain words
+  priority: "high" | "medium" | "low";
+  score: number;
+  cost: string;
+  effort: string;
+  source: "health" | "roadmap" | "retention";
+  approval: string;
+}
+
+/** Tools already in the app — advisor must not suggest building these again. */
+export const ADVISOR_TOOLS = [
+  "App/Website Maker", "Image-to-App", "Purani Version Wapas Lao", "Logo Maker",
+  "CV Maker", "Invoice Maker", "QR Shop", "WhatsApp Order Link", "Business Card",
+  "Background Remover", "Passport Photo", "Bol Kar Kaam Karo (Urdu voice)",
+  "Video Voice Cleaner + Captions", "Video Background Changer", "Community Chat",
+  "Free Call + Group Call", "Jalsa nearby chat", "Help Assistant", "Ludo Dost",
+  "Order Inbox + Analytics", "Studio Edit Code", "Guest tools", "Block/Report",
+] as const;
+
+/** Known next steps (free-first). Advisor ranks these; it does not start them. */
+const ROADMAP: Omit<AdvisorSuggestion, "score">[] = [
+  { id: "seo-share", title: "SEO + share-card auto banao", why: "User ki website Google par mile aur WhatsApp par khoobsurat card ke saath share ho — dukaan ko customer milega.", priority: "high", cost: "Free", effort: "Chhota", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
+  { id: "pwa-install", title: "Generated website ko phone par install (PWA)", why: "Customer dukaan ki website home-screen par app ki tarah rakhega — wapas aana asaan, retention barhega.", priority: "high", cost: "Free", effort: "Chhota", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
+  { id: "call-turn-test", title: "Call ka asal 2/3-phone test + TURN", why: "Community/call hi app ki pehchan hai; mobile-to-mobile call har network par chale to user app rakhega.", priority: "high", cost: "Free tier pehle", effort: "Test + chhota setup", source: "retention", approval: "Secret sirf secure tareeqe se, Imran ki haan se" },
+  { id: "data-table-csv", title: "Data table + CSV download", why: "Dukaan wala apne orders/hisaab Excel mein nikaal sakega — roz ka kaam, app delete nahi hoga.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
+  { id: "template-gallery", title: "Template Gallery (tayyar design chunno)", why: "Naya user khaali screen se ghabrata hai; tayyar dukaan/salon design chun kar foran shuru karega.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
+  { id: "project-health-autofix", title: "Har project ki health + Auto-Fix button", why: "User ki website toote to app khud bataaye aur ek tap par Muse ke liye fix tayyar ho — bharosa barhega.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
+  { id: "custom-domain-on", title: "User ka apna domain ON karo", why: "Dukaan apne naam ke domain par chale to professional lagegi; pehle 100 free hain.", priority: "medium", cost: "Pehle 100 free, card step hai", effort: "Setup + test", source: "roadmap", approval: "Earning ke baad, Imran ki alag haan (card/DNS)" },
+  { id: "invite-funnel", title: "Share/invite se download naapo", why: "Pata chale kaun sa video/dost download la raha hai — mehnat sahi jagah lagegi, 1,000 downloads ka rasta saaf hoga.", priority: "medium", cost: "Free", effort: "Chhota", source: "retention", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
+];
+
+const PRIORITY_SCORE = { high: 70, medium: 45, low: 20 } as const;
+
+export function buildSuggestions(health: AdvisorHealth[] = []): AdvisorSuggestion[] {
+  const out: AdvisorSuggestion[] = [];
+  // 1) Open health problems first — grouped by tool, repeated = more urgent.
+  const byTool = new Map<string, { count: number; top: string }>();
+  for (const r of health) {
+    if (r.status !== "open") continue;
+    const cur = byTool.get(r.tool) ?? { count: 0, top: r.message };
+    cur.count += Math.max(1, r.report_count || 1);
+    byTool.set(r.tool, cur);
+  }
+  for (const [tool, v] of byTool) {
+    out.push({
+      id: `health-${tool.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      title: `${tool} ki ghalti theek karo (×${v.count})`,
+      why: `App khud report kar rahi hai: “${v.top.slice(0, 120)}” — user ko ye tootna nazar aata hoga, pehle ye theek ho.`,
+      priority: v.count >= 5 ? "high" : "medium",
+      score: 80 + Math.min(20, v.count),
+      cost: "Free", effort: "Pehle Muse test karke wajah dhoonde",
+      source: "health",
+      approval: "Imran ki haan, Muse fix + khud test, publish approval alag",
+    });
+  }
+  // 2) Roadmap gaps, ranked.
+  for (const r of ROADMAP) out.push({ ...r, score: PRIORITY_SCORE[r.priority] });
+  return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+}
+
+export interface AdvisorAnswer { text: string; suggestions: AdvisorSuggestion[] }
+
+const has = (q: string, words: string[]) => words.some((w) => q.includes(w));
+
+/** Chat-like Q&A over health + roadmap. Deterministic, no AI call, no action. */
+export function answerAdvisor(question: string, health: AdvisorHealth[] = []): AdvisorAnswer {
+  const q = ` ${question.toLowerCase()} `;
+  const all = buildSuggestions(health);
+  const open = health.filter((r) => r.status === "open");
+  const pick = (ids: string[]) => all.filter((s) => ids.includes(s.id));
+  let text: string;
+  let suggestions: AdvisorSuggestion[];
+
+  if (has(q, ["bug", "ghalti", "error", "toot", "health", "problem", "masla", "خرابی", "غلطی"])) {
+    suggestions = all.filter((s) => s.source === "health");
+    text = open.length
+      ? `Bhai, abhi ${open.length} open problem report hain. Sab se zyada dohraayi jaane wali pehle theek karni chahiye — neeche list hai. ${ADVISOR_RULE}`
+      : `Bhai, abhi koi open problem report nahi — app theek chal rahi hai. ✅ Phir agla qadam roadmap se lete hain. ${ADVISOR_RULE}`;
+    if (!suggestions.length) suggestions = all.slice(0, 3);
+  } else if (has(q, ["paisa", "earning", "kamai", "ads", "admob", "adsense", "پیسہ", "کمائی"])) {
+    suggestions = pick(["seo-share", "custom-domain-on", "invite-funnel"]);
+    text = `Bhai, earning-first rule yaad hai: pehle free cheezen jo user laayen aur roken, paisa baad mein. AdMob/AdSense review ka result aane tak kharcha zero rakho. ${ADVISOR_RULE}`;
+  } else if (has(q, ["download", "user", "retention", "delete", "wapas", "ڈاؤن لوڈ"])) {
+    suggestions = pick(["call-turn-test", "pwa-install", "invite-funnel"]);
+    text = `Bhai, log poochte hain “mujhe kya faida?” — jawab roz ka kaam aur doston se call/chat hai. Jo cheez user ko kal wapas laaye, wahi pehle. ${ADVISOR_RULE}`;
+  } else if (has(q, ["call", "chat", "community", "dost", "کال"])) {
+    suggestions = pick(["call-turn-test"]);
+    text = `Bhai, call/chat hamari pehchan hai. Asal 2/3-phone test pass ho jaye to is ka video bhi sachai se ban sakega. ${ADVISOR_RULE}`;
+  } else if (has(q, ["tool", "feature", "naya", "add", "daalo", "dalo", "ٹیول", "نیا"])) {
+    suggestions = all.filter((s) => s.source !== "health").slice(0, 4);
+    text = `Bhai, app mein pehle se ${ADVISOR_TOOLS.length} tools hain (${ADVISOR_TOOLS.slice(0, 5).join(", ")} waghera). Naya tool wahi jo roz kaam aaye — neeche sab se faida-mand hain. ${ADVISOR_RULE}`;
+  } else {
+    // Default: "next kya karen / kami kya hai"
+    suggestions = all.slice(0, 3);
+    text = open.length
+      ? `Bhai, meri kami pehle woh hai jo main khud report kar rahi hun (${open.length} open problem), phir user ko rokne wali cheezen. Mera suggestion neeche hai, number 1 sab se pehle. ${ADVISOR_RULE}`
+      : `Bhai, sehat theek hai, koi open problem nahi. Ab kami user ko rokne aur dukaan ko customer dilane mein hai — mera suggestion neeche hai, number 1 sab se pehle. ${ADVISOR_RULE}`;
+  }
+  return { text, suggestions };
+}
+
+/** Copy-ready brief for Muse/Imran — suggestion only, approval explicit. */
+export function suggestionBrief(s: AdvisorSuggestion): string {
+  return `App Advisor suggestion: ${s.title}\nFaida: ${s.why}\nPriority: ${s.priority} · Cost: ${s.cost} · Kaam: ${s.effort}\nApproval: ${s.approval}\nNote: ${ADVISOR_RULE}`;
+}
