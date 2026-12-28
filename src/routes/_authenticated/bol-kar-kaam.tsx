@@ -9,6 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { voiceCommandTexts } from "@/i18n/voice-command";
 import {
+  TINYASR_DOWNLOAD_MB,
+  TINYASR_GPL_NOTICE,
+  recordUrduOnce,
+  tinyAsrEnabled,
+  type TinyAsrStatus,
+} from "@/lib/tinyasr-urdu";
+import {
   VOICE_TOOL_ROUTES,
   parseVoiceCommand,
   storeVoicePrefill,
@@ -70,6 +77,37 @@ function BolKarKaamPage() {
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const supported = useMemo(() => speechRecognitionCtor() !== null, []);
+  const tinyEnabled = useMemo(
+    () => tinyAsrEnabled(typeof window === "undefined" ? "" : window.location.search),
+    [],
+  );
+  const [wifiOk, setWifiOk] = useState(false);
+  const [tinyStatus, setTinyStatus] = useState<TinyAsrStatus | "idle">("idle");
+  const tinyStopRef = useRef<(() => Promise<string>) | null>(null);
+
+  const toggleTiny = async () => {
+    if (tinyStopRef.current) {
+      const stop = tinyStopRef.current;
+      tinyStopRef.current = null;
+      try {
+        const transcript = await stop();
+        if (transcript) setValue(transcript);
+        else toast.error(text.unknown);
+      } catch {
+        toast.error(text.micUnsupported);
+      } finally {
+        setTinyStatus("idle");
+      }
+      return;
+    }
+    try {
+      const rec = await recordUrduOnce(setTinyStatus);
+      tinyStopRef.current = rec.stop;
+    } catch {
+      setTinyStatus("idle");
+      toast.error(text.micDenied);
+    }
+  };
 
   const parsed = useMemo(() => parseVoiceCommand(value), [value]);
   const examples = [text.example1, text.example2, text.example3, text.example4];
@@ -173,6 +211,39 @@ function BolKarKaamPage() {
               <p className="mt-4 text-sm text-muted-foreground">{text.unknown}</p>
             ))}
         </section>
+
+        {tinyEnabled && (
+          <section className={card}>
+            <h2 className="text-sm font-semibold">Urdu awaaz (phone ke andar)</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pehli dafa takreeban {TINYASR_DOWNLOAD_MB} MB download hoga, sirf WiFi par karein.
+              Phir awaaz phone ke andar hi text banegi, bahar nahi jayegi.
+            </p>
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={wifiOk}
+                onChange={(e) => setWifiOk(e.target.checked)}
+              />
+              Main WiFi par hun, download theek hai
+            </label>
+            <Button
+              onClick={() => void toggleTiny()}
+              disabled={!wifiOk || tinyStatus === "downloading" || tinyStatus === "thinking"}
+              className="btn-green mt-3 w-full"
+              size="lg"
+            >
+              {tinyStatus === "downloading"
+                ? "Download ho raha hai…"
+                : tinyStatus === "listening"
+                  ? "Sun raha hun — rokne ke liye dabayein"
+                  : tinyStatus === "thinking"
+                    ? "Text bana raha hun…"
+                    : "Urdu mein bolo"}
+            </Button>
+            <p className="mt-3 text-xs text-muted-foreground">{TINYASR_GPL_NOTICE}</p>
+          </section>
+        )}
 
         <section className={card}>
           <h2 className="text-sm font-semibold">{text.examplesTitle}</h2>
