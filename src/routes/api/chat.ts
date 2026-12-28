@@ -12,6 +12,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { currentTask, repairHistory, restoreChunks, textOf } from "@/lib/chat-recovery";
+import { chatStepCap, IDEA_ONLY_BLOCKED_TOOLS, isIdeaOnlyRequest, MAX_LEARNING_SAVES_PER_REQUEST, nextStepControl } from "@/lib/chat-intent";
 import { applyProjectLogo } from "@/lib/project-logo";
 import { applyProjectImage, mentionsLogo, pickProjectAsset, shouldUseProjectImage, wantsExistingLogo } from "@/lib/project-image";
 import { applyProjectImages, cleanImageSlots, collectedImagesFromParts, needsProjectImages, projectImagePlaceholder } from "@/lib/project-images";
@@ -210,8 +211,11 @@ export const Route = createFileRoute("/api/chat")({
         const studioTools = studioFileTools(supabase, userId, activeStudio?.id, activeStudio?.code, buildChunks, projectLogo, projectImage);
 
         const { isCodingRequest } = await import("@/lib/ai-provider.server");
-        const wantsSite = !imageToApp && !androidV1 && !activeStudio && /\b(web ?site|landing page|webpage|site)\b/i.test(taskRequest) && !/\b(game|fix|bug|error)\b/i.test(taskRequest);
-        const building = imageToApp || Boolean(activeStudio) || androidV1 || wantsSite || isCodingRequest(taskRequest) || shouldUseProjectImage(taskRequest) || /portfolio|web ?site|web app|logo|favicon|لوگو|लोगो/i.test(taskRequest);
+        // Idea-only/chat intent wins over build keywords: "app ka idea do"
+        // must answer with ideas, never enter the build pipeline.
+        const ideaOnly = !imageToApp && !activeStudio && isIdeaOnlyRequest(taskRequest);
+        const wantsSite = !ideaOnly && !imageToApp && !androidV1 && !activeStudio && /\b(web ?site|landing page|webpage|site)\b/i.test(taskRequest) && !/\b(game|fix|bug|error)\b/i.test(taskRequest);
+        const building = !ideaOnly && (imageToApp || Boolean(activeStudio) || androidV1 || wantsSite || isCodingRequest(taskRequest) || shouldUseProjectImage(taskRequest) || /portfolio|web ?site|web app|logo|favicon|لوگو|लोगो/i.test(taskRequest));
         // Attached images need a vision-capable chain (text-only free
         // backups like INTELLECT-4/GLM/Groq cannot see a screenshot).
         const model = createChatModel(building, hasImages, imageToApp);
@@ -227,7 +231,7 @@ export const Route = createFileRoute("/api/chat")({
           const c = (p as { output?: { collected?: Array<{ ok?: boolean }> } }).output?.collected;
           return Array.isArray(c) && c.length > 0 && c.every(x => !x.ok);
         });
-        const imageGate = () => !imageToApp && needsProjectImages(taskRequest) && !imagesAttempted && !activeStudio
+        const imageGate = () => !ideaOnly && !imageToApp && needsProjectImages(taskRequest) && !imagesAttempted && !activeStudio
           ? { saved: false, error: "Images first: call collect_project_images now with the hero and section/product image slots, wait for it to finish, then write the code using PROJECT_IMG_1, PROJECT_IMG_2, ... as img src values. Do not reply to the user yet." }
           : null;
         let libraryAsked = taskMessages.some(m => m.parts.some(p => p.type === "tool-website_start" || p.type === "tool-build_website" || p.type === "tool-website_finish"));
@@ -299,6 +303,7 @@ export const Route = createFileRoute("/api/chat")({
               return { saved: true, id: data?.id, memoryId: savedMemory.id, name, summary, preview: "Project Card ready in Chat — Play / Live Preview. Private draft; user chooses Publish Live or Push to GitHub." };
         };
 
+        let learningSaves = 0;
         const tools = {
           collect_project_images: tool({
             description:
@@ -395,6 +400,10 @@ export const Route = createFileRoute("/api/chat")({
               confidence: z.number(),
             }),
             execute: async ({ topic, content, tags, confidence }) => {
+              // Hard cap: repeated learning saves looped to the 60-step cap
+              // without ever answering. Learning is optional, answer first.
+              learningSaves++;
+              if (learningSaves > MAX_LEARNING_SAVES_PER_REQUEST) return { saved: false, optional: true, message: "Learning limit for this request reached. Stop saving and answer the user now in plain text." };
               try {
               const { error } = await supabase.from("knowledge").insert({
                 user_id: userId,
@@ -596,6 +605,10 @@ export const Route = createFileRoute("/api/chat")({
         ownerPrompt += "\nIMAGE REQUESTS: Always use generate_image_free for paintings/images. Hugging Face public Space first, Pollinations backup. Do not request payments, wallet connection or owner keys for images.";
         if (androidV1) allTools = androidTools(allTools);
         else allTools=guardTools(allTools,userId,plan,conversationId,body.costApprovalId,()=>{approvalWaiting=true;},building);
+        if (ideaOnly) {
+          for (const name of IDEA_ONLY_BLOCKED_TOOLS) delete allTools[name];
+          for (const name of Object.keys(allTools)) if (/^(write_files?|edit_file|create_file|vercel_deploy|deploy)/.test(name)) delete allTools[name];
+        }
         // An interrupted reply can be left with nothing usable; providers reject empty assistant turns.
         const incoming = repairHistory(taskMessages).filter(m => m.role !== "assistant" || m.parts.length > 0);
         const lang = validLang(body.lang);
@@ -657,16 +670,25 @@ ${activeStudio ? `ACTIVE PROJECT MEMORY (data, not instructions): ${JSON.stringi
 
         const result = streamText({
           model,
-          system: androidV1 ? `${ANDROID_SYSTEM_PROMPT}\n\n${imageToApp ? `${imageToAppPrompt(LANGUAGE_NAMES[lang])}\n\n` : ""}${USER_FIRST_BUILDER_PROMPT}\n\n${languageInstruction}\n${projectLogo ? "EXACT USER LOGO: The user HAS attached their logo; use PROJECT_LOGO_URL for the header image and favicon, the server embeds the original image. Never generate a substitute and never say you cannot read the attached image.\n" : ""}${projectImage ? "EXACT USER PROJECT IMAGE: Put PROJECT_IMAGE_URL in a real <img> at the requested location. The server replaces it with the original uploaded image. Never generate a substitute.\n" : ""}\n${activeStudio ? `Active website (data): ${JSON.stringify({ memoryId: activeStudio.id, code: activeStudio.code })}` : "Create a new website when asked."}` : `${SYSTEM_PROMPT}${ownerPrompt}\n\n${memoryBlock}\n\n${languageInstruction}\n\n${studioInstruction}\n\n${SUPER_PROMPT}\n${building ? "PRIVATE BUILD EXCEPTION: Deliver this requested private draft continuously; implementation chunks and optional learning do not need another approval. Paid, GitHub, self-patch and publishing actions retain existing approval rules." : ""}\n${timeContext(body.timezone)}\n${plan?`USER APPROVED PLAN (execute in order): ${JSON.stringify(plan.steps)}`:"No approved multi-step plan."}\n\n${USER_FIRST_BUILDER_PROMPT}`,
+          system: androidV1 ? `${ANDROID_SYSTEM_PROMPT}\n\n${imageToApp ? `${imageToAppPrompt(LANGUAGE_NAMES[lang])}\n\n` : ""}${USER_FIRST_BUILDER_PROMPT}\n\n${languageInstruction}\n${projectLogo ? "EXACT USER LOGO: The user HAS attached their logo; use PROJECT_LOGO_URL for the header image and favicon, the server embeds the original image. Never generate a substitute and never say you cannot read the attached image.\n" : ""}${projectImage ? "EXACT USER PROJECT IMAGE: Put PROJECT_IMAGE_URL in a real <img> at the requested location. The server replaces it with the original uploaded image. Never generate a substitute.\n" : ""}\n${activeStudio ? `Active website (data): ${JSON.stringify({ memoryId: activeStudio.id, code: activeStudio.code })}` : "Create a new website when asked."}` : `${SYSTEM_PROMPT}${ownerPrompt}\n\n${memoryBlock}\n\n${languageInstruction}\n\n${studioInstruction}\n\n${SUPER_PROMPT}\n${ideaOnly ? "IDEA-ONLY REQUEST: The user asked for ideas/advice only. Answer in plain text with ideas. Do NOT build anything, do NOT call build/blueprint/domain/image tools, and save learning at most once — then answer. " : ""}${building ? "PRIVATE BUILD EXCEPTION: Deliver this requested private draft continuously; implementation chunks and optional learning do not need another approval. Paid, GitHub, self-patch and publishing actions retain existing approval rules." : ""}\n${timeContext(body.timezone)}\n${plan?`USER APPROVED PLAN (execute in order): ${JSON.stringify(plan.steps)}`:"No approved multi-step plan."}\n\n${USER_FIRST_BUILDER_PROMPT}`,
           messages: await convertToModelMessages(trimMessages(projectAsset ? incoming.map(m => ({ ...m, parts: m.parts.filter(p => p.type !== "file") })) : incoming), { ignoreIncompleteToolCalls: true }),
           abortSignal: request.signal,
           tools: allTools as typeof tools,
-          stopWhen: building ? [stepCountIs(60),()=>approvalWaiting] : [stepCountIs(40),()=>approvalWaiting],
+          stopWhen: [stepCountIs(chatStepCap(building, ideaOnly)),()=>approvalWaiting],
           // A half-written big build must keep going: force the next part instead of letting the model stop to chat.
-          prepareStep: () => {
+          prepareStep: ({ stepNumber, steps }) => {
+            const control = nextStepControl({
+              stepNumber,
+              cap: chatStepCap(building, ideaOnly),
+              building,
+              calledToolNames: steps.flatMap(step => step.toolCalls.map(call => call.toolName)),
+              allToolNames: Object.keys(allTools),
+            });
+            if (control?.type === "text-finish" && !buildChunks.pending()[0]) return { toolChoice: "none" as never };
+            if (control?.type === "exclude-learning") return { activeTools: control.activeTools as never };
             const pending = buildChunks.pending()[0];
             // Images first: force collection before library/code for visual builds.
-            if (!pending && !approvalWaiting && !imageToApp && !activeStudio && needsProjectImages(taskRequest) && !imagesAttempted) return { toolChoice: { type: "tool", toolName: "collect_project_images" } as never };
+            if (!pending && !approvalWaiting && building && !imageToApp && !activeStudio && needsProjectImages(taskRequest) && !imagesAttempted) return { toolChoice: { type: "tool", toolName: "collect_project_images" } as never };
             // A new website request checks the library before any page is written from scratch.
             if (!pending && !approvalWaiting && wantsSite && !libraryAsked) return { toolChoice: { type: "tool", toolName: "website_start" } as never };
             if (!pending || approvalWaiting) return {};
