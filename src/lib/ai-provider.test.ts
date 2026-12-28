@@ -17,7 +17,7 @@ test("free-first order with existing keys; paid DeepSeek last", () => {
     "Gemini:gemini-3.5-flash-lite", "Groq:openai/gpt-oss-120b", "OpenRouter:openrouter/free",
     "Gemini:gemini-helium", "Gemini:gemini-3.8-flash", "OpenRouter:openai/gpt-4o-mini", "DeepSeek:deepseek-chat"]);
   expect(aiCandidates(false, "coding").at(-1).name).toBe("DeepSeek");
-  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter", "OpenRouter", "OpenRouter"]);
+  expect(AI_FREE_LIMITS.map(x => x.provider)).toEqual(["Gemini", "Groq", "OpenRouter", "OpenRouter", "OpenRouter", "CLōD"]);
 });
 test("provider order without OpenRouter", () => {
   process.env.GROQ_API_KEY = "test-groq"; process.env.DEEPSEEK_API_KEY = "test-deepseek"; process.env.GEMINI_API_KEY = "test-gemini";

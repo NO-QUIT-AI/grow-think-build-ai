@@ -1,5 +1,6 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type ModelMessage } from "ai";
+import { clodEnabled, clodTextModel, CLOD_BASE, CLOD_CAPS } from "./clod-backup.server";
 
 type Model = ReturnType<ReturnType<typeof createOpenAICompatible>["chatModel"]>;
 type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer P> ? P : never;
@@ -22,13 +23,17 @@ type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?:
  * OpenRouter key — mostly GLM 5.3, sometimes the newer flagship (no guarantee which serves a given
  * request), with the pinned z-ai/glm-5.3:free kept as the next fallback. Same shared 20/min +
  * 50/day free pool (no extra quota), so it is only a second coding door when INTELLECT-4 is
- * busy/limited. Coding-only, never chat/voice/vision, and no private/customer code on the free tier. */
+ * busy/limited. Coding-only, never chat/voice/vision, and no private/customer code on the free tier.
+ * CLōD free backup (checked 2026-12-28, clod-backup.server.ts): 50 text req/200K tokens/day
+ * shared account quota, 8K in/2K out, free models only; flag CLOD_ENABLED=true (default OFF),
+ * caps 5/min + 40/day, text-only, placed after OpenRouter free router. No private data. */
 export const AI_FREE_LIMITS = [
   { provider: "Gemini", model: "gemini-3.5-flash-lite", rpm: 15, rpd: 500, capRpm: 12, capRpd: 450 },
   { provider: "Groq", model: "openai/gpt-oss-120b", rpm: 10, rpd: 100, capRpm: 8, capRpd: 90, tpm: 8000, tpd: 200000 },
   { provider: "OpenRouter", model: "openrouter/free", rpm: 20, rpd: 50, capRpm: 15, capRpd: 45 },
   { provider: "OpenRouter", model: "prime-intellect/intellect-4:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
   { provider: "OpenRouter", model: "~z-ai/glm-latest:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
+  { provider: "CLōD", model: "clod/gemma-4-31b-it", rpm: 50, rpd: 50, capRpm: 5, capRpd: 40 },
 ] as const;
 // Per-instance counters + cooldowns: serverless instances each count separately, so these are a
 // safety brake, not a global quota ledger. Provider 429/402 still triggers failover + cooldown.
@@ -103,9 +108,15 @@ export function aiCandidates(vision = false, task: AITask = "chat", freeOnly = f
   const glmModels = glmModel === undefined ? ["~z-ai/glm-latest:free", "z-ai/glm-5.3:free"]
     : glmModel && glmModel !== "off" ? [glmModel] : [];
   const glm: Config[] = glmModels.map(model => ({ ...openrouter, model, free: true, rpm: 8, rpd: 40, quotaKey: "OpenRouter:free-pool", textOnly: true }));
+  // CLōD free backup: flag OFF by default (CLOD_ENABLED=true enables, =off rolls back).
+  const clod: Config[] = clodEnabled()
+    ? [{ name: "CLōD", key: process.env["CLOD_API_KEY"], baseURL: CLOD_BASE, model: clodTextModel(),
+        free: true, rpm: CLOD_CAPS.textRpm, rpd: CLOD_CAPS.textRpd, maxInputTokens: 6000, maxOutputTokens: 1500,
+        quotaKey: "CLōD:free-pool", textOnly: true }]
+    : [];
   const configs: Config[] = task === "coding"
-    ? [helium, flashLite, rest[0]!, ...intellect, ...glm, ...rest.slice(1)]
-    : [flashLite, rest[0]!, rest[1]!, helium, ...rest.slice(2)];
+    ? [helium, flashLite, rest[0]!, ...intellect, ...glm, rest[1]!, ...clod, ...rest.slice(2)]
+    : [flashLite, rest[0]!, rest[1]!, ...clod, helium, ...rest.slice(2)];
   const seen = new Set<string>();
   return configs.flatMap(c => {
     // DeepSeek chat and Groq text models do not accept images; do not silently discard attachments.
