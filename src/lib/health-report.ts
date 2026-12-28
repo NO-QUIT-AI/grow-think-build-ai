@@ -48,12 +48,17 @@ export function sanitizeRoute(raw: unknown): string {
   return (path.startsWith("/") ? path : `/${path}`).slice(0, MAX_ROUTE) || "/";
 }
 
+/** Benign browser noise that is not an app bug (never stored/reported). */
+export function isBenignHealthMessage(message: unknown): boolean {
+  return typeof message === "string" && /ResizeObserver loop/i.test(message);
+}
+
 export function parseHealthReport(body: unknown): HealthReportInput | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   const kind = HEALTH_KINDS.includes(b["kind"] as HealthKind) ? (b["kind"] as HealthKind) : "error";
   const message = sanitizeHealthText(b["message"]);
-  if (!message) return null;
+  if (!message || isBenignHealthMessage(message)) return null;
   const tool =
     sanitizeHealthText(b["tool"], MAX_TOOL).replace(/[^a-zA-Z0-9 _/-]/g, "").trim() || "app";
   return {

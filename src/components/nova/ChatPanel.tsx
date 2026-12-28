@@ -550,13 +550,17 @@ function ChatThread({
     };
     resize();
     let width = textarea.clientWidth;
+    let raf = 0;
     const observer = new ResizeObserver(() => {
       if (textarea.clientWidth === width) return;
       width = textarea.clientWidth;
-      resize();
+      // Next frame: resizing the observed textarea inside its own
+      // observer callback causes ResizeObserver loop errors.
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(resize);
     });
     observer.observe(textarea);
-    return () => observer.disconnect();
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); };
   }, [input, activeComposerPlaceholder]);
   useEffect(() => {
     const h = (e: Event) => {

@@ -27,15 +27,30 @@ export function ScaledPreview({
     const box = outer.current;
     const design = inner.current;
     if (!box || !design) return;
+    let raf = 0;
+    let lastScale = -1;
+    let lastHeight = -1;
     const measure = () => {
-      setScale(box.clientWidth / width);
-      setFullHeight(design.offsetHeight);
+      // Defer to next frame + skip unchanged values: writing the outer
+      // height inside the observer callback re-triggers it in the same
+      // frame ("ResizeObserver loop completed with undelivered
+      // notifications", reported x24 by App Advisor health).
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const nextScale = box.clientWidth / width;
+        const nextHeight = design.offsetHeight;
+        if (nextScale === lastScale && nextHeight === lastHeight) return;
+        lastScale = nextScale;
+        lastHeight = nextHeight;
+        setScale(nextScale);
+        setFullHeight(nextHeight);
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     observer.observe(design);
-    return () => observer.disconnect();
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); };
   }, [width]);
 
   const vars = { "--tpl-accent": brand.color, "--tpl-on-accent": brand.onColor } as CSSProperties;

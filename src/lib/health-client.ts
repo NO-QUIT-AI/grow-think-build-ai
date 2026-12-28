@@ -1,4 +1,4 @@
-import type { HealthKind } from "@/lib/health-report";
+import { isBenignHealthMessage, type HealthKind } from "@/lib/health-report";
 
 /**
  * Fire-and-forget self-health reporting from the browser.
@@ -11,7 +11,7 @@ const MAX_PER_SESSION = 5;
 
 export function reportHealth(kind: HealthKind, tool: string, message: string): void {
   try {
-    if (typeof window === "undefined" || sent >= MAX_PER_SESSION) return;
+    if (typeof window === "undefined" || sent >= MAX_PER_SESSION || isBenignHealthMessage(message)) return;
     const key = `${kind}|${tool}|${message.slice(0, 120)}`;
     if (seen.has(key)) return;
     seen.add(key);

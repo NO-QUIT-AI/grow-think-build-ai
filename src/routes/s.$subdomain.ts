@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { sanitizeProjectHtml } from "@/lib/project-html";
 import { injectSiteInbox } from "@/lib/site-inbox";
+import { buildSiteManifest, extractSiteTitle, injectSitePwa, siteIconSvg } from "@/lib/site-pwa";
 import { injectSiteStorageConfig, isEmptyishState, isLinkPreviewCrawler, pickSavedState } from "@/lib/site-storage";
 
 const notFound = `<!doctype html><html><head><meta charset="utf-8"><title>Not found — NO QUIT AI</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#05070d;color:#e6f7ff;font-family:system-ui"><div style="text-align:center"><h1 style="font-size:64px;margin:0;color:#22d3ee">404</h1><p>Ye subdomain abhi kisi app se linked nahi hai.</p><a href="https://noquitai.com" style="color:#22d3ee">noquitai.com par apni app banao</a></div></body></html>`;
@@ -13,6 +14,8 @@ export async function serveSubdomain(
     cookieHeader?: string | null;
     queryToken?: string | null;
     userAgent?: string | null;
+    manifest?: boolean;
+    icon?: boolean;
   },
 ): Promise<Response> {
   const subdomain = sub.toLowerCase();
@@ -22,7 +25,13 @@ export async function serveSubdomain(
   const { data } = await sb.rpc("get_site_by_subdomain", { _subdomain: subdomain });
   // Sanitize at serve time too (idempotent): projects published before a
   // sanitizer fix heal on the next app publish, without a rebuild.
-  let html = typeof data === "string" && data ? injectSiteInbox(sanitizeProjectHtml(data), subdomain) : null;
+  if (typeof data === "string" && data && (opts?.manifest || opts?.icon)) {
+    const title = extractSiteTitle(data, subdomain);
+    return opts.icon
+      ? new Response(siteIconSvg(title), { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } })
+      : new Response(JSON.stringify(buildSiteManifest(subdomain, title)), { headers: { "content-type": "application/manifest+json", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
+  }
+  let html = typeof data === "string" && data ? injectSitePwa(injectSiteInbox(sanitizeProjectHtml(data), subdomain), subdomain) : null;
   // Permanent per-visitor save: identify this phone by an HttpOnly cookie
   // and inject its saved state into the storage shim, so reopening the
   // plain link restores daily data. The save stays until the visitor
@@ -80,6 +89,8 @@ export const Route = createFileRoute("/s/$subdomain")({
           sandbox: true,
           cookieHeader: request.headers.get("cookie"),
           queryToken: new URL(request.url).searchParams.get("nqv"),
+          manifest: new URL(request.url).searchParams.has("manifest"),
+          icon: new URL(request.url).searchParams.has("icon"),
           userAgent: request.headers.get("user-agent"),
         }),
     },

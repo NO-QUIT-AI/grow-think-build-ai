@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   healthFingerprint,
+  isBenignHealthMessage,
   HealthRateLimiter,
   parseHealthReport,
   sanitizeHealthText,
@@ -46,6 +47,13 @@ describe("health-report sanitize", () => {
     const c = healthFingerprint({ kind: "error", tool: "cv", route: "/", message: "failed after 3 tries" });
     assert.equal(a, b);
     assert.notEqual(a, c);
+  });
+
+  it("ResizeObserver loop noise is benign and never stored", () => {
+    assert.equal(isBenignHealthMessage("ResizeObserver loop completed with undelivered notifications."), true);
+    assert.equal(isBenignHealthMessage("ResizeObserver loop limit exceeded"), true);
+    assert.equal(isBenignHealthMessage("TypeError: x is not a function"), false);
+    assert.equal(parseHealthReport({ kind: "error", tool: "app", message: "ResizeObserver loop limit exceeded", route: "/" }), null);
   });
 
   it("rate limiter allows up to limit per window", () => {
