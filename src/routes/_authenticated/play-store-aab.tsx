@@ -21,6 +21,6 @@ function Page(){
    <div className="grid grid-cols-2 gap-3"><div><Label>Version</Label><Input className="bg-white text-slate-900" value={versionName} onChange={e=>setVersionName(e.target.value)}/></div><div><Label>Version code</Label><Input className="bg-white text-slate-900" type="number" min={1} value={versionCode} onChange={e=>setVersionCode(Number(e.target.value))}/></div></div>
    {msg&&<p className="rounded-lg bg-emerald-50 p-3 text-sm">{msg}</p>}
    <Button onClick={download} className="w-full"><Download/> Free AAB build pack download karo</Button>
-   <ol className="list-decimal space-y-1 pl-5 text-sm"><li>ZIP apne GitHub repo mein upload karo.</li><li>Apni signing key GitHub Secrets mein rakho.</li><li>Actions mein Build Play Store AAB chalao.</li><li>.aab download karke Play Console mein dalo.</li></ol>
+   <ol className="list-decimal space-y-1 pl-5 text-sm"><li>ZIP apne GitHub repo mein upload karo.</li><li>Signing key (.jks) ko pehle base64 mein badlo (README mein tareeqa hai), phir woh lambi line GitHub Secrets mein rakho — raw file paste nahi chalegi.</li><li>Actions mein Build Play Store AAB chalao.</li><li>.aab download karke Play Console mein dalo.</li></ol>
   </section></main>
 }

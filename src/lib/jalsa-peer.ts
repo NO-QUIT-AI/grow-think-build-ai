@@ -33,7 +33,7 @@ export class JalsaPeer {
   private attach(channel: RTCDataChannel) {
     this.channel = channel;
     channel.onopen = () => { if (this.closed) return; if (this.timeout) clearTimeout(this.timeout); this.onStatus(this.identity, true); };
-    channel.onclose = () => this.onStatus(this.identity, false);
+    channel.onclose = () => { if (!this.closed) this.onStatus(this.identity, false); };
     channel.onmessage = event => {
       if (this.closed || !this.identity || typeof event.data !== 'string' || event.data.length > 8000) return;
       try {
@@ -66,6 +66,7 @@ export class JalsaPeer {
     return this.signal();
   }
   async accept(code: string) {
+    if (this.identity || this.closed) throw new Error('Pairing already started');
     const signal = await decodeSignal(code.trim());
     if (signal.description.type !== 'offer' || signal.identity.id === this.me.id) throw new Error('Scan the other device’s invitation');
     this.identity = signal.identity;
@@ -75,6 +76,7 @@ export class JalsaPeer {
     return this.signal();
   }
   async finish(code: string) {
+    if (this.identity || this.closed) throw new Error('Pairing already started');
     const signal = await decodeSignal(code.trim());
     if (signal.description.type !== 'answer' || signal.identity.id === this.me.id) throw new Error('Scan the other device’s response');
     this.identity = signal.identity;

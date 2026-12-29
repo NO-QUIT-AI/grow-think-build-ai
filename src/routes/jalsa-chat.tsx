@@ -111,10 +111,10 @@ function LocalChat({ ownerId }: { ownerId: string | undefined }) {
         { role: 'user', content: text },
       ]);
       if (reply) {
-        chat.sendLocalAi(formatAiReply(reply));
+        chat.sendLocalAi(formatAiReply(reply), targetPeerId);
       } else {
         toast.error('NO QUIT AI is unavailable right now.');
-        chat.sendLocalAi('NO QUIT AI: (offline) could not reply — check DEEPSEEK_API_KEY.');
+        chat.sendLocalAi('NO QUIT AI: Abhi jawab nahi mil saka, thodi dair baad phir try karo.', targetPeerId);
       }
     } finally {
       setAiThinking(false);

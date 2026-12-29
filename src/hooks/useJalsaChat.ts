@@ -99,9 +99,9 @@ export function useJalsaChat(ownerId: string | undefined) {
     for (const peer of sessions.current) if (peer.identity?.id === peerId && peer.connected) { peer.send({ type: 'message', message }); break; }
     return true;
   }
-  function sendLocalAi(text: string) {
+  function sendLocalAi(text: string, peerId: string = JALSA_AI_PEER.id) {
     try {
-      const message: JalsaMessage = { id: crypto.randomUUID(), peer_id: JALSA_AI_PEER.id, sender_id: JALSA_AI_PEER.id, text, delivery: 'sent', created_at: new Date().toISOString() };
+      const message: JalsaMessage = { id: crypto.randomUUID(), peer_id: peerId, sender_id: JALSA_AI_PEER.id, text, delivery: 'sent', created_at: new Date().toISOString() };
       const peers = archive.current.peers.some(p => p.id === JALSA_AI_PEER.id)
         ? archive.current.peers
         : [JALSA_AI_PEER, ...archive.current.peers];

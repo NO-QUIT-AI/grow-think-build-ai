@@ -26,12 +26,16 @@ export function loadJalsaIdentity(): JalsaIdentity {
   return identity;
 }
 export function saveJalsaIdentity(identity: JalsaIdentity) { localStorage.setItem('nqai_jalsa_identity', JSON.stringify(identity)); }
+export function parseJalsaHistory(value: unknown): JalsaHistory {
+  const saved = value as Partial<JalsaHistory> | null;
+  if (!saved || !Array.isArray(saved.peers) || !Array.isArray(saved.messages)) return { peers: [], messages: [] };
+  const peers = saved.peers.filter((peer): peer is JalsaIdentity => !!peer && typeof peer.id === 'string' && peer.id.length > 0 && peer.id.length <= 64 && typeof peer.name === 'string' && peer.name.trim().length > 0).map(peer => ({ id: peer.id, name: peer.name.slice(0, 50) }));
+  const messages = saved.messages.filter((m): m is JalsaMessage => !!m && typeof m.id === 'string' && typeof m.peer_id === 'string' && typeof m.sender_id === 'string' && typeof m.text === 'string' && validJalsaText(m.text) && ['queued','sent','received'].includes(m.delivery) && Number.isFinite(Date.parse(m.created_at)));
+  return { peers: [...new Map(peers.map(peer => [peer.id, peer])).values()], messages: mergeJalsaMessages([], messages) };
+}
 export function loadJalsaHistory(key: string): JalsaHistory {
-  try {
-    const saved = JSON.parse(localStorage.getItem(`nqai_jalsa_history_${key}`) ?? 'null');
-    if (saved && Array.isArray(saved.peers) && Array.isArray(saved.messages)) return saved;
-  } catch { /* Keep the chat usable with a fresh local archive. */ }
-  return { peers: [], messages: [] };
+  try { return parseJalsaHistory(JSON.parse(localStorage.getItem(`nqai_jalsa_history_${key}`) ?? 'null')); }
+  catch { return { peers: [], messages: [] }; }
 }
 export function saveJalsaHistory(key: string, history: JalsaHistory) {
   localStorage.setItem(`nqai_jalsa_history_${key}`, JSON.stringify(history));

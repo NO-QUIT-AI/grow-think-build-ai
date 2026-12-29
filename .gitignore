@@ -33,3 +33,9 @@ dist-ssr
 
 # Secrets (existing tracked .env only holds publishable keys)
 .env
+
+# Android signing — never commit keys
+*.jks
+*.keystore
+upload-key*
+key.properties

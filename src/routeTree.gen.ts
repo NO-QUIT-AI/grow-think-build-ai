@@ -45,6 +45,7 @@ import { Route as AuthenticatedDataTableRouteImport } from './routes/_authentica
 import { Route as AuthenticatedEarnRouteImport } from './routes/_authenticated/earn'
 import { Route as AuthenticatedGithubConnectRouteImport } from './routes/_authenticated/github-connect'
 import { Route as AuthenticatedInvoiceMakerRouteImport } from './routes/_authenticated/invoice-maker'
+import { Route as AuthenticatedLearnFromAiRouteImport } from './routes/_authenticated/learn-from-ai'
 import { Route as AuthenticatedLogoMakerRouteImport } from './routes/_authenticated/logo-maker'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedPassportPhotoRouteImport } from './routes/_authenticated/passport-photo'
@@ -73,6 +74,7 @@ import { Route as ApiFalVideoRouteImport } from './routes/api/fal-video'
 import { Route as ApiFreeImageRouteImport } from './routes/api/free-image'
 import { Route as ApiGenerateVideoRouteImport } from './routes/api/generate-video'
 import { Route as ApiJalsaAiRouteImport } from './routes/api/jalsa-ai'
+import { Route as ApiLearnFromAiRouteImport } from './routes/api/learn-from-ai'
 import { Route as ApiMindRouteImport } from './routes/api/mind'
 import { Route as ApiNasaApodRouteImport } from './routes/api/nasa-apod'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
@@ -291,6 +293,12 @@ const AuthenticatedInvoiceMakerRoute =
     path: '/invoice-maker',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedLearnFromAiRoute =
+  AuthenticatedLearnFromAiRouteImport.update({
+    id: '/learn-from-ai',
+    path: '/learn-from-ai',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLogoMakerRoute = AuthenticatedLogoMakerRouteImport.update({
   id: '/logo-maker',
   path: '/logo-maker',
@@ -439,6 +447,11 @@ const ApiGenerateVideoRoute = ApiGenerateVideoRouteImport.update({
 const ApiJalsaAiRoute = ApiJalsaAiRouteImport.update({
   id: '/api/jalsa-ai',
   path: '/api/jalsa-ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLearnFromAiRoute = ApiLearnFromAiRouteImport.update({
+  id: '/api/learn-from-ai',
+  path: '/api/learn-from-ai',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMindRoute = ApiMindRouteImport.update({
@@ -649,6 +662,7 @@ export interface FileRoutesByFullPath {
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
   '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
+  '/learn-from-ai': typeof AuthenticatedLearnFromAiRoute
   '/logo-maker': typeof AuthenticatedLogoMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/passport-photo': typeof AuthenticatedPassportPhotoRoute
@@ -677,6 +691,7 @@ export interface FileRoutesByFullPath {
   '/api/free-image': typeof ApiFreeImageRoute
   '/api/generate-video': typeof ApiGenerateVideoRoute
   '/api/jalsa-ai': typeof ApiJalsaAiRoute
+  '/api/learn-from-ai': typeof ApiLearnFromAiRoute
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
@@ -747,6 +762,7 @@ export interface FileRoutesByTo {
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
   '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
+  '/learn-from-ai': typeof AuthenticatedLearnFromAiRoute
   '/logo-maker': typeof AuthenticatedLogoMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/passport-photo': typeof AuthenticatedPassportPhotoRoute
@@ -775,6 +791,7 @@ export interface FileRoutesByTo {
   '/api/free-image': typeof ApiFreeImageRoute
   '/api/generate-video': typeof ApiGenerateVideoRoute
   '/api/jalsa-ai': typeof ApiJalsaAiRoute
+  '/api/learn-from-ai': typeof ApiLearnFromAiRoute
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
@@ -847,6 +864,7 @@ export interface FileRoutesById {
   '/_authenticated/earn': typeof AuthenticatedEarnRoute
   '/_authenticated/github-connect': typeof AuthenticatedGithubConnectRoute
   '/_authenticated/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
+  '/_authenticated/learn-from-ai': typeof AuthenticatedLearnFromAiRoute
   '/_authenticated/logo-maker': typeof AuthenticatedLogoMakerRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/passport-photo': typeof AuthenticatedPassportPhotoRoute
@@ -875,6 +893,7 @@ export interface FileRoutesById {
   '/api/free-image': typeof ApiFreeImageRoute
   '/api/generate-video': typeof ApiGenerateVideoRoute
   '/api/jalsa-ai': typeof ApiJalsaAiRoute
+  '/api/learn-from-ai': typeof ApiLearnFromAiRoute
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
   '/api/owner': typeof ApiOwnerRoute
@@ -947,6 +966,7 @@ export interface FileRouteTypes {
     | '/earn'
     | '/github-connect'
     | '/invoice-maker'
+    | '/learn-from-ai'
     | '/logo-maker'
     | '/messages'
     | '/passport-photo'
@@ -975,6 +995,7 @@ export interface FileRouteTypes {
     | '/api/free-image'
     | '/api/generate-video'
     | '/api/jalsa-ai'
+    | '/api/learn-from-ai'
     | '/api/mind'
     | '/api/nasa-apod'
     | '/api/owner'
@@ -1045,6 +1066,7 @@ export interface FileRouteTypes {
     | '/earn'
     | '/github-connect'
     | '/invoice-maker'
+    | '/learn-from-ai'
     | '/logo-maker'
     | '/messages'
     | '/passport-photo'
@@ -1073,6 +1095,7 @@ export interface FileRouteTypes {
     | '/api/free-image'
     | '/api/generate-video'
     | '/api/jalsa-ai'
+    | '/api/learn-from-ai'
     | '/api/mind'
     | '/api/nasa-apod'
     | '/api/owner'
@@ -1144,6 +1167,7 @@ export interface FileRouteTypes {
     | '/_authenticated/earn'
     | '/_authenticated/github-connect'
     | '/_authenticated/invoice-maker'
+    | '/_authenticated/learn-from-ai'
     | '/_authenticated/logo-maker'
     | '/_authenticated/messages'
     | '/_authenticated/passport-photo'
@@ -1172,6 +1196,7 @@ export interface FileRouteTypes {
     | '/api/free-image'
     | '/api/generate-video'
     | '/api/jalsa-ai'
+    | '/api/learn-from-ai'
     | '/api/mind'
     | '/api/nasa-apod'
     | '/api/owner'
@@ -1245,6 +1270,7 @@ export interface RootRouteChildren {
   ApiFreeImageRoute: typeof ApiFreeImageRoute
   ApiGenerateVideoRoute: typeof ApiGenerateVideoRoute
   ApiJalsaAiRoute: typeof ApiJalsaAiRoute
+  ApiLearnFromAiRoute: typeof ApiLearnFromAiRoute
   ApiMindRoute: typeof ApiMindRouteWithChildren
   ApiNasaApodRoute: typeof ApiNasaApodRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
@@ -1527,6 +1553,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInvoiceMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/learn-from-ai': {
+      id: '/_authenticated/learn-from-ai'
+      path: '/learn-from-ai'
+      fullPath: '/learn-from-ai'
+      preLoaderRoute: typeof AuthenticatedLearnFromAiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/logo-maker': {
       id: '/_authenticated/logo-maker'
       path: '/logo-maker'
@@ -1721,6 +1754,13 @@ declare module '@tanstack/react-router' {
       path: '/api/jalsa-ai'
       fullPath: '/api/jalsa-ai'
       preLoaderRoute: typeof ApiJalsaAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/learn-from-ai': {
+      id: '/api/learn-from-ai'
+      path: '/api/learn-from-ai'
+      fullPath: '/api/learn-from-ai'
+      preLoaderRoute: typeof ApiLearnFromAiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mind': {
@@ -1970,6 +2010,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEarnRoute: typeof AuthenticatedEarnRoute
   AuthenticatedGithubConnectRoute: typeof AuthenticatedGithubConnectRoute
   AuthenticatedInvoiceMakerRoute: typeof AuthenticatedInvoiceMakerRoute
+  AuthenticatedLearnFromAiRoute: typeof AuthenticatedLearnFromAiRoute
   AuthenticatedLogoMakerRoute: typeof AuthenticatedLogoMakerRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedPassportPhotoRoute: typeof AuthenticatedPassportPhotoRoute
@@ -2006,6 +2047,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEarnRoute: AuthenticatedEarnRoute,
   AuthenticatedGithubConnectRoute: AuthenticatedGithubConnectRoute,
   AuthenticatedInvoiceMakerRoute: AuthenticatedInvoiceMakerRoute,
+  AuthenticatedLearnFromAiRoute: AuthenticatedLearnFromAiRoute,
   AuthenticatedLogoMakerRoute: AuthenticatedLogoMakerRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedPassportPhotoRoute: AuthenticatedPassportPhotoRoute,
@@ -2082,6 +2124,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFreeImageRoute: ApiFreeImageRoute,
   ApiGenerateVideoRoute: ApiGenerateVideoRoute,
   ApiJalsaAiRoute: ApiJalsaAiRoute,
+  ApiLearnFromAiRoute: ApiLearnFromAiRoute,
   ApiMindRoute: ApiMindRouteWithChildren,
   ApiNasaApodRoute: ApiNasaApodRoute,
   ApiOwnerRoute: ApiOwnerRoute,
