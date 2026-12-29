@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera, ChevronRight, LayoutTemplate, FileText, Flashlight, Globe, Hammer, History, ImageIcon, Instagram,
-  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines, MonitorPlay, Inbox, Dices, PackageCheck,
+  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines, MonitorPlay, Inbox, Dices, PackageCheck, Table2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -39,6 +39,7 @@ const TOOLS: Tool[] = [
   { id: "invoice", icon: ReceiptText, section: "daily" },
   { id: "business-card", icon: IdCard, section: "daily" },
   { id: "play-store-aab", icon: PackageCheck, section: "builder" },
+  { id: "data-table", icon: Table2, section: "daily" },
   { id: "bol-kar-kaam", icon: Mic, section: "daily" },
   { id: "logo-maker", icon: Palette, section: "daily" },
   { id: "video-voice-cleaner", icon: AudioLines, section: "daily" },
@@ -119,6 +120,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "invoice": onClose(); void navigate({ to: "/invoice-maker" }); return;
       case "business-card": onClose(); void navigate({ to: "/business-card-maker" }); return;
       case "play-store-aab": onClose(); void navigate({ to: "/play-store-aab" }); return;
+      case "data-table": onClose(); void navigate({ to: "/data-table" }); return;
       case "bol-kar-kaam": onClose(); void navigate({ to: "/bol-kar-kaam" }); return;
       case "logo-maker": onClose(); void navigate({ to: "/logo-maker" }); return;
       case "video-voice-cleaner": onClose(); void navigate({ to: "/video-voice-cleaner" }); return;

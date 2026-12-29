@@ -38,6 +38,7 @@ import { Route as AuthenticatedBackgroundRemoverRouteImport } from './routes/_au
 import { Route as AuthenticatedBolKarKaamRouteImport } from './routes/_authenticated/bol-kar-kaam'
 import { Route as AuthenticatedBusinessCardMakerRouteImport } from './routes/_authenticated/business-card-maker'
 import { Route as AuthenticatedPlayStoreAabRouteImport } from './routes/_authenticated/play-store-aab'
+import { Route as AuthenticatedDataTableRouteImport } from './routes/_authenticated/data-table'
 import { Route as AuthenticatedByokVideoRouteImport } from './routes/_authenticated/byok-video'
 import { Route as AuthenticatedCommunityRouteImport } from './routes/_authenticated/community'
 import { Route as AuthenticatedCvRouteImport } from './routes/_authenticated/cv'
@@ -248,6 +249,11 @@ const AuthenticatedBusinessCardMakerRoute =
 const AuthenticatedPlayStoreAabRoute = AuthenticatedPlayStoreAabRouteImport.update({
   id: '/play-store-aab',
   path: '/play-store-aab',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDataTableRoute = AuthenticatedDataTableRouteImport.update({
+  id: '/data-table',
+  path: '/data-table',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedByokVideoRoute = AuthenticatedByokVideoRouteImport.update({
@@ -622,6 +628,7 @@ export interface FileRoutesByFullPath {
   '/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
   '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
+  '/data-table': typeof AuthenticatedDataTableRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
@@ -717,6 +724,7 @@ export interface FileRoutesByTo {
   '/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
   '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
+  '/data-table': typeof AuthenticatedDataTableRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
@@ -814,6 +822,7 @@ export interface FileRoutesById {
   '/_authenticated/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
   '/_authenticated/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/_authenticated/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
+  '/_authenticated/data-table': typeof AuthenticatedDataTableRoute
   '/_authenticated/byok-video': typeof AuthenticatedByokVideoRoute
   '/_authenticated/community': typeof AuthenticatedCommunityRoute
   '/_authenticated/cv': typeof AuthenticatedCvRoute
@@ -911,6 +920,7 @@ export interface FileRouteTypes {
     | '/bol-kar-kaam'
     | '/business-card-maker'
     | '/play-store-aab'
+    | '/data-table'
     | '/byok-video'
     | '/community'
     | '/cv'
@@ -1006,6 +1016,7 @@ export interface FileRouteTypes {
     | '/bol-kar-kaam'
     | '/business-card-maker'
     | '/play-store-aab'
+    | '/data-table'
     | '/byok-video'
     | '/community'
     | '/cv'
@@ -1102,6 +1113,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bol-kar-kaam'
     | '/_authenticated/business-card-maker'
     | '/_authenticated/play-store-aab'
+    | '/_authenticated/data-table'
     | '/_authenticated/byok-video'
     | '/_authenticated/community'
     | '/_authenticated/cv'
@@ -1437,6 +1449,13 @@ declare module '@tanstack/react-router' {
       path: '/play-store-aab'
       fullPath: '/play-store-aab'
       preLoaderRoute: typeof AuthenticatedPlayStoreAabRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/data-table': {
+      id: '/_authenticated/data-table'
+      path: '/data-table'
+      fullPath: '/data-table'
+      preLoaderRoute: typeof AuthenticatedDataTableRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/byok-video': {
@@ -1937,6 +1956,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBolKarKaamRoute: AuthenticatedBolKarKaamRoute,
   AuthenticatedBusinessCardMakerRoute: AuthenticatedBusinessCardMakerRoute,
   AuthenticatedPlayStoreAabRoute: AuthenticatedPlayStoreAabRoute,
+  AuthenticatedDataTableRoute,
   AuthenticatedByokVideoRoute: AuthenticatedByokVideoRoute,
   AuthenticatedCommunityRoute: AuthenticatedCommunityRoute,
   AuthenticatedCvRoute: AuthenticatedCvRoute,
