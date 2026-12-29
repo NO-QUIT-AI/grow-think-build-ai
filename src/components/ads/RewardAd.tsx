@@ -4,9 +4,26 @@ import { X } from "lucide-react";
 const EVT = "nqai-show-ad";
 const tag = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;overflow:hidden;background:transparent"><script src="https://quge5.com/88/tag.min.js" data-zone="11875406" async data-cfasync="false"><\/script></body></html>`;
 
-/** Trigger a one-time contained ad (after mining claim / CV download). */
+/**
+ * Kaam khatam / download ke baad ad. Native Android app mein AdMob
+ * interstitial (caps ke saath, admob.ts) — third-party web tag app ke
+ * andar kabhi nahi (double network + policy risk). Web par purana tag.
+ */
 export function showRewardAd() {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVT));
+  if (typeof window === "undefined") return;
+  void (async () => {
+    try {
+      const { Capacitor } = await import("@capacitor/core");
+      if (Capacitor.isNativePlatform()) {
+        const admob = await import("@/lib/admob");
+        await admob.maybeShowInterstitialAfterTask();
+        return;
+      }
+    } catch {
+      return; // native check fail ho to app mein web tag kabhi nahi
+    }
+    window.dispatchEvent(new Event(EVT));
+  })();
 }
 
 export function RewardAdHost() {

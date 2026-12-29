@@ -36,19 +36,19 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAutoVideoRouteImport } from './routes/_authenticated/auto-video'
 import { Route as AuthenticatedBackgroundRemoverRouteImport } from './routes/_authenticated/background-remover'
 import { Route as AuthenticatedBolKarKaamRouteImport } from './routes/_authenticated/bol-kar-kaam'
-import { Route as AuthenticatedBusinessCardMakerRouteImport } from './routes/_authenticated/business-card-maker'
-import { Route as AuthenticatedPlayStoreAabRouteImport } from './routes/_authenticated/play-store-aab'
-import { Route as AuthenticatedDataTableRouteImport } from './routes/_authenticated/data-table'
 import { Route as AuthenticatedBossMessageRouteImport } from './routes/_authenticated/boss-message'
+import { Route as AuthenticatedBusinessCardMakerRouteImport } from './routes/_authenticated/business-card-maker'
 import { Route as AuthenticatedByokVideoRouteImport } from './routes/_authenticated/byok-video'
 import { Route as AuthenticatedCommunityRouteImport } from './routes/_authenticated/community'
 import { Route as AuthenticatedCvRouteImport } from './routes/_authenticated/cv'
+import { Route as AuthenticatedDataTableRouteImport } from './routes/_authenticated/data-table'
 import { Route as AuthenticatedEarnRouteImport } from './routes/_authenticated/earn'
 import { Route as AuthenticatedGithubConnectRouteImport } from './routes/_authenticated/github-connect'
 import { Route as AuthenticatedInvoiceMakerRouteImport } from './routes/_authenticated/invoice-maker'
 import { Route as AuthenticatedLogoMakerRouteImport } from './routes/_authenticated/logo-maker'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedPassportPhotoRouteImport } from './routes/_authenticated/passport-photo'
+import { Route as AuthenticatedPlayStoreAabRouteImport } from './routes/_authenticated/play-store-aab'
 import { Route as AuthenticatedQrMenuMakerRouteImport } from './routes/_authenticated/qr-menu-maker'
 import { Route as AuthenticatedQrShopMakerRouteImport } from './routes/_authenticated/qr-shop-maker'
 import { Route as AuthenticatedScoutRouteImport } from './routes/_authenticated/scout'
@@ -64,9 +64,9 @@ import { Route as ApiAgentsNightlyRouteImport } from './routes/api/agents-nightl
 import { Route as ApiAgentsStatusRouteImport } from './routes/api/agents-status'
 import { Route as ApiAiVisionRouteImport } from './routes/api/ai-vision'
 import { Route as ApiAutoVideoClipsRouteImport } from './routes/api/auto-video-clips'
+import { Route as ApiBossMessageRouteImport } from './routes/api/boss-message'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiCvPolishRouteImport } from './routes/api/cv-polish'
-import { Route as ApiBossMessageRouteImport } from './routes/api/boss-message'
 import { Route as ApiCvStoreRouteImport } from './routes/api/cv-store'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as ApiFalVideoRouteImport } from './routes/api/fal-video'
@@ -91,8 +91,8 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as SSubdomainRouteImport } from './routes/s.$subdomain'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as AuthenticatedAdminAdsRouteImport } from './routes/_authenticated/admin.ads'
-import { Route as AuthenticatedAdminHealthRouteImport } from './routes/_authenticated/admin.health'
 import { Route as AuthenticatedAdminAdvisorRouteImport } from './routes/_authenticated/admin.advisor'
+import { Route as AuthenticatedAdminHealthRouteImport } from './routes/_authenticated/admin.health'
 import { Route as AuthenticatedAdminLibraryRouteImport } from './routes/_authenticated/admin.library'
 import { Route as AuthenticatedAdminOwnerRouteImport } from './routes/_authenticated/admin.owner'
 import { Route as AuthenticatedCallRoomIdRouteImport } from './routes/_authenticated/call.$roomId'
@@ -242,27 +242,18 @@ const AuthenticatedBolKarKaamRoute = AuthenticatedBolKarKaamRouteImport.update({
   path: '/bol-kar-kaam',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBossMessageRoute =
+  AuthenticatedBossMessageRouteImport.update({
+    id: '/boss-message',
+    path: '/boss-message',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedBusinessCardMakerRoute =
   AuthenticatedBusinessCardMakerRouteImport.update({
     id: '/business-card-maker',
     path: '/business-card-maker',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedPlayStoreAabRoute = AuthenticatedPlayStoreAabRouteImport.update({
-  id: '/play-store-aab',
-  path: '/play-store-aab',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedDataTableRoute = AuthenticatedDataTableRouteImport.update({
-  id: '/data-table',
-  path: '/data-table',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedBossMessageRoute = AuthenticatedBossMessageRouteImport.update({
-  id: '/boss-message',
-  path: '/boss-message',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedByokVideoRoute = AuthenticatedByokVideoRouteImport.update({
   id: '/byok-video',
   path: '/byok-video',
@@ -276,6 +267,11 @@ const AuthenticatedCommunityRoute = AuthenticatedCommunityRouteImport.update({
 const AuthenticatedCvRoute = AuthenticatedCvRouteImport.update({
   id: '/cv',
   path: '/cv',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDataTableRoute = AuthenticatedDataTableRouteImport.update({
+  id: '/data-table',
+  path: '/data-table',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedEarnRoute = AuthenticatedEarnRouteImport.update({
@@ -309,6 +305,12 @@ const AuthenticatedPassportPhotoRoute =
   AuthenticatedPassportPhotoRouteImport.update({
     id: '/passport-photo',
     path: '/passport-photo',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPlayStoreAabRoute =
+  AuthenticatedPlayStoreAabRouteImport.update({
+    id: '/play-store-aab',
+    path: '/play-store-aab',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedQrMenuMakerRoute =
@@ -394,6 +396,11 @@ const ApiAutoVideoClipsRoute = ApiAutoVideoClipsRouteImport.update({
   path: '/api/auto-video-clips',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBossMessageRoute = ApiBossMessageRouteImport.update({
+  id: '/api/boss-message',
+  path: '/api/boss-message',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
@@ -402,11 +409,6 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiCvPolishRoute = ApiCvPolishRouteImport.update({
   id: '/api/cv-polish',
   path: '/api/cv-polish',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiBossMessageRoute = ApiBossMessageRouteImport.update({
-  id: '/api/boss-message',
-  path: '/api/boss-message',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCvStoreRoute = ApiCvStoreRouteImport.update({
@@ -529,16 +531,16 @@ const AuthenticatedAdminAdsRoute = AuthenticatedAdminAdsRouteImport.update({
   path: '/admin/ads',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminHealthRoute =
-  AuthenticatedAdminHealthRouteImport.update({
-    id: '/admin/health',
-    path: '/admin/health',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedAdminAdvisorRoute =
   AuthenticatedAdminAdvisorRouteImport.update({
     id: '/admin/advisor',
     path: '/admin/advisor',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminHealthRoute =
+  AuthenticatedAdminHealthRouteImport.update({
+    id: '/admin/health',
+    path: '/admin/health',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminLibraryRoute =
@@ -638,19 +640,19 @@ export interface FileRoutesByFullPath {
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/background-remover': typeof AuthenticatedBackgroundRemoverRoute
   '/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
-  '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
-  '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
-  '/data-table': typeof AuthenticatedDataTableRoute
   '/boss-message': typeof AuthenticatedBossMessageRoute
+  '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
+  '/data-table': typeof AuthenticatedDataTableRoute
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
   '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/logo-maker': typeof AuthenticatedLogoMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/passport-photo': typeof AuthenticatedPassportPhotoRoute
+  '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
   '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
@@ -666,9 +668,9 @@ export interface FileRoutesByFullPath {
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
   '/api/auto-video-clips': typeof ApiAutoVideoClipsRoute
+  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/cv-polish': typeof ApiCvPolishRoute
-  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/cv-store': typeof ApiCvStoreRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/fal-video': typeof ApiFalVideoRoute
@@ -693,8 +695,8 @@ export interface FileRoutesByFullPath {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
-  '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/advisor': typeof AuthenticatedAdminAdvisorRoute
+  '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -736,19 +738,19 @@ export interface FileRoutesByTo {
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/background-remover': typeof AuthenticatedBackgroundRemoverRoute
   '/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
-  '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
-  '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
-  '/data-table': typeof AuthenticatedDataTableRoute
   '/boss-message': typeof AuthenticatedBossMessageRoute
+  '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
+  '/data-table': typeof AuthenticatedDataTableRoute
   '/earn': typeof AuthenticatedEarnRoute
   '/github-connect': typeof AuthenticatedGithubConnectRoute
   '/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/logo-maker': typeof AuthenticatedLogoMakerRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/passport-photo': typeof AuthenticatedPassportPhotoRoute
+  '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
   '/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/scout': typeof AuthenticatedScoutRoute
@@ -764,9 +766,9 @@ export interface FileRoutesByTo {
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
   '/api/auto-video-clips': typeof ApiAutoVideoClipsRoute
+  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/cv-polish': typeof ApiCvPolishRoute
-  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/cv-store': typeof ApiCvStoreRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/fal-video': typeof ApiFalVideoRoute
@@ -791,8 +793,8 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/blog': typeof BlogIndexRoute
   '/admin/ads': typeof AuthenticatedAdminAdsRoute
-  '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/advisor': typeof AuthenticatedAdminAdvisorRoute
+  '/admin/health': typeof AuthenticatedAdminHealthRoute
   '/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -836,19 +838,19 @@ export interface FileRoutesById {
   '/_authenticated/auto-video': typeof AuthenticatedAutoVideoRoute
   '/_authenticated/background-remover': typeof AuthenticatedBackgroundRemoverRoute
   '/_authenticated/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
-  '/_authenticated/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
-  '/_authenticated/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
-  '/_authenticated/data-table': typeof AuthenticatedDataTableRoute
   '/_authenticated/boss-message': typeof AuthenticatedBossMessageRoute
+  '/_authenticated/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/_authenticated/byok-video': typeof AuthenticatedByokVideoRoute
   '/_authenticated/community': typeof AuthenticatedCommunityRoute
   '/_authenticated/cv': typeof AuthenticatedCvRoute
+  '/_authenticated/data-table': typeof AuthenticatedDataTableRoute
   '/_authenticated/earn': typeof AuthenticatedEarnRoute
   '/_authenticated/github-connect': typeof AuthenticatedGithubConnectRoute
   '/_authenticated/invoice-maker': typeof AuthenticatedInvoiceMakerRoute
   '/_authenticated/logo-maker': typeof AuthenticatedLogoMakerRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/passport-photo': typeof AuthenticatedPassportPhotoRoute
+  '/_authenticated/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
   '/_authenticated/qr-menu-maker': typeof AuthenticatedQrMenuMakerRoute
   '/_authenticated/qr-shop-maker': typeof AuthenticatedQrShopMakerRoute
   '/_authenticated/scout': typeof AuthenticatedScoutRoute
@@ -864,9 +866,9 @@ export interface FileRoutesById {
   '/api/agents-status': typeof ApiAgentsStatusRoute
   '/api/ai-vision': typeof ApiAiVisionRoute
   '/api/auto-video-clips': typeof ApiAutoVideoClipsRoute
+  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/chat': typeof ApiChatRoute
   '/api/cv-polish': typeof ApiCvPolishRoute
-  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/cv-store': typeof ApiCvStoreRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/fal-video': typeof ApiFalVideoRoute
@@ -891,8 +893,8 @@ export interface FileRoutesById {
   '/u/$username': typeof UUsernameRoute
   '/blog/': typeof BlogIndexRoute
   '/_authenticated/admin/ads': typeof AuthenticatedAdminAdsRoute
-  '/_authenticated/admin/health': typeof AuthenticatedAdminHealthRoute
   '/_authenticated/admin/advisor': typeof AuthenticatedAdminAdvisorRoute
+  '/_authenticated/admin/health': typeof AuthenticatedAdminHealthRoute
   '/_authenticated/admin/library': typeof AuthenticatedAdminLibraryRoute
   '/_authenticated/admin/owner': typeof AuthenticatedAdminOwnerRoute
   '/_authenticated/call/$roomId': typeof AuthenticatedCallRoomIdRoute
@@ -936,19 +938,19 @@ export interface FileRouteTypes {
     | '/auto-video'
     | '/background-remover'
     | '/bol-kar-kaam'
-    | '/business-card-maker'
-    | '/play-store-aab'
-    | '/data-table'
     | '/boss-message'
+    | '/business-card-maker'
     | '/byok-video'
     | '/community'
     | '/cv'
+    | '/data-table'
     | '/earn'
     | '/github-connect'
     | '/invoice-maker'
     | '/logo-maker'
     | '/messages'
     | '/passport-photo'
+    | '/play-store-aab'
     | '/qr-menu-maker'
     | '/qr-shop-maker'
     | '/scout'
@@ -964,9 +966,9 @@ export interface FileRouteTypes {
     | '/api/agents-status'
     | '/api/ai-vision'
     | '/api/auto-video-clips'
+    | '/api/boss-message'
     | '/api/chat'
     | '/api/cv-polish'
-    | '/api/boss-message'
     | '/api/cv-store'
     | '/api/edit-image'
     | '/api/fal-video'
@@ -991,8 +993,8 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/admin/ads'
-    | '/admin/health'
     | '/admin/advisor'
+    | '/admin/health'
     | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
@@ -1034,19 +1036,19 @@ export interface FileRouteTypes {
     | '/auto-video'
     | '/background-remover'
     | '/bol-kar-kaam'
-    | '/business-card-maker'
-    | '/play-store-aab'
-    | '/data-table'
     | '/boss-message'
+    | '/business-card-maker'
     | '/byok-video'
     | '/community'
     | '/cv'
+    | '/data-table'
     | '/earn'
     | '/github-connect'
     | '/invoice-maker'
     | '/logo-maker'
     | '/messages'
     | '/passport-photo'
+    | '/play-store-aab'
     | '/qr-menu-maker'
     | '/qr-shop-maker'
     | '/scout'
@@ -1062,9 +1064,9 @@ export interface FileRouteTypes {
     | '/api/agents-status'
     | '/api/ai-vision'
     | '/api/auto-video-clips'
+    | '/api/boss-message'
     | '/api/chat'
     | '/api/cv-polish'
-    | '/api/boss-message'
     | '/api/cv-store'
     | '/api/edit-image'
     | '/api/fal-video'
@@ -1089,8 +1091,8 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog'
     | '/admin/ads'
-    | '/admin/health'
     | '/admin/advisor'
+    | '/admin/health'
     | '/admin/library'
     | '/admin/owner'
     | '/call/$roomId'
@@ -1133,19 +1135,19 @@ export interface FileRouteTypes {
     | '/_authenticated/auto-video'
     | '/_authenticated/background-remover'
     | '/_authenticated/bol-kar-kaam'
-    | '/_authenticated/business-card-maker'
-    | '/_authenticated/play-store-aab'
-    | '/_authenticated/data-table'
     | '/_authenticated/boss-message'
+    | '/_authenticated/business-card-maker'
     | '/_authenticated/byok-video'
     | '/_authenticated/community'
     | '/_authenticated/cv'
+    | '/_authenticated/data-table'
     | '/_authenticated/earn'
     | '/_authenticated/github-connect'
     | '/_authenticated/invoice-maker'
     | '/_authenticated/logo-maker'
     | '/_authenticated/messages'
     | '/_authenticated/passport-photo'
+    | '/_authenticated/play-store-aab'
     | '/_authenticated/qr-menu-maker'
     | '/_authenticated/qr-shop-maker'
     | '/_authenticated/scout'
@@ -1161,9 +1163,9 @@ export interface FileRouteTypes {
     | '/api/agents-status'
     | '/api/ai-vision'
     | '/api/auto-video-clips'
+    | '/api/boss-message'
     | '/api/chat'
     | '/api/cv-polish'
-    | '/api/boss-message'
     | '/api/cv-store'
     | '/api/edit-image'
     | '/api/fal-video'
@@ -1188,8 +1190,8 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/blog/'
     | '/_authenticated/admin/ads'
-    | '/_authenticated/admin/health'
     | '/_authenticated/admin/advisor'
+    | '/_authenticated/admin/health'
     | '/_authenticated/admin/library'
     | '/_authenticated/admin/owner'
     | '/_authenticated/call/$roomId'
@@ -1234,9 +1236,9 @@ export interface RootRouteChildren {
   ApiAgentsStatusRoute: typeof ApiAgentsStatusRoute
   ApiAiVisionRoute: typeof ApiAiVisionRoute
   ApiAutoVideoClipsRoute: typeof ApiAutoVideoClipsRoute
+  ApiBossMessageRoute: typeof ApiBossMessageRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiCvPolishRoute: typeof ApiCvPolishRoute
-  ApiBossMessageRoute: typeof ApiBossMessageRoute
   ApiCvStoreRoute: typeof ApiCvStoreRoute
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiFalVideoRoute: typeof ApiFalVideoRoute
@@ -1462,32 +1464,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBolKarKaamRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/business-card-maker': {
-      id: '/_authenticated/business-card-maker'
-      path: '/business-card-maker'
-      fullPath: '/business-card-maker'
-      preLoaderRoute: typeof AuthenticatedBusinessCardMakerRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/play-store-aab': {
-      id: '/_authenticated/play-store-aab'
-      path: '/play-store-aab'
-      fullPath: '/play-store-aab'
-      preLoaderRoute: typeof AuthenticatedPlayStoreAabRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/data-table': {
-      id: '/_authenticated/data-table'
-      path: '/data-table'
-      fullPath: '/data-table'
-      preLoaderRoute: typeof AuthenticatedDataTableRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/boss-message': {
       id: '/_authenticated/boss-message'
       path: '/boss-message'
       fullPath: '/boss-message'
       preLoaderRoute: typeof AuthenticatedBossMessageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/business-card-maker': {
+      id: '/_authenticated/business-card-maker'
+      path: '/business-card-maker'
+      fullPath: '/business-card-maker'
+      preLoaderRoute: typeof AuthenticatedBusinessCardMakerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/byok-video': {
@@ -1509,6 +1497,13 @@ declare module '@tanstack/react-router' {
       path: '/cv'
       fullPath: '/cv'
       preLoaderRoute: typeof AuthenticatedCvRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/data-table': {
+      id: '/_authenticated/data-table'
+      path: '/data-table'
+      fullPath: '/data-table'
+      preLoaderRoute: typeof AuthenticatedDataTableRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/earn': {
@@ -1551,6 +1546,13 @@ declare module '@tanstack/react-router' {
       path: '/passport-photo'
       fullPath: '/passport-photo'
       preLoaderRoute: typeof AuthenticatedPassportPhotoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/play-store-aab': {
+      id: '/_authenticated/play-store-aab'
+      path: '/play-store-aab'
+      fullPath: '/play-store-aab'
+      preLoaderRoute: typeof AuthenticatedPlayStoreAabRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/qr-menu-maker': {
@@ -1658,6 +1660,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAutoVideoClipsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/boss-message': {
+      id: '/api/boss-message'
+      path: '/api/boss-message'
+      fullPath: '/api/boss-message'
+      preLoaderRoute: typeof ApiBossMessageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -1670,13 +1679,6 @@ declare module '@tanstack/react-router' {
       path: '/api/cv-polish'
       fullPath: '/api/cv-polish'
       preLoaderRoute: typeof ApiCvPolishRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/boss-message': {
-      id: '/api/boss-message'
-      path: '/api/boss-message'
-      fullPath: '/api/boss-message'
-      preLoaderRoute: typeof ApiBossMessageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cv-store': {
@@ -1847,18 +1849,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAdsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/admin/health': {
-      id: '/_authenticated/admin/health'
-      path: '/admin/health'
-      fullPath: '/admin/health'
-      preLoaderRoute: typeof AuthenticatedAdminHealthRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/admin/advisor': {
       id: '/_authenticated/admin/advisor'
       path: '/admin/advisor'
       fullPath: '/admin/advisor'
       preLoaderRoute: typeof AuthenticatedAdminAdvisorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/health': {
+      id: '/_authenticated/admin/health'
+      path: '/admin/health'
+      fullPath: '/admin/health'
+      preLoaderRoute: typeof AuthenticatedAdminHealthRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/library': {
@@ -1959,17 +1961,19 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutoVideoRoute: typeof AuthenticatedAutoVideoRoute
   AuthenticatedBackgroundRemoverRoute: typeof AuthenticatedBackgroundRemoverRoute
   AuthenticatedBolKarKaamRoute: typeof AuthenticatedBolKarKaamRoute
+  AuthenticatedBossMessageRoute: typeof AuthenticatedBossMessageRoute
   AuthenticatedBusinessCardMakerRoute: typeof AuthenticatedBusinessCardMakerRoute
-  AuthenticatedPlayStoreAabRoute: typeof AuthenticatedPlayStoreAabRoute
   AuthenticatedByokVideoRoute: typeof AuthenticatedByokVideoRoute
   AuthenticatedCommunityRoute: typeof AuthenticatedCommunityRoute
   AuthenticatedCvRoute: typeof AuthenticatedCvRoute
+  AuthenticatedDataTableRoute: typeof AuthenticatedDataTableRoute
   AuthenticatedEarnRoute: typeof AuthenticatedEarnRoute
   AuthenticatedGithubConnectRoute: typeof AuthenticatedGithubConnectRoute
   AuthenticatedInvoiceMakerRoute: typeof AuthenticatedInvoiceMakerRoute
   AuthenticatedLogoMakerRoute: typeof AuthenticatedLogoMakerRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedPassportPhotoRoute: typeof AuthenticatedPassportPhotoRoute
+  AuthenticatedPlayStoreAabRoute: typeof AuthenticatedPlayStoreAabRoute
   AuthenticatedQrMenuMakerRoute: typeof AuthenticatedQrMenuMakerRoute
   AuthenticatedQrShopMakerRoute: typeof AuthenticatedQrShopMakerRoute
   AuthenticatedScoutRoute: typeof AuthenticatedScoutRoute
@@ -1982,8 +1986,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
   AuthenticatedWhatsappOrderMakerRoute: typeof AuthenticatedWhatsappOrderMakerRoute
   AuthenticatedAdminAdsRoute: typeof AuthenticatedAdminAdsRoute
-  AuthenticatedAdminHealthRoute: typeof AuthenticatedAdminHealthRoute
   AuthenticatedAdminAdvisorRoute: typeof AuthenticatedAdminAdvisorRoute
+  AuthenticatedAdminHealthRoute: typeof AuthenticatedAdminHealthRoute
   AuthenticatedAdminLibraryRoute: typeof AuthenticatedAdminLibraryRoute
   AuthenticatedAdminOwnerRoute: typeof AuthenticatedAdminOwnerRoute
   AuthenticatedCallRoomIdRoute: typeof AuthenticatedCallRoomIdRoute
@@ -1993,19 +1997,19 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutoVideoRoute: AuthenticatedAutoVideoRoute,
   AuthenticatedBackgroundRemoverRoute: AuthenticatedBackgroundRemoverRoute,
   AuthenticatedBolKarKaamRoute: AuthenticatedBolKarKaamRoute,
+  AuthenticatedBossMessageRoute: AuthenticatedBossMessageRoute,
   AuthenticatedBusinessCardMakerRoute: AuthenticatedBusinessCardMakerRoute,
-  AuthenticatedPlayStoreAabRoute: AuthenticatedPlayStoreAabRoute,
-  AuthenticatedDataTableRoute,
-  AuthenticatedBossMessageRoute,
   AuthenticatedByokVideoRoute: AuthenticatedByokVideoRoute,
   AuthenticatedCommunityRoute: AuthenticatedCommunityRoute,
   AuthenticatedCvRoute: AuthenticatedCvRoute,
+  AuthenticatedDataTableRoute: AuthenticatedDataTableRoute,
   AuthenticatedEarnRoute: AuthenticatedEarnRoute,
   AuthenticatedGithubConnectRoute: AuthenticatedGithubConnectRoute,
   AuthenticatedInvoiceMakerRoute: AuthenticatedInvoiceMakerRoute,
   AuthenticatedLogoMakerRoute: AuthenticatedLogoMakerRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedPassportPhotoRoute: AuthenticatedPassportPhotoRoute,
+  AuthenticatedPlayStoreAabRoute: AuthenticatedPlayStoreAabRoute,
   AuthenticatedQrMenuMakerRoute: AuthenticatedQrMenuMakerRoute,
   AuthenticatedQrShopMakerRoute: AuthenticatedQrShopMakerRoute,
   AuthenticatedScoutRoute: AuthenticatedScoutRoute,
@@ -2019,8 +2023,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWebsiteMakerRoute: AuthenticatedWebsiteMakerRoute,
   AuthenticatedWhatsappOrderMakerRoute: AuthenticatedWhatsappOrderMakerRoute,
   AuthenticatedAdminAdsRoute: AuthenticatedAdminAdsRoute,
-  AuthenticatedAdminHealthRoute: AuthenticatedAdminHealthRoute,
   AuthenticatedAdminAdvisorRoute: AuthenticatedAdminAdvisorRoute,
+  AuthenticatedAdminHealthRoute: AuthenticatedAdminHealthRoute,
   AuthenticatedAdminLibraryRoute: AuthenticatedAdminLibraryRoute,
   AuthenticatedAdminOwnerRoute: AuthenticatedAdminOwnerRoute,
   AuthenticatedCallRoomIdRoute: AuthenticatedCallRoomIdRoute,
@@ -2069,9 +2073,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAgentsStatusRoute: ApiAgentsStatusRoute,
   ApiAiVisionRoute: ApiAiVisionRoute,
   ApiAutoVideoClipsRoute: ApiAutoVideoClipsRoute,
+  ApiBossMessageRoute: ApiBossMessageRoute,
   ApiChatRoute: ApiChatRoute,
   ApiCvPolishRoute: ApiCvPolishRoute,
-  ApiBossMessageRoute: ApiBossMessageRoute,
   ApiCvStoreRoute: ApiCvStoreRoute,
   ApiEditImageRoute: ApiEditImageRoute,
   ApiFalVideoRoute: ApiFalVideoRoute,

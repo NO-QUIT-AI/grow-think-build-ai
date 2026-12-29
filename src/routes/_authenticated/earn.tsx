@@ -76,7 +76,43 @@ function Earn({ userId }: { userId: string }) {
   const [invites, setInvites] = useState(0);
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [nativeAds, setNativeAds] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
   const [, setTick] = useState(0);
+
+  // AdMob sirf native Android app mein: Earn par halka banner + marzi wala
+  // rewarded ad. Web par kuch nahi badalta.
+  useEffect(() => {
+    let cancelled = false;
+    void import("@/lib/admob").then(async (admob) => {
+      if (cancelled || !admob.isNativeAdMob()) return;
+      setNativeAds(true);
+      await admob.showAdMobBanner();
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      void import("@/lib/admob").then((admob) => admob.hideAdMobBanner()).catch(() => {});
+    };
+  }, []);
+
+  async function onWatchAd() {
+    setAdBusy(true);
+    try {
+      const admob = await import("@/lib/admob");
+      const reward = await admob.showRewardedAd();
+      if (reward) {
+        // Points server verification ke baghair credit nahi hote (nqai.ts
+        // note) — jhoota balance kabhi nahi dikhana.
+        toast.success("Ad mukammal dekha, shukriya! Test points server check ke baad milenge.");
+      } else {
+        toast.info("Ad abhi tayyar nahi, thodi der baad try karo.");
+      }
+    } catch {
+      toast.info("Ad abhi tayyar nahi, thodi der baad try karo.");
+    } finally {
+      setAdBusy(false);
+    }
+  }
   const skew = useRef(0);
 
   const load = useCallback(async () => {
@@ -249,6 +285,24 @@ function Earn({ userId }: { userId: string }) {
         <Button variant="outline" className="mt-2 w-full" onClick={() => void shareInvite()}>
           <Share2 className="mr-2 h-4 w-4" /> {t("shareInvite")}
         </Button>
+
+        {nativeAds && (
+          <div className="mt-3 rounded-xl border border-border bg-background/50 p-3">
+            <p className="text-xs text-muted-foreground">
+              Marzi ho to ek ad dekho — test points server check ke baad milenge. Paisa/coin ka
+              wada nahi hai.
+            </p>
+            <Button
+              variant="outline"
+              className="mt-2 w-full"
+              disabled={adBusy}
+              onClick={() => void onWatchAd()}
+            >
+              {adBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Ad dekho, test points lo
+            </Button>
+          </div>
+        )}
 
       </section>
 
