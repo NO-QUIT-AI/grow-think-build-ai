@@ -39,6 +39,7 @@ import { Route as AuthenticatedBolKarKaamRouteImport } from './routes/_authentic
 import { Route as AuthenticatedBusinessCardMakerRouteImport } from './routes/_authenticated/business-card-maker'
 import { Route as AuthenticatedPlayStoreAabRouteImport } from './routes/_authenticated/play-store-aab'
 import { Route as AuthenticatedDataTableRouteImport } from './routes/_authenticated/data-table'
+import { Route as AuthenticatedBossMessageRouteImport } from './routes/_authenticated/boss-message'
 import { Route as AuthenticatedByokVideoRouteImport } from './routes/_authenticated/byok-video'
 import { Route as AuthenticatedCommunityRouteImport } from './routes/_authenticated/community'
 import { Route as AuthenticatedCvRouteImport } from './routes/_authenticated/cv'
@@ -65,6 +66,7 @@ import { Route as ApiAiVisionRouteImport } from './routes/api/ai-vision'
 import { Route as ApiAutoVideoClipsRouteImport } from './routes/api/auto-video-clips'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiCvPolishRouteImport } from './routes/api/cv-polish'
+import { Route as ApiBossMessageRouteImport } from './routes/api/boss-message'
 import { Route as ApiCvStoreRouteImport } from './routes/api/cv-store'
 import { Route as ApiEditImageRouteImport } from './routes/api/edit-image'
 import { Route as ApiFalVideoRouteImport } from './routes/api/fal-video'
@@ -256,6 +258,11 @@ const AuthenticatedDataTableRoute = AuthenticatedDataTableRouteImport.update({
   path: '/data-table',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBossMessageRoute = AuthenticatedBossMessageRouteImport.update({
+  id: '/boss-message',
+  path: '/boss-message',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedByokVideoRoute = AuthenticatedByokVideoRouteImport.update({
   id: '/byok-video',
   path: '/byok-video',
@@ -395,6 +402,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
 const ApiCvPolishRoute = ApiCvPolishRouteImport.update({
   id: '/api/cv-polish',
   path: '/api/cv-polish',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBossMessageRoute = ApiBossMessageRouteImport.update({
+  id: '/api/boss-message',
+  path: '/api/boss-message',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCvStoreRoute = ApiCvStoreRouteImport.update({
@@ -629,6 +641,7 @@ export interface FileRoutesByFullPath {
   '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
   '/data-table': typeof AuthenticatedDataTableRoute
+  '/boss-message': typeof AuthenticatedBossMessageRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
@@ -655,6 +668,7 @@ export interface FileRoutesByFullPath {
   '/api/auto-video-clips': typeof ApiAutoVideoClipsRoute
   '/api/chat': typeof ApiChatRoute
   '/api/cv-polish': typeof ApiCvPolishRoute
+  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/cv-store': typeof ApiCvStoreRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/fal-video': typeof ApiFalVideoRoute
@@ -725,6 +739,7 @@ export interface FileRoutesByTo {
   '/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
   '/data-table': typeof AuthenticatedDataTableRoute
+  '/boss-message': typeof AuthenticatedBossMessageRoute
   '/byok-video': typeof AuthenticatedByokVideoRoute
   '/community': typeof AuthenticatedCommunityRoute
   '/cv': typeof AuthenticatedCvRoute
@@ -751,6 +766,7 @@ export interface FileRoutesByTo {
   '/api/auto-video-clips': typeof ApiAutoVideoClipsRoute
   '/api/chat': typeof ApiChatRoute
   '/api/cv-polish': typeof ApiCvPolishRoute
+  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/cv-store': typeof ApiCvStoreRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/fal-video': typeof ApiFalVideoRoute
@@ -823,6 +839,7 @@ export interface FileRoutesById {
   '/_authenticated/business-card-maker': typeof AuthenticatedBusinessCardMakerRoute
   '/_authenticated/play-store-aab': typeof AuthenticatedPlayStoreAabRoute
   '/_authenticated/data-table': typeof AuthenticatedDataTableRoute
+  '/_authenticated/boss-message': typeof AuthenticatedBossMessageRoute
   '/_authenticated/byok-video': typeof AuthenticatedByokVideoRoute
   '/_authenticated/community': typeof AuthenticatedCommunityRoute
   '/_authenticated/cv': typeof AuthenticatedCvRoute
@@ -849,6 +866,7 @@ export interface FileRoutesById {
   '/api/auto-video-clips': typeof ApiAutoVideoClipsRoute
   '/api/chat': typeof ApiChatRoute
   '/api/cv-polish': typeof ApiCvPolishRoute
+  '/api/boss-message': typeof ApiBossMessageRoute
   '/api/cv-store': typeof ApiCvStoreRoute
   '/api/edit-image': typeof ApiEditImageRoute
   '/api/fal-video': typeof ApiFalVideoRoute
@@ -921,6 +939,7 @@ export interface FileRouteTypes {
     | '/business-card-maker'
     | '/play-store-aab'
     | '/data-table'
+    | '/boss-message'
     | '/byok-video'
     | '/community'
     | '/cv'
@@ -947,6 +966,7 @@ export interface FileRouteTypes {
     | '/api/auto-video-clips'
     | '/api/chat'
     | '/api/cv-polish'
+    | '/api/boss-message'
     | '/api/cv-store'
     | '/api/edit-image'
     | '/api/fal-video'
@@ -1017,6 +1037,7 @@ export interface FileRouteTypes {
     | '/business-card-maker'
     | '/play-store-aab'
     | '/data-table'
+    | '/boss-message'
     | '/byok-video'
     | '/community'
     | '/cv'
@@ -1043,6 +1064,7 @@ export interface FileRouteTypes {
     | '/api/auto-video-clips'
     | '/api/chat'
     | '/api/cv-polish'
+    | '/api/boss-message'
     | '/api/cv-store'
     | '/api/edit-image'
     | '/api/fal-video'
@@ -1114,6 +1136,7 @@ export interface FileRouteTypes {
     | '/_authenticated/business-card-maker'
     | '/_authenticated/play-store-aab'
     | '/_authenticated/data-table'
+    | '/_authenticated/boss-message'
     | '/_authenticated/byok-video'
     | '/_authenticated/community'
     | '/_authenticated/cv'
@@ -1140,6 +1163,7 @@ export interface FileRouteTypes {
     | '/api/auto-video-clips'
     | '/api/chat'
     | '/api/cv-polish'
+    | '/api/boss-message'
     | '/api/cv-store'
     | '/api/edit-image'
     | '/api/fal-video'
@@ -1212,6 +1236,7 @@ export interface RootRouteChildren {
   ApiAutoVideoClipsRoute: typeof ApiAutoVideoClipsRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiCvPolishRoute: typeof ApiCvPolishRoute
+  ApiBossMessageRoute: typeof ApiBossMessageRoute
   ApiCvStoreRoute: typeof ApiCvStoreRoute
   ApiEditImageRoute: typeof ApiEditImageRoute
   ApiFalVideoRoute: typeof ApiFalVideoRoute
@@ -1458,6 +1483,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDataTableRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/boss-message': {
+      id: '/_authenticated/boss-message'
+      path: '/boss-message'
+      fullPath: '/boss-message'
+      preLoaderRoute: typeof AuthenticatedBossMessageRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/byok-video': {
       id: '/_authenticated/byok-video'
       path: '/byok-video'
@@ -1638,6 +1670,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cv-polish'
       fullPath: '/api/cv-polish'
       preLoaderRoute: typeof ApiCvPolishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/boss-message': {
+      id: '/api/boss-message'
+      path: '/api/boss-message'
+      fullPath: '/api/boss-message'
+      preLoaderRoute: typeof ApiBossMessageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cv-store': {
@@ -1957,6 +1996,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBusinessCardMakerRoute: AuthenticatedBusinessCardMakerRoute,
   AuthenticatedPlayStoreAabRoute: AuthenticatedPlayStoreAabRoute,
   AuthenticatedDataTableRoute,
+  AuthenticatedBossMessageRoute,
   AuthenticatedByokVideoRoute: AuthenticatedByokVideoRoute,
   AuthenticatedCommunityRoute: AuthenticatedCommunityRoute,
   AuthenticatedCvRoute: AuthenticatedCvRoute,
@@ -2031,6 +2071,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAutoVideoClipsRoute: ApiAutoVideoClipsRoute,
   ApiChatRoute: ApiChatRoute,
   ApiCvPolishRoute: ApiCvPolishRoute,
+  ApiBossMessageRoute: ApiBossMessageRoute,
   ApiCvStoreRoute: ApiCvStoreRoute,
   ApiEditImageRoute: ApiEditImageRoute,
   ApiFalVideoRoute: ApiFalVideoRoute,

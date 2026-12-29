@@ -5,6 +5,7 @@ export const AI_DAILY_CAPS = {
   ai_studio: 30,
   ai_website: 20,
   ai_chat: 200,
+  ai_boss_message: 30,
 } as const;
 export type AiCapKind = keyof typeof AI_DAILY_CAPS;
 export const AI_CAP_MESSAGE =
