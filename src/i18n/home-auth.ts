@@ -58,12 +58,18 @@ const en = {
   authYourName: "Your name",
   authGoogleNoAllow:
     "Google doesn't allow sign-in here. Open in Chrome or Safari, or sign in with email and password below.",
+  authNativeGoogle:
+    "Google doesn't allow sign-in inside apps. Sign in with email and password below — if your account was made with Google, press 'Forgot password?' to set a password first.",
   authEasiest: "Easiest: create an account with Google in one click.",
   authAlreadyRegistered:
     "This email is already registered. If you created the account with Google, press 'Continue with Google' below.",
   authConfirmFirst: "Please confirm your email first — a link was sent to your inbox.",
   authWrongCredentials:
     "Incorrect email or password. If you signed up with Google, press 'Continue with Google'. New here? Press 'Sign up'.",
+  authWrongCredentialsNoGoogle:
+    "Incorrect email or password. If your account was made with Google, press 'Forgot password?' to set a password, then sign in here.",
+  authAlreadyRegisteredNoGoogle:
+    "This email is already registered. If your account was made with Google, press 'Forgot password?' to set a password, then sign in here.",
   authConfirmNeeded:
     "You need to confirm your email to activate your account. Didn't get the email?",
   authResend: "Resend",
@@ -159,12 +165,18 @@ const ur: Texts = {
   authYourName: "Tumhara naam",
   authGoogleNoAllow:
     "Google yahan sign-in nahi karne deta. Chrome ya Safari mein kholo, ya neeche email aur password se sign in karo.",
+  authNativeGoogle:
+    "Google app ke andar sign-in nahi karne deta. Neeche email aur password se sign in karo — agar account Google se banaya tha to pehle 'Password bhool gaye?' daba kar password banao.",
   authEasiest: "Sab se asan: ek click mein Google se account banao.",
   authAlreadyRegistered:
     "Ye email pehle se registered hai. Agar account Google se banaya tha to neeche 'Continue with Google' dabao.",
   authConfirmFirst: "Pehle apna email confirm karo — inbox mein link bheja gaya hai.",
   authWrongCredentials:
     "Email ya password ghalat hai. Agar Google se sign up kiya tha to 'Continue with Google' dabao. Naye ho? 'Sign up' dabao.",
+  authWrongCredentialsNoGoogle:
+    "Email ya password ghalat hai. Agar account Google se banaya tha to 'Password bhool gaye?' daba kar password banao, phir yahin sign in karo.",
+  authAlreadyRegisteredNoGoogle:
+    "Ye email pehle se registered hai. Agar account Google se banaya tha to 'Password bhool gaye?' daba kar password banao, phir yahin sign in karo.",
   authConfirmNeeded: "Account active karne ke liye email confirm karna hoga. Email nahi mili?",
   authResend: "Dobara bhejein",
   authShowPassword: "Password dikhayein",
@@ -254,12 +266,18 @@ const hi: Texts = {
   authYourName: "आपका नाम",
   authGoogleNoAllow:
     "Google यहां साइन-इन नहीं करने देता। Chrome या Safari में खोलें, या नीचे ईमेल और पासवर्ड से साइन इन करें।",
+  authNativeGoogle:
+    "Google ऐप के अंदर साइन-इन नहीं करने देता। नीचे ईमेल और पासवर्ड से साइन इन करें — अगर खाता Google से बनाया था तो पहले 'पासवर्ड भूल गए?' दबाकर पासवर्ड बनाएं।",
   authEasiest: "सबसे आसान: एक क्लिक में Google से खाता बनाएं।",
   authAlreadyRegistered:
     "यह ईमेल पहले से पंजीकृत है। अगर खाता Google से बनाया था तो नीचे 'Continue with Google' दबाएं।",
   authConfirmFirst: "पहले अपना ईमेल पुष्टि करें — इनबॉक्स में लिंक भेजा गया है।",
   authWrongCredentials:
     "ईमेल या पासवर्ड गलत है। अगर Google से साइन अप किया था तो 'Continue with Google' दबाएं। नए हैं? 'Sign up' दबाएं।",
+  authWrongCredentialsNoGoogle:
+    "ईमेल या पासवर्ड गलत है। अगर खाता Google से बनाया था तो 'पासवर्ड भूल गए?' दबाकर पासवर्ड बनाएं, फिर यहीं साइन इन करें।",
+  authAlreadyRegisteredNoGoogle:
+    "यह ईमेल पहले से पंजीकृत है। अगर खाता Google से बनाया था तो 'पासवर्ड भूल गए?' दबाकर पासवर्ड बनाएं, फिर यहीं साइन इन करें।",
   authConfirmNeeded: "खाता सक्रिय करने के लिए ईमेल पुष्टि करनी होगी। ईमेल नहीं मिला?",
   authResend: "दोबारा भेजें",
   authShowPassword: "पासवर्ड दिखाएं",
@@ -351,12 +369,18 @@ const ar: Texts = {
   authYourName: "اسمك",
   authGoogleNoAllow:
     "لا يسمح Google بتسجيل الدخول هنا. افتح في Chrome أو Safari، أو سجّل الدخول بالبريد وكلمة المرور بالأسفل.",
+  authNativeGoogle:
+    "لا يسمح Google بتسجيل الدخول داخل التطبيقات. سجّل الدخول بالبريد وكلمة المرور بالأسفل — إذا أنشأت حسابك عبر Google، اضغط 'نسيت كلمة المرور؟' لتعيين كلمة مرور أولاً.",
   authEasiest: "الأسهل: أنشئ حساباً عبر Google بنقرة واحدة.",
   authAlreadyRegistered:
     "هذا البريد مسجل مسبقاً. إذا أنشأت الحساب عبر Google، اضغط 'Continue with Google' بالأسفل.",
   authConfirmFirst: "يرجى تأكيد بريدك أولاً — تم إرسال رابط إلى صندوق الوارد.",
   authWrongCredentials:
     "البريد أو كلمة المرور غير صحيحة. إذا سجلت عبر Google، اضغط 'Continue with Google'. جديد هنا؟ اضغط 'Sign up'.",
+  authWrongCredentialsNoGoogle:
+    "البريد أو كلمة المرور غير صحيحة. إذا أنشأت حسابك عبر Google، اضغط 'نسيت كلمة المرور؟' لتعيين كلمة مرور، ثم سجّل الدخول هنا.",
+  authAlreadyRegisteredNoGoogle:
+    "هذا البريد مسجل مسبقاً. إذا أنشأت حسابك عبر Google، اضغط 'نسيت كلمة المرور؟' لتعيين كلمة مرور، ثم سجّل الدخول هنا.",
   authConfirmNeeded: "تحتاج إلى تأكيد بريدك لتفعيل حسابك. لم يصلك البريد؟",
   authResend: "إعادة الإرسال",
   authShowPassword: "إظهار كلمة المرور",

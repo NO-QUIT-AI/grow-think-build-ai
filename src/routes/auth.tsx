@@ -13,7 +13,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { homeAuthTexts } from "@/i18n/home-auth";
 import { LanguageSelector } from "@/components/LanguageSelector";
-import { chromeIntentUrl, isInAppBrowser } from "@/lib/in-app-browser";
+import {
+  authBrowserKind,
+  chromeIntentUrl,
+  googleSignInBlocked,
+  type AuthBrowserKind,
+} from "@/lib/in-app-browser";
 import { classifyAuthError, isValidEmail, resetRedirectUrl } from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/auth")({
@@ -49,10 +54,24 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [needsConfirm, setNeedsConfirm] = useState(false);
-  const [inApp, setInApp] = useState(false);
+  const [browserKind, setBrowserKind] = useState<AuthBrowserKind>("browser");
 
   useEffect(() => {
-    setInApp(isInAppBrowser(navigator.userAgent));
+    let cancelled = false;
+    // Our own Capacitor app is a WebView too, but it is not WhatsApp/Instagram:
+    // ask the native bridge first so the app never gets the in-app warning.
+    import("@capacitor/core")
+      .then(({ Capacitor }) => {
+        if (!cancelled) {
+          setBrowserKind(authBrowserKind(navigator.userAgent, Capacitor.isNativePlatform()));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBrowserKind(authBrowserKind(navigator.userAgent, false));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function openInBrowser() {
@@ -78,9 +97,17 @@ function AuthPage() {
   function friendly(error: unknown): string {
     const msg = error instanceof Error ? error.message : "";
     switch (classifyAuthError(msg)) {
-      case "wrongCredentials": return tx.authWrongCredentials;
+      // In a WebView "press Continue with Google" is a dead end — point to
+      // setting a password instead (the loop in the 2026-12-30 screenshot).
+      case "wrongCredentials":
+        return googleSignInBlocked(browserKind)
+          ? tx.authWrongCredentialsNoGoogle
+          : tx.authWrongCredentials;
       case "notConfirmed": return tx.authConfirmFirst;
-      case "alreadyRegistered": return tx.authAlreadyRegistered;
+      case "alreadyRegistered":
+        return googleSignInBlocked(browserKind)
+          ? tx.authAlreadyRegisteredNoGoogle
+          : tx.authAlreadyRegistered;
       case "rateLimited": return tx.authRateLimited;
       case "weakPassword": return tx.authWeakPassword;
       case "invalidEmail": return tx.authInvalidEmail;
@@ -176,8 +203,10 @@ function AuthPage() {
   }
 
   async function google() {
-    if (inApp) {
-      toast.error(tx.authGoogleBlocked, { duration: 9000 });
+    if (googleSignInBlocked(browserKind)) {
+      toast.error(browserKind === "native-app" ? tx.authNativeGoogle : tx.authGoogleBlocked, {
+        duration: 9000,
+      });
       return;
     }
     const result = await lovable.auth.signInWithOAuth("google", {
@@ -215,7 +244,7 @@ function AuthPage() {
         <Button type="button" size="lg" className="w-full" onClick={google}>
           {t("auth_google")}
         </Button>
-        {inApp ? (
+        {browserKind === "in-app" ? (
           <div role="alert" className="mt-3 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs text-foreground">
             <p className="font-medium">{tx.authInApp}</p>
             <p className="mt-1 text-muted-foreground">
@@ -224,6 +253,13 @@ function AuthPage() {
             <div className="mt-3 flex gap-2">
               <Button type="button" size="sm" onClick={openInBrowser}>{tx.authOpenChrome}</Button>
               <Button type="button" size="sm" variant="outline" onClick={copyLink}>{tx.authCopyLink}</Button>
+            </div>
+          </div>
+        ) : browserKind === "native-app" ? (
+          <div role="alert" className="mt-3 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs text-foreground">
+            <p className="text-muted-foreground">{tx.authNativeGoogle}</p>
+            <div className="mt-3 flex gap-2">
+              <Button type="button" size="sm" onClick={() => setMode("forgot")}>{tx.authForgot}</Button>
             </div>
           </div>
         ) : (
