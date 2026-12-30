@@ -53,12 +53,32 @@ export function isBenignHealthMessage(message: unknown): boolean {
   return typeof message === "string" && /ResizeObserver loop/i.test(message);
 }
 
+/**
+ * First stack frame as "file.tsx:line:col" only — no URL query, email,
+ * token or personal data ever leaves this function. Gives the owner the
+ * wajah wali line (e.g. for "Unexpected token '{'") without a migration:
+ * it is appended to the stored message.
+ */
+export function sanitizeStackLine(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  for (const line of raw.split("\n").slice(0, 8)) {
+    const m = line.match(/([A-Za-z0-9._/-]+\.(?:tsx?|jsx?|mjs|cjs))(?:\?[^\s:)]*)?:(\d+)(?::(\d+))?/);
+    if (!m) continue;
+    const file = (m[1] ?? "").replace(/^\.?\//, "").split("/").slice(-2).join("/");
+    return `${file}:${m[2]}${m[3] ? `:${m[3]}` : ""}`.slice(0, 80);
+  }
+  return "";
+}
+
 export function parseHealthReport(body: unknown): HealthReportInput | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   const kind = HEALTH_KINDS.includes(b["kind"] as HealthKind) ? (b["kind"] as HealthKind) : "error";
-  const message = sanitizeHealthText(b["message"]);
-  if (!message || isBenignHealthMessage(message)) return null;
+  const rawMessage = sanitizeHealthText(b["message"]);
+  if (!rawMessage || isBenignHealthMessage(rawMessage)) return null;
+  const frame = sanitizeStackLine(b["stack"]);
+  const message =
+    frame && !rawMessage.includes(frame) ? `${rawMessage.slice(0, 240)} @ ${frame}` : rawMessage;
   const tool =
     sanitizeHealthText(b["tool"], MAX_TOOL).replace(/[^a-zA-Z0-9 _/-]/g, "").trim() || "app";
   return {

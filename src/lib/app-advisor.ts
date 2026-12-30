@@ -16,6 +16,8 @@ export interface AdvisorHealth {
   message: string;
   status: string;
   report_count: number;
+  route?: string;
+  last_seen_at?: string;
 }
 
 export interface AdvisorSuggestion {
@@ -38,12 +40,13 @@ export const ADVISOR_TOOLS = [
   "Video Voice Cleaner + Captions", "Video Background Changer", "Community Chat",
   "Free Call + Group Call", "Jalsa nearby chat", "Help Assistant", "Ludo Dost",
   "Order Inbox + Analytics", "Studio Edit Code", "Guest tools", "Block/Report",
+  "Data Table + Excel/CSV", "Boss ko Message Likho", "How to Learn from AI",
+  "Play Store AAB Maker", "Urdu Sunao (text-to-voice)",
 ] as const;
 
 /** Known next steps (free-first). Advisor ranks these; it does not start them. */
 const ROADMAP: Omit<AdvisorSuggestion, "score">[] = [
   { id: "call-turn-test", title: "Call ka asal 2/3-phone test + TURN", why: "Community/call hi app ki pehchan hai; mobile-to-mobile call har network par chale to user app rakhega.", priority: "high", cost: "Free tier pehle", effort: "Test + chhota setup", source: "retention", approval: "Secret sirf secure tareeqe se, Imran ki haan se" },
-  { id: "data-table-csv", title: "Data table + CSV download", why: "Dukaan wala apne orders/hisaab Excel mein nikaal sakega — roz ka kaam, app delete nahi hoga.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
   { id: "template-gallery", title: "Template Gallery (tayyar design chunno)", why: "Naya user khaali screen se ghabrata hai; tayyar dukaan/salon design chun kar foran shuru karega.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
   { id: "project-health-autofix", title: "Har project ki health + Auto-Fix button", why: "User ki website toote to app khud bataaye aur ek tap par Muse ke liye fix tayyar ho — bharosa barhega.", priority: "medium", cost: "Free", effort: "Darmiyana", source: "roadmap", approval: "Imran ki haan, phir Muse banaye + publish approval alag" },
   { id: "custom-domain-on", title: "User ka apna domain ON karo", why: "Dukaan apne naam ke domain par chale to professional lagegi; pehle 100 free hain.", priority: "medium", cost: "Pehle 100 free, card step hai", effort: "Setup + test", source: "roadmap", approval: "Earning ke baad, Imran ki alag haan (card/DNS)" },
@@ -52,26 +55,66 @@ const ROADMAP: Omit<AdvisorSuggestion, "score">[] = [
 
 const PRIORITY_SCORE = { high: 70, medium: 45, low: 20 } as const;
 
-export function buildSuggestions(health: AdvisorHealth[] = []): AdvisorSuggestion[] {
+const STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Purani report: benign noise jo fix/filter ho chuki (ResizeObserver),
+ * purane preview ki ghalti, ya 2 haftay se dobara na aane wali report.
+ * Ye asal nayi ghaltiyon ke saath gin kar mashwara ghalat nahi karti —
+ * alag "purana" suggestion mein dikhti hai.
+ */
+export function isStaleHealth(r: AdvisorHealth, now = Date.now()): boolean {
+  if (/ResizeObserver loop/i.test(r.message)) return true;
+  if (/lovable.*preview|preview.*(chunk|module)/i.test(r.message)) return true;
+  const seen = r.last_seen_at ? Date.parse(r.last_seen_at) : Number.NaN;
+  return Number.isFinite(seen) && now - seen > STALE_AFTER_MS;
+}
+
+export function buildSuggestions(health: AdvisorHealth[] = [], now = Date.now()): AdvisorSuggestion[] {
   const out: AdvisorSuggestion[] = [];
-  // 1) Open health problems first — grouped by tool, repeated = more urgent.
-  const byTool = new Map<string, { count: number; top: string }>();
+  // 1) Open health problems first — har ghalti (route + message) ki APNI
+  //    ginti. Pehle tool par group karke saari ginti pehli ghalti par
+  //    chipak jaati thi (×27 wala bug, 2026-12-30).
+  type Group = { tool: string; route: string; message: string; count: number; lastSeen: number };
+  const groups = new Map<string, Group>();
+  const stale: AdvisorHealth[] = [];
   for (const r of health) {
     if (r.status !== "open") continue;
-    const cur = byTool.get(r.tool) ?? { count: 0, top: r.message };
+    if (isStaleHealth(r, now)) { stale.push(r); continue; }
+    const route = r.route?.trim() || "";
+    const key = `${route}|${r.message.replace(/\d+/g, "#")}`;
+    const seen = r.last_seen_at ? Date.parse(r.last_seen_at) : Number.NaN;
+    const cur = groups.get(key) ?? { tool: r.tool, route, message: r.message, count: 0, lastSeen: 0 };
     cur.count += Math.max(1, r.report_count || 1);
-    byTool.set(r.tool, cur);
+    if (Number.isFinite(seen)) cur.lastSeen = Math.max(cur.lastSeen, seen);
+    groups.set(key, cur);
   }
-  for (const [tool, v] of byTool) {
+  for (const v of groups.values()) {
+    const ageHours = v.lastSeen ? Math.max(0, (now - v.lastSeen) / 3_600_000) : 999;
     out.push({
-      id: `health-${tool.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-      title: `${tool} ki ghalti theek karo (×${v.count})`,
-      why: `App khud report kar rahi hai: “${v.top.slice(0, 120)}” — user ko ye tootna nazar aata hoga, pehle ye theek ho.`,
+      id: `health-${(v.route || v.tool).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${v.message.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
+      title: v.route
+        ? `${v.route} par ghalti theek karo (×${v.count})`
+        : `${v.tool} ki ghalti theek karo (×${v.count})`,
+      why: `App khud report kar rahi hai: “${v.message.slice(0, 120)}” — user ko ye tootna nazar aata hoga, pehle ye theek ho.`,
       priority: v.count >= 5 ? "high" : "medium",
-      score: 80 + Math.min(20, v.count),
+      // Zyada dohraayi + nayi ghalti pehle; roadmap (max 70) se hamesha upar.
+      score: 80 + Math.min(20, v.count) + Math.max(0, 0.9 - ageHours / 1000),
       cost: "Free", effort: "Pehle Muse test karke wajah dhoonde",
       source: "health",
       approval: "Imran ki haan, Muse fix + khud test, publish approval alag",
+    });
+  }
+  if (stale.length) {
+    const total = stale.reduce((n, r) => n + Math.max(1, r.report_count || 1), 0);
+    out.push({
+      id: "health-stale-reports",
+      title: `Purani reports saaf karo (×${total}, ${stale.length} report)`,
+      why: `Ye purani reports hain jo fix/filter ho chuki ya 2 haftay se dobara nahi aayen (${stale.slice(0, 3).map((r) => `“${r.message.slice(0, 60)}”`).join(", ")}). Inhein band karne se asal nayi ghalti saaf nazar aayegi.`,
+      priority: "low", score: 10,
+      cost: "Free", effort: "Chhota",
+      source: "health",
+      approval: "Imran ki haan, phir Muse health page par band kare",
     });
   }
   // 2) Roadmap gaps, ranked.
@@ -87,7 +130,8 @@ const has = (q: string, words: string[]) => words.some((w) => q.includes(w));
 export function answerAdvisor(question: string, health: AdvisorHealth[] = []): AdvisorAnswer {
   const q = ` ${question.toLowerCase()} `;
   const all = buildSuggestions(health);
-  const open = health.filter((r) => r.status === "open");
+  const open = health.filter((r) => r.status === "open" && !isStaleHealth(r));
+  const staleCount = health.filter((r) => r.status === "open" && isStaleHealth(r)).length;
   const pick = (ids: string[]) => all.filter((s) => ids.includes(s.id));
   let text: string;
   let suggestions: AdvisorSuggestion[];
@@ -95,11 +139,11 @@ export function answerAdvisor(question: string, health: AdvisorHealth[] = []): A
   if (has(q, ["bug", "ghalti", "error", "toot", "health", "problem", "masla", "خرابی", "غلطی"])) {
     suggestions = all.filter((s) => s.source === "health");
     text = open.length
-      ? `Bhai, abhi ${open.length} open problem report hain. Sab se zyada dohraayi jaane wali pehle theek karni chahiye — neeche list hai. ${ADVISOR_RULE}`
+      ? `Bhai, abhi ${open.length} open problem report hain${staleCount ? `, ${staleCount} purani report alag rakhi hain` : ""}. Sab se zyada dohraayi jaane wali pehle theek karni chahiye — neeche list hai. ${ADVISOR_RULE}`
       : `Bhai, abhi koi open problem report nahi — app theek chal rahi hai. ✅ Phir agla qadam roadmap se lete hain. ${ADVISOR_RULE}`;
     if (!suggestions.length) suggestions = all.slice(0, 3);
   } else if (has(q, ["paisa", "earning", "kamai", "ads", "admob", "adsense", "پیسہ", "کمائی"])) {
-    suggestions = pick(["custom-domain-on", "invite-funnel", "data-table-csv"]);
+    suggestions = pick(["custom-domain-on", "invite-funnel", "template-gallery"]);
     text = `Bhai, earning-first rule yaad hai: pehle free cheezen jo user laayen aur roken, paisa baad mein. AdMob/AdSense review ka result aane tak kharcha zero rakho. ${ADVISOR_RULE}`;
   } else if (has(q, ["download", "user", "retention", "delete", "wapas", "ڈاؤن لوڈ"])) {
     suggestions = pick(["call-turn-test", "invite-funnel", "template-gallery"]);
@@ -111,8 +155,8 @@ export function answerAdvisor(question: string, health: AdvisorHealth[] = []): A
     suggestions = [];
     text = `Bhai, sach ye hai: core tools rakho — App Maker, Community/Call, Bol Kar Kaam Karo, Order Inbox. Duplicate/overlap wale chhupao, delete nahi: QR Shop + WhatsApp Order ek jagah, Business Card + CV ek jagah, Video tools ek group mein. Ludo sirf Friends mein rakho, home par nahi. Passport tab dikhao jab real-photo test pass ho. Is se app saaf lagegi, user confuse nahi hoga. ${ADVISOR_RULE}`;
   } else if (has(q, ["chahiye", "needed", "missing", "kami hai tool", "چاہیے"])) {
-    suggestions = pick(["data-table-csv", "template-gallery", "project-health-autofix"]);
-    text = `Bhai, mujhe ye tools chahiye jo abhi nahi hain: data table+CSV, Template Gallery, project health+Auto-Fix. Ye roz ke kaam aur customer laane ke liye hain. ${ADVISOR_RULE}`;
+    suggestions = pick(["template-gallery", "project-health-autofix", "invite-funnel"]);
+    text = `Bhai, mujhe ye tools chahiye jo abhi nahi hain: Template Gallery, project health+Auto-Fix, share/invite naapna. Data Table, Boss Message, Learn from AI aur AAB Maker ban chuke hain. Ye roz ke kaam aur customer laane ke liye hain. ${ADVISOR_RULE}`;
   } else if (has(q, ["tool", "feature", "naya", "add", "daalo", "dalo", "ٹیول", "نیا"])) {
     suggestions = all.filter((s) => s.source !== "health").slice(0, 4);
     text = `Bhai, app mein pehle se ${ADVISOR_TOOLS.length} tools hain (${ADVISOR_TOOLS.slice(0, 5).join(", ")} waghera). Naya tool wahi jo roz kaam aaye — neeche sab se faida-mand hain. ${ADVISOR_RULE}`;

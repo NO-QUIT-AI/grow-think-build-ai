@@ -6,6 +6,7 @@ import {
   isBenignHealthMessage,
   HealthRateLimiter,
   parseHealthReport,
+  sanitizeStackLine,
   sanitizeHealthText,
   sanitizeRoute,
 } from "@/lib/health-report";
@@ -54,6 +55,22 @@ describe("health-report sanitize", () => {
     assert.equal(isBenignHealthMessage("ResizeObserver loop limit exceeded"), true);
     assert.equal(isBenignHealthMessage("TypeError: x is not a function"), false);
     assert.equal(parseHealthReport({ kind: "error", tool: "app", message: "ResizeObserver loop limit exceeded", route: "/" }), null);
+  });
+
+  it("stack frame is file:line only, personal data never stored", () => {
+    const stack = [
+      "SyntaxError: Unexpected token '{' for ali@example.com",
+      "    at parse (https://noquitai.com/assets/chat-abc123.js?token=secret123:10:5)",
+      "    at run (src/lib/chat.ts:42:7)",
+    ].join("\n");
+    const frame = sanitizeStackLine(stack);
+    assert.equal(frame, "assets/chat-abc123.js:10:5");
+    const r = parseHealthReport({ kind: "error", tool: "app", message: "Unexpected token '{'", route: "/", stack });
+    assert.ok(r?.message.includes("@ assets/chat-abc123.js:10:5"));
+    assert.ok(!r?.message.includes("ali@example.com"));
+    assert.ok(!r?.message.includes("secret123"));
+    assert.equal(sanitizeStackLine("no frames here"), "");
+    assert.equal(sanitizeStackLine(undefined), "");
   });
 
   it("rate limiter allows up to limit per window", () => {

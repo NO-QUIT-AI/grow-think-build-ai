@@ -1,0 +1,36 @@
+import { describe, expect, test } from "bun:test";
+import { claimStaleBuildReload, isStaleBuildError } from "./stale-build-reload";
+
+describe("stale build reload", () => {
+  test("recognises chunk-load failures from a stale page", () => {
+    expect(isStaleBuildError("Failed to fetch dynamically imported module: https://noquitai.com/assets/cv-abc.js")).toBe(true);
+    expect(isStaleBuildError("Importing a module script failed.")).toBe(true);
+    expect(isStaleBuildError("ChunkLoadError: Loading chunk 42 failed")).toBe(true);
+  });
+  test("recognises hydration mismatch (old HTML, new JS)", () => {
+    expect(isStaleBuildError("Minified React error #418; visit https://react.dev/errors/418")).toBe(true);
+    expect(isStaleBuildError("Hydration failed because the server rendered text didn't match the client")).toBe(true);
+  });
+  test("ordinary errors are not stale-build errors", () => {
+    expect(isStaleBuildError("Unexpected token '{'")).toBe(false);
+    expect(isStaleBuildError("Save failed")).toBe(false);
+    expect(isStaleBuildError(undefined)).toBe(false);
+  });
+  test("reload is claimed once per session, never loops", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    expect(claimStaleBuildReload(storage)).toBe(true);
+    expect(claimStaleBuildReload(storage)).toBe(false);
+    expect(claimStaleBuildReload(storage)).toBe(false);
+  });
+  test("blocked storage never reloads", () => {
+    const storage = {
+      getItem: () => { throw new Error("blocked"); },
+      setItem: () => { throw new Error("blocked"); },
+    };
+    expect(claimStaleBuildReload(storage)).toBe(false);
+  });
+});

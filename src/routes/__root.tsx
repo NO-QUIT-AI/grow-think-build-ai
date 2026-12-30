@@ -23,6 +23,23 @@ import { SecuritySafeguards } from "@/components/SecuritySafeguards";
 import { supabase } from "@/integrations/supabase/client";
 import { clearPrivateCaches } from "@/lib/local-cache";
 import { reportHealth } from "@/lib/health-client";
+import { claimStaleBuildReload, isStaleBuildError } from "@/lib/stale-build-reload";
+
+/**
+ * Publish ke baad purani file wala phone: chunk na mile ya purana HTML naye
+ * JS se takraye (#418) to ek dafa khud refresh karke nayi file le lo.
+ * Session flag loop rokta hai — dobara aaye to health report jayegi.
+ */
+function reloadOnceForStaleBuild(message: string): boolean {
+  if (!isStaleBuildError(message)) return false;
+  try {
+    if (!claimStaleBuildReload(window.sessionStorage)) return false;
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
 
 function NotFoundComponent() {
   return (
@@ -50,8 +67,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    if (reloadOnceForStaleBuild(error.message || "")) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-    reportHealth("error", "app", error.message || "page failed to load");
+    reportHealth("error", "app", error.message || "page failed to load", error.stack);
   }, [error]);
 
   return (
@@ -173,22 +191,36 @@ function RootComponent() {
   useEffect(() => {
     const AD_PATHS = ["/about", "/contact", "/privacy", "/terms", "/blog"];
     const path = window.location.pathname;
-    if (AD_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
-      void initAdsConfig();
-    }
+    if (!AD_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return;
+    // Hydration ke baad thoda ruk kar: Auto Ads body mein nodes daalta hai,
+    // hydration ke beech aaye to React #418 text mismatch report hota hai.
+    const timer = window.setTimeout(() => void initAdsConfig(), 1500);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Error telemetry: client errors owner ko auto-report hote hain (fire-and-forget,
   // sirf sanitized message/stack — koi PII nahi). App ko kabhi block nahi karta.
   useEffect(() => {
-    const onError = (e: ErrorEvent) => reportHealth("error", "app", e.message || "window error");
-    const onRejection = (e: PromiseRejectionEvent) =>
-      reportHealth("unhandled_rejection", "app", e.reason instanceof Error ? e.reason.message : String(e.reason));
+    const onError = (e: ErrorEvent) => {
+      if (reloadOnceForStaleBuild(e.message || "")) return;
+      reportHealth("error", "app", e.message || "window error", e.error instanceof Error ? e.error.stack : undefined);
+    };
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const message = e.reason instanceof Error ? e.reason.message : String(e.reason);
+      if (reloadOnceForStaleBuild(message)) return;
+      reportHealth("unhandled_rejection", "app", message, e.reason instanceof Error ? e.reason.stack : undefined);
+    };
+    const onPreloadError = (e: Event) => {
+      // Vite chunk preload fail = stale build; ek refresh nayi file laayega.
+      if (reloadOnceForStaleBuild("Failed to fetch dynamically imported module")) e.preventDefault();
+    };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
+    window.addEventListener("vite:preloadError", onPreloadError);
     return () => {
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
+      window.removeEventListener("vite:preloadError", onPreloadError);
     };
   }, []);
 

@@ -28,7 +28,7 @@ describe("app advisor", () => {
   test("earning question keeps earning-first, no spend suggestion", () => {
     const a = answerAdvisor("paisa kab aayega, earning ka mashwara do", []);
     expect(a.text).toContain("earning-first");
-    expect(a.suggestions.map((s) => s.id)).toContain("data-table-csv");
+    expect(a.suggestions.map((s) => s.id)).not.toContain("data-table-csv");
   });
   test("tool question does not re-suggest existing tools", () => {
     const a = answerAdvisor("naya tool add karen?", []);
@@ -44,3 +44,39 @@ describe("app advisor", () => {
 // fazool/needed distinct
 import { answerAdvisor as aa } from "./app-advisor";
 describe("fazool",()=>{test("honest",()=>{expect(aa("kaun se tools fazool hain jo nahi hone chahiye").text).toContain("core tools rakho")});test("needed",()=>{expect(aa("tumhein kya tools chahiye").text).toContain("chahiye")})});
+
+describe("advisor sahi ginti (2026-12-30 wala ×27 bug)", () => {
+  const now = Date.parse("2026-12-30T12:00:00+04:00");
+  // Health page ka asal scene: 11 open, kul 27 occurrences.
+  const scene = [
+    { tool: "app", route: "/", message: "Unexpected token '{'", status: "open", report_count: 1, last_seen_at: "2026-12-30T04:42:00+04:00" },
+    { tool: "app", route: "/auth", message: "Minified React error #418", status: "open", report_count: 5, last_seen_at: "2026-12-29T20:09:00+04:00" },
+    { tool: "app", route: "/", message: "ResizeObserver loop completed with undelivered notifications.", status: "open", report_count: 13, last_seen_at: "2026-12-27T12:10:00+04:00" },
+    ...["/bol-kar-kaam", "/about-project", "/invoice-maker", "/cv", "/whatsapp-order-maker"].map((route) => ({
+      tool: "app", route, message: "Failed to fetch dynamically imported module", status: "open", report_count: 1, last_seen_at: "2026-12-27T10:12:00+04:00",
+    })),
+    { tool: "app", route: "/terms", message: "Minified React error #418", status: "open", report_count: 1, last_seen_at: "2026-12-23T10:00:00+04:00" },
+    { tool: "app", route: "/", message: "Failed to fetch dynamically imported module (lovable preview)", status: "open", report_count: 1, last_seen_at: "2026-12-20T10:00:00+04:00" },
+    { tool: "app", route: "/", message: "Importing a module script failed (lovable preview)", status: "open", report_count: 1, last_seen_at: "2026-12-20T11:00:00+04:00" },
+  ];
+  test("har ghalti ki apni ginti — koi ×27 nahi, sab se zyada wali pehle", () => {
+    const s = buildSuggestions(scene, now);
+    expect(s.some((x) => x.title.includes("×27"))).toBe(false);
+    expect(s[0]?.title).toContain("/auth");
+    expect(s[0]?.title).toContain("×5");
+    const token = s.find((x) => x.why.includes("Unexpected token"));
+    expect(token?.title).toContain("×1");
+  });
+  test("purani reports alag, nayi ghaltiyon mein nahi ginti", () => {
+    const s = buildSuggestions(scene, now);
+    const stale = s.find((x) => x.id === "health-stale-reports");
+    expect(stale?.title).toContain("×15"); // ResizeObserver 13 + preview 2
+    expect(s.filter((x) => x.source === "health" && x.id !== "health-stale-reports")
+      .some((x) => x.why.includes("ResizeObserver"))).toBe(false);
+  });
+  test("Data Table ban chuka — dobara suggestion nahi", () => {
+    const s = buildSuggestions([], now);
+    expect(s.some((x) => /data table/i.test(x.title))).toBe(false);
+    expect(answerAdvisor("tumhein kya tools chahiye", []).text).toContain("ban chuke hain");
+  });
+});

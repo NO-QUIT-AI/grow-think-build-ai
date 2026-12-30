@@ -9,7 +9,7 @@ const seen = new Set<string>();
 let sent = 0;
 const MAX_PER_SESSION = 5;
 
-export function reportHealth(kind: HealthKind, tool: string, message: string): void {
+export function reportHealth(kind: HealthKind, tool: string, message: string, stack?: string): void {
   try {
     if (typeof window === "undefined" || sent >= MAX_PER_SESSION || isBenignHealthMessage(message)) return;
     const key = `${kind}|${tool}|${message.slice(0, 120)}`;
@@ -20,7 +20,7 @@ export function reportHealth(kind: HealthKind, tool: string, message: string): v
       method: "POST",
       headers: { "content-type": "application/json" },
       keepalive: true,
-      body: JSON.stringify({ kind, tool, message, route: window.location.pathname }),
+      body: JSON.stringify({ kind, tool, message, stack: stack?.slice(0, 2000), route: window.location.pathname }),
     }).catch(() => {});
   } catch {
     /* health reporting must never break the app */
