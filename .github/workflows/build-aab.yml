@@ -61,10 +61,44 @@ jobs:
           NQAI_KEYSTORE_BASE64: ${{ secrets.NQAI_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$NQAI_KEYSTORE_BASE64" ]; then
-            echo "$NQAI_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-key.jks"
-            echo "NQAI_KEYSTORE=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import base64, binascii, os, re, sys
+          raw = os.environ.get("NQAI_KEYSTORE_BASE64", "")
+          raw = raw.strip().strip('"').strip("'")
+          raw = raw.replace("\n", "").replace("\r", "")
+          raw = re.sub(r"^data:[^,]*;base64,", "", raw, flags=re.I)
+          raw = re.sub(r"-----BEGIN [^-]+-----", "", raw)
+          raw = re.sub(r"-----END [^-]+-----", "", raw)
+          def decode(value):
+            cleaned = re.sub(r"[^A-Za-z0-9+/_-]", "", value)
+            cleaned = cleaned.replace("-", "+").replace("_", "/").rstrip("=")
+            if not cleaned:
+              sys.exit("::error::NQAI_KEYSTORE_BASE64 is empty after cleanup")
+            cleaned += "=" * (-len(cleaned) % 4)
+            try:
+              return base64.b64decode(cleaned, validate=True)
+            except binascii.Error as exc:
+              sys.exit(f"::error::NQAI_KEYSTORE_BASE64 is not valid base64: {exc}")
+          data = decode(raw)
+          for _ in range(2):
+            try:
+              text = data.decode("ascii").strip()
+            except UnicodeDecodeError:
+              break
+            if not re.fullmatch(r"[A-Za-z0-9+/_=\s]+", text):
+              break
+            print("Decoded value is itself base64; decoding again")
+            data = decode(text)
+          if not data:
+            sys.exit("::error::Decoded keystore is empty")
+          path = os.path.join(os.environ["RUNNER_TEMP"], "upload-key.jks")
+          with open(path, "wb") as fh:
+            fh.write(data)
+          print(f"Wrote {path} ({len(data)} bytes)")
+          PY
+          echo "NQAI_KEYSTORE=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::NQAI_KEYSTORE_BASE64 secret is not set; building an unsigned AAB."
+          echo "::warning::NQAI_KEYSTORE_BASE64 secret is not set; building an unsigned AAB."
           fi
 
       - name: Build release bundle
