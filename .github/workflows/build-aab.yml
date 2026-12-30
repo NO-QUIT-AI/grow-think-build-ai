@@ -91,6 +91,8 @@ jobs:
             data = decode(text)
           if not data:
             sys.exit("::error::Decoded keystore is empty")
+          if len(data) < 512 or not (data.startswith(bytes([0xFE, 0xED, 0xFE, 0xED])) or data[0] == 0x30):
+            sys.exit(f"::error::Decoded keystore is {len(data)} bytes and is not a JKS/PKCS12 keystore. Set NQAI_KEYSTORE_BASE64 to the base64 of the upload-key.jks file itself (e.g. base64 -w0 upload-key.jks), not a password, fingerprint or file name.")
           path = os.path.join(os.environ["RUNNER_TEMP"], "upload-key.jks")
           with open(path, "wb") as fh:
             fh.write(data)
