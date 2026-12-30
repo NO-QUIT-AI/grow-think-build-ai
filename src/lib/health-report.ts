@@ -54,6 +54,22 @@ export function isBenignHealthMessage(message: unknown): boolean {
 }
 
 /**
+ * Bare "Script error." with no filename/stack = browser-masked
+ * cross-origin error (CDN/ad script): no cause, file or line can ever
+ * be recovered from it, so reporting it only fills health with an
+ * unactionable row (background-remover x1, 2026-12-30). Our own CDN
+ * scripts load with crossOrigin="anonymous" so their real errors
+ * arrive with a message and still report normally.
+ */
+export function isMaskedCrossOriginError(message: unknown, filename?: unknown): boolean {
+  return (
+    typeof message === "string" &&
+    /^script error\.?$/i.test(message.trim()) &&
+    !(typeof filename === "string" && filename.trim())
+  );
+}
+
+/**
  * First stack frame as "file.tsx:line:col" only — no URL query, email,
  * token or personal data ever leaves this function. Gives the owner the
  * wajah wali line (e.g. for "Unexpected token '{'") without a migration:

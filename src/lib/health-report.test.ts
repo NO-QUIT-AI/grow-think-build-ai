@@ -5,6 +5,7 @@ import {
   claimHealthReport,
   healthFingerprint,
   isBenignHealthMessage,
+  isMaskedCrossOriginError,
   HealthRateLimiter,
   parseHealthReport,
   sanitizeStackLine,
@@ -56,6 +57,13 @@ describe("health-report sanitize", () => {
     assert.equal(isBenignHealthMessage("ResizeObserver loop limit exceeded"), true);
     assert.equal(isBenignHealthMessage("TypeError: x is not a function"), false);
     assert.equal(parseHealthReport({ kind: "error", tool: "app", message: "ResizeObserver loop limit exceeded", route: "/" }), null);
+  });
+
+  it("bare Script error. without filename is masked cross-origin noise", () => {
+    assert.equal(isMaskedCrossOriginError("Script error.", ""), true);
+    assert.equal(isMaskedCrossOriginError("Script error"), true);
+    assert.equal(isMaskedCrossOriginError("Script error.", "https://cdn.jsdelivr.net/ort.js"), false);
+    assert.equal(isMaskedCrossOriginError("TypeError: boom", ""), false);
   });
 
   it("stack frame is file:line only, personal data never stored", () => {

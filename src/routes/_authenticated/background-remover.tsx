@@ -371,11 +371,12 @@ function BackgroundRemoverPage() {
       if (runRef.current !== run) return;
       setCutout(result);
       setStatus("done");
-    } catch {
+    } catch (error) {
       if (runRef.current !== run) return;
       setStatus("error");
       const percent = modelPercentRef.current;
-      reportHealth("tool_failure", "background-remover", "tool failed"); toast.error(percent !== null && percent < 100 ? text.modelFailed : text.tryAnotherPhoto);
+      // Wajah wali line: sirf "tool failed" se cause kabhi nahi milta tha.
+      reportHealth("tool_failure", "background-remover", error instanceof Error ? error.message : "tool failed", error instanceof Error ? error.stack : undefined); toast.error(percent !== null && percent < 100 ? text.modelFailed : text.tryAnotherPhoto);
     } finally {
       if (runRef.current === run) updateModelPercent(null);
     }

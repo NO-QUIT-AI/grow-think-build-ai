@@ -23,6 +23,7 @@ import { SecuritySafeguards } from "@/components/SecuritySafeguards";
 import { supabase } from "@/integrations/supabase/client";
 import { clearPrivateCaches } from "@/lib/local-cache";
 import { reportHealth } from "@/lib/health-client";
+import { isMaskedCrossOriginError } from "@/lib/health-report";
 import { claimStaleBuildReload, isStaleBuildError } from "@/lib/stale-build-reload";
 
 /**
@@ -202,6 +203,7 @@ function RootComponent() {
   // sirf sanitized message/stack — koi PII nahi). App ko kabhi block nahi karta.
   useEffect(() => {
     const onError = (e: ErrorEvent) => {
+      if (isMaskedCrossOriginError(e.message, e.filename)) return;
       if (reloadOnceForStaleBuild(e.message || "")) return;
       reportHealth("error", "app", e.message || "window error", e.error instanceof Error ? e.error.stack : undefined);
     };

@@ -55,6 +55,10 @@ function loadOrt(): Promise<Ort> {
     const script = document.createElement("script");
     script.src = `${ORT_CDN}ort.wasm.min.js`;
     script.async = true;
+    // CORS mode: warna cross-origin script ki har ghalti browser
+    // "Script error." bana kar chhupa deta hai (health x1, wajah gayab).
+    // jsDelivr ACAO:* deta hai, asal message/stack ab nazar aayega.
+    script.crossOrigin = "anonymous";
     script.onload = () => {
       if (!window.ort) {
         reject(new Error("ort missing after load"));
