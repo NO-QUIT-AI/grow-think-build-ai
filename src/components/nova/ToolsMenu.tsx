@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Camera, ChevronRight, LayoutTemplate, FileText, Flashlight, Globe, Hammer, History, ImageIcon, Instagram,
-  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines, MonitorPlay, Inbox, Dices, PackageCheck, Table2, MessageSquareText, GraduationCap,
+  Link2, MessageCircle, Mic, ReceiptText, IdCard, Eraser, Music, Phone, Plus, QrCode, Radio, Search, FileSearch, Clapperboard, Radar, ShieldCheck, Github, Palette, AudioLines, MonitorPlay, Inbox, Dices, PackageCheck, Table2, MessageSquareText, GraduationCap, Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -43,6 +43,7 @@ const TOOLS: Tool[] = [
   { id: "boss-message", icon: MessageSquareText, section: "daily" },
   { id: "learn-from-ai", icon: GraduationCap, section: "daily" },
   { id: "bol-kar-kaam", icon: Mic, section: "daily" },
+  { id: "urdu-sunao", icon: Volume2, section: "daily" },
   { id: "logo-maker", icon: Palette, section: "daily" },
   { id: "video-voice-cleaner", icon: AudioLines, section: "daily" },
   { id: "video-background-changer", icon: MonitorPlay, section: "daily" },
@@ -126,6 +127,7 @@ export function ToolsMenu({ onNewChat, onClose, history }: { onNewChat: () => vo
       case "boss-message": onClose(); void navigate({ to: "/boss-message" }); return;
       case "learn-from-ai": onClose(); void navigate({ to: "/learn-from-ai" }); return;
       case "bol-kar-kaam": onClose(); void navigate({ to: "/bol-kar-kaam" }); return;
+      case "urdu-sunao": onClose(); void navigate({ to: "/urdu-sunao" }); return;
       case "logo-maker": onClose(); void navigate({ to: "/logo-maker" }); return;
       case "video-voice-cleaner": onClose(); void navigate({ to: "/video-voice-cleaner" }); return;
       case "video-background-changer": onClose(); void navigate({ to: "/video-background-changer" }); return;

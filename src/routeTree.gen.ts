@@ -57,6 +57,7 @@ import { Route as AuthenticatedSecurityCenterRouteImport } from './routes/_authe
 import { Route as AuthenticatedSiteInboxRouteImport } from './routes/_authenticated/site-inbox'
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedTemplateStudioRouteImport } from './routes/_authenticated/template-studio'
+import { Route as AuthenticatedUrduSunaoRouteImport } from './routes/_authenticated/urdu-sunao'
 import { Route as AuthenticatedVideoBackgroundChangerRouteImport } from './routes/_authenticated/video-background-changer'
 import { Route as AuthenticatedVideoVoiceCleanerRouteImport } from './routes/_authenticated/video-voice-cleaner'
 import { Route as AuthenticatedWebsiteMakerRouteImport } from './routes/_authenticated/website-maker'
@@ -84,6 +85,7 @@ import { Route as ApiRunwayVideoRouteImport } from './routes/api/runway-video'
 import { Route as ApiScoutRouteImport } from './routes/api/scout'
 import { Route as ApiStudioRouteImport } from './routes/api/studio'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
+import { Route as ApiUrduSunaoRouteImport } from './routes/api/urdu-sunao'
 import { Route as ApiVaultRouteImport } from './routes/api/vault'
 import { Route as ApiViralVideoRouteImport } from './routes/api/viral-video'
 import { Route as ApiVoiceAgentTokenRouteImport } from './routes/api/voice-agent-token'
@@ -360,6 +362,11 @@ const AuthenticatedTemplateStudioRoute =
     path: '/template-studio',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedUrduSunaoRoute = AuthenticatedUrduSunaoRouteImport.update({
+  id: '/urdu-sunao',
+  path: '/urdu-sunao',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedVideoBackgroundChangerRoute =
   AuthenticatedVideoBackgroundChangerRouteImport.update({
     id: '/video-background-changer',
@@ -497,6 +504,11 @@ const ApiStudioRoute = ApiStudioRouteImport.update({
 const ApiTtsRoute = ApiTtsRouteImport.update({
   id: '/api/tts',
   path: '/api/tts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUrduSunaoRoute = ApiUrduSunaoRouteImport.update({
+  id: '/api/urdu-sunao',
+  path: '/api/urdu-sunao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVaultRoute = ApiVaultRouteImport.update({
@@ -674,6 +686,7 @@ export interface FileRoutesByFullPath {
   '/site-inbox': typeof AuthenticatedSiteInboxRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/urdu-sunao': typeof AuthenticatedUrduSunaoRoute
   '/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
   '/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
@@ -701,6 +714,7 @@ export interface FileRoutesByFullPath {
   '/api/scout': typeof ApiScoutRoute
   '/api/studio': typeof ApiStudioRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/urdu-sunao': typeof ApiUrduSunaoRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/viral-video': typeof ApiViralVideoRoute
   '/api/voice-agent-token': typeof ApiVoiceAgentTokenRoute
@@ -774,6 +788,7 @@ export interface FileRoutesByTo {
   '/site-inbox': typeof AuthenticatedSiteInboxRoute
   '/studio': typeof AuthenticatedStudioRoute
   '/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/urdu-sunao': typeof AuthenticatedUrduSunaoRoute
   '/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
   '/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/website-maker': typeof AuthenticatedWebsiteMakerRoute
@@ -801,6 +816,7 @@ export interface FileRoutesByTo {
   '/api/scout': typeof ApiScoutRoute
   '/api/studio': typeof ApiStudioRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/urdu-sunao': typeof ApiUrduSunaoRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/viral-video': typeof ApiViralVideoRoute
   '/api/voice-agent-token': typeof ApiVoiceAgentTokenRoute
@@ -876,6 +892,7 @@ export interface FileRoutesById {
   '/_authenticated/site-inbox': typeof AuthenticatedSiteInboxRoute
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/template-studio': typeof AuthenticatedTemplateStudioRoute
+  '/_authenticated/urdu-sunao': typeof AuthenticatedUrduSunaoRoute
   '/_authenticated/video-background-changer': typeof AuthenticatedVideoBackgroundChangerRoute
   '/_authenticated/video-voice-cleaner': typeof AuthenticatedVideoVoiceCleanerRoute
   '/_authenticated/website-maker': typeof AuthenticatedWebsiteMakerRoute
@@ -903,6 +920,7 @@ export interface FileRoutesById {
   '/api/scout': typeof ApiScoutRoute
   '/api/studio': typeof ApiStudioRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/urdu-sunao': typeof ApiUrduSunaoRoute
   '/api/vault': typeof ApiVaultRoute
   '/api/viral-video': typeof ApiViralVideoRoute
   '/api/voice-agent-token': typeof ApiVoiceAgentTokenRoute
@@ -978,6 +996,7 @@ export interface FileRouteTypes {
     | '/site-inbox'
     | '/studio'
     | '/template-studio'
+    | '/urdu-sunao'
     | '/video-background-changer'
     | '/video-voice-cleaner'
     | '/website-maker'
@@ -1005,6 +1024,7 @@ export interface FileRouteTypes {
     | '/api/scout'
     | '/api/studio'
     | '/api/tts'
+    | '/api/urdu-sunao'
     | '/api/vault'
     | '/api/viral-video'
     | '/api/voice-agent-token'
@@ -1078,6 +1098,7 @@ export interface FileRouteTypes {
     | '/site-inbox'
     | '/studio'
     | '/template-studio'
+    | '/urdu-sunao'
     | '/video-background-changer'
     | '/video-voice-cleaner'
     | '/website-maker'
@@ -1105,6 +1126,7 @@ export interface FileRouteTypes {
     | '/api/scout'
     | '/api/studio'
     | '/api/tts'
+    | '/api/urdu-sunao'
     | '/api/vault'
     | '/api/viral-video'
     | '/api/voice-agent-token'
@@ -1179,6 +1201,7 @@ export interface FileRouteTypes {
     | '/_authenticated/site-inbox'
     | '/_authenticated/studio'
     | '/_authenticated/template-studio'
+    | '/_authenticated/urdu-sunao'
     | '/_authenticated/video-background-changer'
     | '/_authenticated/video-voice-cleaner'
     | '/_authenticated/website-maker'
@@ -1206,6 +1229,7 @@ export interface FileRouteTypes {
     | '/api/scout'
     | '/api/studio'
     | '/api/tts'
+    | '/api/urdu-sunao'
     | '/api/vault'
     | '/api/viral-video'
     | '/api/voice-agent-token'
@@ -1280,6 +1304,7 @@ export interface RootRouteChildren {
   ApiScoutRoute: typeof ApiScoutRoute
   ApiStudioRoute: typeof ApiStudioRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiUrduSunaoRoute: typeof ApiUrduSunaoRoute
   ApiVaultRoute: typeof ApiVaultRoute
   ApiViralVideoRoute: typeof ApiViralVideoRoute
   ApiVoiceAgentTokenRoute: typeof ApiVoiceAgentTokenRoute
@@ -1637,6 +1662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTemplateStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/urdu-sunao': {
+      id: '/_authenticated/urdu-sunao'
+      path: '/urdu-sunao'
+      fullPath: '/urdu-sunao'
+      preLoaderRoute: typeof AuthenticatedUrduSunaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/video-background-changer': {
       id: '/_authenticated/video-background-changer'
       path: '/video-background-changer'
@@ -1824,6 +1856,13 @@ declare module '@tanstack/react-router' {
       path: '/api/tts'
       fullPath: '/api/tts'
       preLoaderRoute: typeof ApiTtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/urdu-sunao': {
+      id: '/api/urdu-sunao'
+      path: '/api/urdu-sunao'
+      fullPath: '/api/urdu-sunao'
+      preLoaderRoute: typeof ApiUrduSunaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/vault': {
@@ -2022,6 +2061,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSiteInboxRoute: typeof AuthenticatedSiteInboxRoute
   AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedTemplateStudioRoute: typeof AuthenticatedTemplateStudioRoute
+  AuthenticatedUrduSunaoRoute: typeof AuthenticatedUrduSunaoRoute
   AuthenticatedVideoBackgroundChangerRoute: typeof AuthenticatedVideoBackgroundChangerRoute
   AuthenticatedVideoVoiceCleanerRoute: typeof AuthenticatedVideoVoiceCleanerRoute
   AuthenticatedWebsiteMakerRoute: typeof AuthenticatedWebsiteMakerRoute
@@ -2059,6 +2099,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSiteInboxRoute: AuthenticatedSiteInboxRoute,
   AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedTemplateStudioRoute: AuthenticatedTemplateStudioRoute,
+  AuthenticatedUrduSunaoRoute: AuthenticatedUrduSunaoRoute,
   AuthenticatedVideoBackgroundChangerRoute:
     AuthenticatedVideoBackgroundChangerRoute,
   AuthenticatedVideoVoiceCleanerRoute: AuthenticatedVideoVoiceCleanerRoute,
@@ -2134,6 +2175,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiScoutRoute: ApiScoutRoute,
   ApiStudioRoute: ApiStudioRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiUrduSunaoRoute: ApiUrduSunaoRoute,
   ApiVaultRoute: ApiVaultRoute,
   ApiViralVideoRoute: ApiViralVideoRoute,
   ApiVoiceAgentTokenRoute: ApiVoiceAgentTokenRoute,
