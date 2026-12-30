@@ -11,8 +11,13 @@ describe("stale build reload", () => {
     expect(isStaleBuildError("Minified React error #418; visit https://react.dev/errors/418")).toBe(true);
     expect(isStaleBuildError("Hydration failed because the server rendered text didn't match the client")).toBe(true);
   });
+  test("bare Unexpected token = purana chunk, JSON/HTML body script ban gayi", () => {
+    expect(isStaleBuildError("Unexpected token '{'")).toBe(true);
+    expect(isStaleBuildError("Unexpected token '<'")).toBe(true);
+    // Asli JSON.parse bug reload se nahi chhupna chahiye.
+    expect(isStaleBuildError("Unexpected token '{', \"{...}\" is not valid JSON")).toBe(false);
+  });
   test("ordinary errors are not stale-build errors", () => {
-    expect(isStaleBuildError("Unexpected token '{'")).toBe(false);
     expect(isStaleBuildError("Save failed")).toBe(false);
     expect(isStaleBuildError(undefined)).toBe(false);
   });

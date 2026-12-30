@@ -1,4 +1,4 @@
-import { isBenignHealthMessage, type HealthKind } from "@/lib/health-report";
+import { claimHealthReport, healthFingerprint, isBenignHealthMessage, type HealthKind } from "@/lib/health-report";
 
 /**
  * Fire-and-forget self-health reporting from the browser.
@@ -15,12 +15,17 @@ export function reportHealth(kind: HealthKind, tool: string, message: string, st
     const key = `${kind}|${tool}|${message.slice(0, 120)}`;
     if (seen.has(key)) return;
     seen.add(key);
+    // Reload/page-load par dobara report count phulata tha (×75 wala scene):
+    // ek browser, ek ghalti, 24 ghantay mein sirf ek report.
+    const route = window.location.pathname;
+    const fingerprint = healthFingerprint({ kind, tool, message, route });
+    if (!claimHealthReport(window.localStorage, fingerprint)) return;
     sent += 1;
     void fetch("/api/public/health-report", {
       method: "POST",
       headers: { "content-type": "application/json" },
       keepalive: true,
-      body: JSON.stringify({ kind, tool, message, stack: stack?.slice(0, 2000), route: window.location.pathname }),
+      body: JSON.stringify({ kind, tool, message, stack: stack?.slice(0, 2000), route }),
     }).catch(() => {});
   } catch {
     /* health reporting must never break the app */

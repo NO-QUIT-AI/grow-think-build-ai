@@ -55,11 +55,16 @@ const ROADMAP: Omit<AdvisorSuggestion, "score">[] = [
 
 const PRIORITY_SCORE = { high: 70, medium: 45, low: 20 } as const;
 
-const STALE_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
+// 12 ghantay se dobara na aane wali ghalti top par nahi rakho: fix publish
+// ho chuka ho to report open rehti hai aur Advisor wahi purani ghalti roz
+// ginata rehta tha (Imran, 2026-12-30: "already theek kar di hain, next
+// batao"). Aisi report "purani — shayad theek ho gayi, verify karke band
+// karo" group mein jaati hai; dobara aaye to khud wapas top par aa jayegi.
+const STALE_AFTER_MS = 12 * 60 * 60 * 1000;
 
 /**
  * Purani report: benign noise jo fix/filter ho chuki (ResizeObserver),
- * purane preview ki ghalti, ya 2 haftay se dobara na aane wali report.
+ * purane preview ki ghalti, ya 12 ghantay se dobara na aane wali report.
  * Ye asal nayi ghaltiyon ke saath gin kar mashwara ghalat nahi karti —
  * alag "purana" suggestion mein dikhti hai.
  */
@@ -96,7 +101,7 @@ export function buildSuggestions(health: AdvisorHealth[] = [], now = Date.now())
       title: v.route
         ? `${v.route} par ghalti theek karo (×${v.count})`
         : `${v.tool} ki ghalti theek karo (×${v.count})`,
-      why: `App khud report kar rahi hai: “${v.message.slice(0, 120)}” — user ko ye tootna nazar aata hoga, pehle ye theek ho.`,
+      why: `App khud report kar rahi hai: “${v.message.slice(0, 120)}”${v.lastSeen ? ` — aakhri dafa ${new Date(v.lastSeen).toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}. User ko ye tootna nazar aata hoga, pehle ye theek ho.`,
       priority: v.count >= 5 ? "high" : "medium",
       // Zyada dohraayi + nayi ghalti pehle; roadmap (max 70) se hamesha upar.
       score: 80 + Math.min(20, v.count) + Math.max(0, 0.9 - ageHours / 1000),
@@ -109,8 +114,8 @@ export function buildSuggestions(health: AdvisorHealth[] = [], now = Date.now())
     const total = stale.reduce((n, r) => n + Math.max(1, r.report_count || 1), 0);
     out.push({
       id: "health-stale-reports",
-      title: `Purani reports saaf karo (×${total}, ${stale.length} report)`,
-      why: `Ye purani reports hain jo fix/filter ho chuki ya 2 haftay se dobara nahi aayen (${stale.slice(0, 3).map((r) => `“${r.message.slice(0, 60)}”`).join(", ")}). Inhein band karne se asal nayi ghalti saaf nazar aayegi.`,
+      title: `Purani reports verify karke band karo (×${total}, ${stale.length} report)`,
+      why: `Ye reports fix/filter ho chuki hain ya 12 ghantay se dobara nahi aayen — shayad theek ho gayi hain (${stale.slice(0, 3).map((r) => `“${r.message.slice(0, 60)}”`).join(", ")}). Inhein band karne se asal nayi ghalti saaf nazar aayegi.`,
       priority: "low", score: 10,
       cost: "Free", effort: "Chhota",
       source: "health",

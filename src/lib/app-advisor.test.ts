@@ -59,18 +59,33 @@ describe("advisor sahi ginti (2026-12-30 wala ×27 bug)", () => {
     { tool: "app", route: "/", message: "Failed to fetch dynamically imported module (lovable preview)", status: "open", report_count: 1, last_seen_at: "2026-12-20T10:00:00+04:00" },
     { tool: "app", route: "/", message: "Importing a module script failed (lovable preview)", status: "open", report_count: 1, last_seen_at: "2026-12-20T11:00:00+04:00" },
   ];
-  test("har ghalti ki apni ginti — koi ×27 nahi, sab se zyada wali pehle", () => {
+  test("har ghalti ki apni ginti — koi ×27 nahi, taaza ghalti pehle", () => {
     const s = buildSuggestions(scene, now);
     expect(s.some((x) => x.title.includes("×27"))).toBe(false);
-    expect(s[0]?.title).toContain("/auth");
-    expect(s[0]?.title).toContain("×5");
     const token = s.find((x) => x.why.includes("Unexpected token"));
     expect(token?.title).toContain("×1");
+    expect(token?.why).toContain("aakhri dafa");
+    // /auth #418 kal raat aayi thi, 12 ghantay se dobara nahi — top par nahi.
+    expect(s[0]?.title).not.toContain("/auth");
+  });
+  test("×75 wala scene: taaza dohraayi top par, purani fix-shuda neeche", () => {
+    const evening = Date.parse("2026-12-30T18:28:00+04:00");
+    const s = buildSuggestions([
+      { tool: "app", route: "/", message: "Unexpected token '{'", status: "open", report_count: 75, last_seen_at: "2026-12-30T18:20:00+04:00" },
+      { tool: "app", route: "/auth", message: "Minified React error #418", status: "open", report_count: 5, last_seen_at: "2026-12-29T20:09:00+04:00" },
+      { tool: "app", route: "/background-remover", message: "Script error.", status: "open", report_count: 1, last_seen_at: "2026-12-30T17:00:00+04:00" },
+    ], evening);
+    expect(s[0]?.title).toContain("×75");
+    const stale = s.find((x) => x.id === "health-stale-reports");
+    expect(stale?.title).toContain("×5");
+    expect(stale?.why).toContain("shayad theek ho gayi");
+    // Next advice purani ghalti nahi: top 3 mein /auth nahi.
+    expect(s.slice(0, 3).some((x) => x.title.includes("/auth"))).toBe(false);
   });
   test("purani reports alag, nayi ghaltiyon mein nahi ginti", () => {
     const s = buildSuggestions(scene, now);
     const stale = s.find((x) => x.id === "health-stale-reports");
-    expect(stale?.title).toContain("×15"); // ResizeObserver 13 + preview 2
+    expect(stale?.title).toContain("×26"); // ResizeObserver 13 + chunk 5 + preview 2 + /auth 5 + /terms 1 (12h se dobara nahi)
     expect(s.filter((x) => x.source === "health" && x.id !== "health-stale-reports")
       .some((x) => x.why.includes("ResizeObserver"))).toBe(false);
   });

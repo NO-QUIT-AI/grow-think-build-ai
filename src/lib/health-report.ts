@@ -124,3 +124,32 @@ export class HealthRateLimiter {
     return true;
   }
 }
+
+export interface HealthDedupeStorage {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+}
+
+/**
+ * Ek browser se ek hi ghalti 24 ghantay mein ek dafa report ho.
+ * Pehle dedupe sirf in-memory tha: har page load/reload dobara report
+ * bhejta tha, is liye ek hi purane tab ki ghalti count mein ×75 ban gayi
+ * (2026-12-30). Count ab takreeban alag browsers/din ginay ga, loads nahi.
+ * Storage blocked ho to true (report jaye, in-memory dedupe phir bhi hai).
+ */
+export function claimHealthReport(
+  storage: HealthDedupeStorage,
+  fingerprint: string,
+  now = Date.now(),
+  windowMs = 24 * 60 * 60 * 1000,
+): boolean {
+  const key = `nqai_health_${fingerprint}`;
+  try {
+    const last = Number(storage.getItem(key));
+    if (Number.isFinite(last) && last > 0 && now - last < windowMs) return false;
+    storage.setItem(key, String(now));
+    return true;
+  } catch {
+    return true;
+  }
+}

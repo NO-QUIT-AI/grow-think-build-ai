@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  claimHealthReport,
   healthFingerprint,
   isBenignHealthMessage,
   HealthRateLimiter,
@@ -81,5 +82,28 @@ describe("health-report sanitize", () => {
     assert.equal(rl.allow("k", 3), false);
     assert.equal(rl.allow("other", 3), true);
     assert.equal(rl.allow("k", 2000), true);
+  });
+});
+
+describe("health dedupe across page loads (×75 wala count)", () => {
+  it("ek browser se ek ghalti 24 ghantay mein ek dafa, phir dobara", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const t0 = Date.parse("2026-12-30T04:42:00+04:00");
+    assert.equal(claimHealthReport(storage, "abc", t0), true);
+    // Har reload par naya page load — phir bhi dobara report nahi.
+    for (let i = 1; i <= 74; i++) assert.equal(claimHealthReport(storage, "abc", t0 + i * 60_000), false);
+    assert.equal(claimHealthReport(storage, "doosri-ghalti", t0 + 60_000), true);
+    assert.equal(claimHealthReport(storage, "abc", t0 + 25 * 60 * 60 * 1000), true);
+  });
+  it("blocked storage par report rukti nahi", () => {
+    const storage = {
+      getItem: () => { throw new Error("blocked"); },
+      setItem: () => { throw new Error("blocked"); },
+    };
+    assert.equal(claimHealthReport(storage, "abc", 0), true);
   });
 });

@@ -12,9 +12,18 @@ const CHUNK_ERROR =
   /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|chunkloaderror|loading chunk \d+ failed/i;
 const HYDRATION_ERROR =
   /hydration failed|text content does not match|did not match.*server|react error #(418|423)\b|minified react error #(418|423)\b/i;
+// Publish ke baad purana chunk maango to server JS ki jagah JSON/HTML error
+// body de sakta hai; browser usay script samajh kar parse karta hai aur bare
+// "Unexpected token '{'" (ya '<') SyntaxError aata hai — 2026-12-30 ko ye
+// health mein ×1 se ×75 ho gaya tha, har purana tab/load ek report bhejta tha.
+// Asli JSON.parse ghalti mein "is not valid JSON" hota hai, woh app bug hai,
+// stale build nahi — usay reload se nahi chhupana.
+const STALE_SYNTAX_ERROR = /^unexpected token ['"]?[<{]['"]?\s*$/i;
 
 export function isStaleBuildError(message: unknown): boolean {
-  return typeof message === "string" && (CHUNK_ERROR.test(message) || HYDRATION_ERROR.test(message));
+  if (typeof message !== "string") return false;
+  if (/is not valid JSON/i.test(message)) return false;
+  return CHUNK_ERROR.test(message) || HYDRATION_ERROR.test(message) || STALE_SYNTAX_ERROR.test(message.trim());
 }
 
 export const STALE_BUILD_RELOAD_KEY = "nqai_stale_build_reload";
