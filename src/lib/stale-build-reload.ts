@@ -19,10 +19,21 @@ const HYDRATION_ERROR =
 // Asli JSON.parse ghalti mein "is not valid JSON" hota hai, woh app bug hai,
 // stale build nahi — usay reload se nahi chhupana.
 const STALE_SYNTAX_ERROR = /^unexpected token ['"]?[<{]['"]?\s*$/i;
+// 2026-12-31 health x2: publish ke baad purana tab lazy route chunk leta hai
+// jo naye build se match nahi karta, TanStack ka lazyRouteComponent undefined
+// module par 'component' parhta hai aur page toot jata hai. Sirf tab stale
+// mano jab stack/message mein lazyRouteComponent ho — aam 'component of
+// undefined' app bug ho sakta hai, usay reload se nahi chhupana.
+const LAZY_ROUTE_COMPONENT_ERROR =
+  /cannot read propert(?:y|ies) (?:['"]?component['"]? of undefined|of undefined \(reading ['"]?component['"]?\))/i;
 
-export function isStaleBuildError(message: unknown): boolean {
+export function isStaleBuildError(message: unknown, stack?: unknown): boolean {
   if (typeof message !== "string") return false;
   if (/is not valid JSON/i.test(message)) return false;
+  if (LAZY_ROUTE_COMPONENT_ERROR.test(message)) {
+    const where = `${message}\n${typeof stack === "string" ? stack : ""}`;
+    return /lazyRouteComponent/i.test(where);
+  }
   return CHUNK_ERROR.test(message) || HYDRATION_ERROR.test(message) || STALE_SYNTAX_ERROR.test(message.trim());
 }
 

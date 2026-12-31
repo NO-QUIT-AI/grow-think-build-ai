@@ -17,6 +17,17 @@ describe("stale build reload", () => {
     // Asli JSON.parse bug reload se nahi chhupna chahiye.
     expect(isStaleBuildError("Unexpected token '{', \"{...}\" is not valid JSON")).toBe(false);
   });
+  test("lazyRouteComponent component-undefined = purana lazy chunk (2026-12-31 x2)", () => {
+    const msg = "Cannot read property 'component' of undefined";
+    // Health mein stored form: stack frame message ke sath chipka hota hai.
+    expect(isStaleBuildError(`${msg} @ assets/lazyRouteComponent-B5x6qUoP.js:1:3251`)).toBe(true);
+    // Live form: message alag, lazyRouteComponent sirf stack mein.
+    expect(isStaleBuildError(msg, "at assets/lazyRouteComponent-abc.js:1:3251")).toBe(true);
+    expect(isStaleBuildError("Cannot read properties of undefined (reading 'component')", "at lazyRouteComponent")).toBe(true);
+    // Bina lazyRouteComponent ke ye aam app bug hai — reload se na chhupao.
+    expect(isStaleBuildError(msg)).toBe(false);
+    expect(isStaleBuildError(msg, "at src/components/ChatPanel.tsx:10:5")).toBe(false);
+  });
   test("ordinary errors are not stale-build errors", () => {
     expect(isStaleBuildError("Save failed")).toBe(false);
     expect(isStaleBuildError(undefined)).toBe(false);

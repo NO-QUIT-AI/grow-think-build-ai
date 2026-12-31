@@ -31,8 +31,8 @@ import { claimStaleBuildReload, isStaleBuildError } from "@/lib/stale-build-relo
  * JS se takraye (#418) to ek dafa khud refresh karke nayi file le lo.
  * Session flag loop rokta hai — dobara aaye to health report jayegi.
  */
-function reloadOnceForStaleBuild(message: string): boolean {
-  if (!isStaleBuildError(message)) return false;
+function reloadOnceForStaleBuild(message: string, stack?: string): boolean {
+  if (!isStaleBuildError(message, stack)) return false;
   try {
     if (!claimStaleBuildReload(window.sessionStorage)) return false;
   } catch {
@@ -68,7 +68,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    if (reloadOnceForStaleBuild(error.message || "")) return;
+    if (reloadOnceForStaleBuild(error.message || "", error.stack)) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
     reportHealth("error", "app", error.message || "page failed to load", error.stack);
   }, [error]);
@@ -204,12 +204,12 @@ function RootComponent() {
   useEffect(() => {
     const onError = (e: ErrorEvent) => {
       if (isMaskedCrossOriginError(e.message, e.filename)) return;
-      if (reloadOnceForStaleBuild(e.message || "")) return;
+      if (reloadOnceForStaleBuild(e.message || "", e.error instanceof Error ? e.error.stack : undefined)) return;
       reportHealth("error", "app", e.message || "window error", e.error instanceof Error ? e.error.stack : undefined);
     };
     const onRejection = (e: PromiseRejectionEvent) => {
       const message = e.reason instanceof Error ? e.reason.message : String(e.reason);
-      if (reloadOnceForStaleBuild(message)) return;
+      if (reloadOnceForStaleBuild(message, e.reason instanceof Error ? e.reason.stack : undefined)) return;
       reportHealth("unhandled_rejection", "app", message, e.reason instanceof Error ? e.reason.stack : undefined);
     };
     const onPreloadError = (e: Event) => {
