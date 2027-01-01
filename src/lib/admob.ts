@@ -1,8 +1,9 @@
 import { Capacitor } from "@capacitor/core";
-import { AdMob, BannerAdPosition, BannerAdSize } from "@capacitor-community/admob";
+import { AdMob } from "@capacitor-community/admob";
 
-// AdMob (Android app only). Owner rule: ads kabhi kabhi — kaam khatam /
-// download ke baad. Kaam ke beech, chat/call, app open/exit par kabhi nahi.
+// AdMob (Android app only). Owner rule (2027-01-01): forced ad sirf
+// download ke baad, har download par. Time/task caps nahi; kaam ke beech,
+// chat/call, app open/exit ya Earn claim par kabhi nahi.
 // Web par ye module kabhi plugin call nahi karta (native guard har jagah).
 // Test: VITE_ADMOB_TEST=true (ya ?admob_test=1) -> Google demo units,
 // warna asal units. Release se pehle flag check lazmi hai.
@@ -43,102 +44,47 @@ export function isNativeAdMob(): boolean {
   );
 }
 
-// ---- Frequency caps (pure, tested) -------------------------------------
-export type AdCapState = {
-  totalTasks: number;
-  tasksSinceAd: number;
-  shownToday: number;
-  day: string; // YYYY-MM-DD local
-  lastShownAt: number; // epoch ms, 0 = kabhi nahi
-};
-
-export const AD_CAPS = {
-  graceTasks: 3, // pehle 3 completed tasks: koi interstitial nahi
-  tasksPerAd: 3, // us ke baad max 1 ad per 3 completed tasks
-  minGapMs: 3 * 60_000, // do ads ke beech kam se kam 3 minute
-  maxPerDay: 4,
-} as const;
-
-export function emptyCapState(day: string): AdCapState {
-  return { totalTasks: 0, tasksSinceAd: 0, shownToday: 0, day, lastShownAt: 0 };
-}
-
-export function localDay(now: number): string {
-  const d = new Date(now);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-/** Ek task khatam hua — state update + kya ab interstitial dikhana hai. */
-export function recordTaskFinish(
-  prev: AdCapState,
-  now: number,
-): { state: AdCapState; show: boolean } {
-  const day = localDay(now);
-  const state: AdCapState = {
-    ...prev,
-    day,
-    shownToday: prev.day === day ? prev.shownToday : 0,
-    totalTasks: prev.totalTasks + 1,
-    tasksSinceAd: prev.tasksSinceAd + 1,
-  };
-  const show =
-    state.totalTasks > AD_CAPS.graceTasks &&
-    state.tasksSinceAd >= AD_CAPS.tasksPerAd &&
-    state.shownToday < AD_CAPS.maxPerDay &&
-    now - state.lastShownAt >= AD_CAPS.minGapMs;
-  return { state, show };
-}
-
-export function markInterstitialShown(prev: AdCapState, now: number): AdCapState {
-  const day = localDay(now);
-  return {
-    ...prev,
-    day,
-    shownToday: (prev.day === day ? prev.shownToday : 0) + 1,
-    tasksSinceAd: 0,
-    lastShownAt: now,
-  };
-}
-
-const CAP_KEY = "nqai-admob-caps-v1";
-
-function loadCaps(): AdCapState {
-  try {
-    const raw = localStorage.getItem(CAP_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AdCapState>;
-      return { ...emptyCapState(localDay(Date.now())), ...parsed };
-    }
-  } catch {
-    /* storage band ho to caps memory mein hi rahenge */
-  }
-  return emptyCapState(localDay(Date.now()));
-}
-
-function saveCaps(state: AdCapState) {
-  try {
-    localStorage.setItem(CAP_KEY, JSON.stringify(state));
-  } catch {
-    /* ignore */
-  }
+// Download-only rule: koi grace/task/time/daily cap nahi. Har completed
+// download ek interstitial attempt hai; ad fill na ho to download rukta nahi.
+export function shouldShowAdAfterDownload(): boolean {
+  return true;
 }
 
 // ---- Plugin wrapper ------------------------------------------------------
 let initPromise: Promise<boolean> | null = null;
 let interstitialReady = false;
 let rewardedReady = false;
+let interstitialLoad: Promise<boolean> | null = null;
+let interstitialShowing = false;
+let pendingDownloadAds = 0;
 
-async function preloadInterstitial(): Promise<void> {
-  try {
-    await AdMob.prepareInterstitial({
-      adId: admobUnits(isAdMobTest()).interstitial,
-      isTesting: isAdMobTest(),
-    });
-    interstitialReady = true;
-  } catch {
-    interstitialReady = false;
+function preloadInterstitial(): Promise<boolean> {
+  if (interstitialReady) return Promise.resolve(true);
+  if (!interstitialLoad) {
+    interstitialLoad = (async () => {
+      try {
+        await AdMob.prepareInterstitial({
+          adId: admobUnits(isAdMobTest()).interstitial,
+          isTesting: isAdMobTest(),
+        });
+        interstitialReady = true;
+      } catch {
+        interstitialReady = false;
+      } finally {
+        interstitialLoad = null;
+      }
+      return interstitialReady;
+    })();
   }
+  return interstitialLoad;
+}
+
+async function waitForInterstitial(ms = 3000): Promise<boolean> {
+  if (interstitialReady) return true;
+  return Promise.race([
+    preloadInterstitial(),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(interstitialReady), ms)),
+  ]);
 }
 
 async function preloadRewarded(): Promise<void> {
@@ -177,31 +123,38 @@ export function initAdMob(): Promise<boolean> {
 }
 
 /**
- * Kaam khatam / download ke baad bulao. Caps ke andar ho aur ad ready ho
- * tabhi dikhega; ready na ho to skip — user ko kabhi wait nahi karwana.
+ * Sirf download start/complete honay ke baad bulao. Har download par ek
+ * attempt; koi 5/10-minute timer ya task cap nahi. Ad ready na ho to
+ * download ke baad thoda wait karke load try hota hai, phir skip —
+ * file kabhi ad ki wajah se nahi rukti. Download ad ke doran ho to
+ * queue mein rehta hai aur agla ad tayyar hotay hi dikhta hai.
  */
-export async function maybeShowInterstitialAfterTask(): Promise<boolean> {
-  if (!isNativeAdMob()) return false;
-  const { state, show } = recordTaskFinish(loadCaps(), Date.now());
-  saveCaps(state);
-  if (!show) {
-    void initAdMob();
-    return false;
-  }
-  if (!(await initAdMob()) || !interstitialReady) {
-    void preloadInterstitial();
-    return false; // cap consume nahi hua, agle task par phir mauqa
-  }
-  try {
-    interstitialReady = false;
-    await AdMob.showInterstitial();
-    saveCaps(markInterstitialShown(loadCaps(), Date.now()));
-    void preloadInterstitial();
+export async function showInterstitialAfterDownload(): Promise<boolean> {
+  if (!isNativeAdMob() || !shouldShowAdAfterDownload()) return false;
+  if (interstitialShowing) {
+    pendingDownloadAds += 1;
     return true;
-  } catch {
-    void preloadInterstitial();
-    return false;
   }
+  if (!(await initAdMob())) return false;
+  let shownAny = false;
+  do {
+    if (!(await waitForInterstitial())) break;
+    interstitialShowing = true;
+    interstitialReady = false;
+    try {
+      await AdMob.showInterstitial();
+      shownAny = true;
+    } catch {
+      break;
+    } finally {
+      interstitialShowing = false;
+    }
+    void preloadInterstitial();
+    if (pendingDownloadAds > 0) pendingDownloadAds -= 1;
+    else break;
+  } while (true);
+  void preloadInterstitial();
+  return shownAny;
 }
 
 /** User ki marzi wala rewarded ad. Poora dekhe to reward item, warna null. */
@@ -218,31 +171,5 @@ export async function showRewardedAd(): Promise<{ type: string; amount: number }
   } catch {
     void preloadRewarded();
     return null;
-  }
-}
-
-/** Halka banner — sirf Tools/Earn jaisi list screens par, bottom nav se upar. */
-export async function showAdMobBanner(): Promise<void> {
-  if (!isNativeAdMob()) return;
-  if (!(await initAdMob())) return;
-  try {
-    await AdMob.showBanner({
-      adId: admobUnits(isAdMobTest()).banner,
-      isTesting: isAdMobTest(),
-      adSize: BannerAdSize.ADAPTIVE_BANNER,
-      position: BannerAdPosition.BOTTOM_CENTER,
-      margin: 84, // bottom tabs ke upar rahe, button na dhake
-    });
-  } catch {
-    /* banner na aaye to app chalta rahe */
-  }
-}
-
-export async function hideAdMobBanner(): Promise<void> {
-  if (!isNativeAdMob()) return;
-  try {
-    await AdMob.hideBanner();
-  } catch {
-    /* ignore */
   }
 }

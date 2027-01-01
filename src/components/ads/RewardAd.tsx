@@ -1,35 +1,80 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { isDownloadAnchor, isSameDownloadEvent } from "@/lib/download-ad";
 
-const EVT = "nqai-show-ad";
+const EVT = "nqai-show-download-ad";
 const tag = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;overflow:hidden;background:transparent"><script src="https://quge5.com/88/tag.min.js" data-zone="11875406" async data-cfasync="false"><\/script></body></html>`;
 
 /**
- * Kaam khatam / download ke baad ad. Native Android app mein AdMob
- * interstitial (caps ke saath, admob.ts) — third-party web tag app ke
+ * Owner rule (2027-01-01): forced ad SIRF download ke baad, har download
+ * par. Koi timer/task cap nahi, aur download se pehle ad kabhi nahi —
+ * file pehle start hoti hai, ad us ke baad aata hai.
+ * Native Android app mein AdMob interstitial; third-party web tag app ke
  * andar kabhi nahi (double network + policy risk). Web par purana tag.
  */
-export function showRewardAd() {
+export function showAdAfterDownload() {
   if (typeof window === "undefined") return;
-  void (async () => {
-    try {
-      const { Capacitor } = await import("@capacitor/core");
-      if (Capacitor.isNativePlatform()) {
-        const admob = await import("@/lib/admob");
-        await admob.maybeShowInterstitialAfterTask();
-        return;
+  // Download ko pehle start honay do, phir ad.
+  window.setTimeout(() => {
+    void (async () => {
+      try {
+        const { Capacitor } = await import("@capacitor/core");
+        if (Capacitor.isNativePlatform()) {
+          const admob = await import("@/lib/admob");
+          await admob.showInterstitialAfterDownload();
+          return;
+        }
+      } catch {
+        return; // native check fail ho to app mein web tag kabhi nahi
       }
-    } catch {
-      return; // native check fail ho to app mein web tag kabhi nahi
+      window.dispatchEvent(new Event(EVT));
+    })();
+  }, 600);
+}
+
+let downloadHookInstalled = false;
+let lastProgrammaticAnchor: object | null = null;
+let lastProgrammaticAt = 0;
+
+/**
+ * App ke tamam download raste ek jagah se pakro: visible a[download]
+ * click bhi, aur code se bana kar a.click() kiya gaya anchor bhi
+ * (CV/logo/invoice/passport/data-table waghera sab yahi karte hain).
+ * Ek hi click do dafa count nahi hota; har alag download count hota hai.
+ */
+function installDownloadAdHook() {
+  if (downloadHookInstalled || typeof document === "undefined") return;
+  downloadHookInstalled = true;
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target as Element | null;
+      const anchor = target?.closest?.("a[download]") as HTMLAnchorElement | null;
+      if (!anchor || !isDownloadAnchor(anchor)) return;
+      if (isSameDownloadEvent(lastProgrammaticAnchor, lastProgrammaticAt, anchor, Date.now())) return;
+      showAdAfterDownload();
+    },
+    true,
+  );
+
+  const originalClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+    const isDownload = isDownloadAnchor(this);
+    originalClick.call(this);
+    if (isDownload) {
+      lastProgrammaticAnchor = this;
+      lastProgrammaticAt = Date.now();
+      showAdAfterDownload();
     }
-    window.dispatchEvent(new Event(EVT));
-  })();
+  };
 }
 
 export function RewardAdHost() {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
   useEffect(() => {
+    installDownloadAdHook();
     const on = () => {
       setKey((k) => k + 1);
       setOpen(true);

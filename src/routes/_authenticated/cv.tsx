@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GUEST_USER_ID, isGuestUserId } from "@/lib/guest-tools";
 import { takeVoicePrefill } from "@/lib/voice-command";
-import { showRewardAd } from "@/components/ads/RewardAd";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   Eye,
@@ -692,7 +691,6 @@ function CvBuilder({ userId }: { userId: string }) {
               }
               setBusy("pdf");
               void downloadCvPdf(data)
-                .then(() => showRewardAd())
                 .catch(() => toast.error("Couldn't create PDF"))
                 .finally(() => setBusy(null));
             }}

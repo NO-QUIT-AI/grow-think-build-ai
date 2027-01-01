@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { showRewardAd } from "@/components/ads/RewardAd";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Loader2, Pickaxe, Share2, Sparkles, Timer, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -80,19 +79,14 @@ function Earn({ userId }: { userId: string }) {
   const [adBusy, setAdBusy] = useState(false);
   const [, setTick] = useState(0);
 
-  // AdMob sirf native Android app mein: Earn par halka banner + marzi wala
-  // rewarded ad. Web par kuch nahi badalta.
+  // Earn par forced/banner ad nahi. Sirf user khud button dabaye to
+  // rewarded ad; baqi forced ads sirf download ke baad aate hain.
   useEffect(() => {
     let cancelled = false;
-    void import("@/lib/admob").then(async (admob) => {
-      if (cancelled || !admob.isNativeAdMob()) return;
-      setNativeAds(true);
-      await admob.showAdMobBanner();
+    void import("@/lib/admob").then((admob) => {
+      if (!cancelled) setNativeAds(admob.isNativeAdMob());
     }).catch(() => {});
-    return () => {
-      cancelled = true;
-      void import("@/lib/admob").then((admob) => admob.hideAdMobBanner()).catch(() => {});
-    };
+    return () => { cancelled = true; };
   }, []);
 
   async function onWatchAd() {
@@ -167,7 +161,6 @@ function Earn({ userId }: { userId: string }) {
       if (result.ok) {
         backupToWorker("coins", { reward: result.reward ?? 0, next_claim_at: result.next_claim_at ?? null });
         toast.success(`+${formatCoins(result.reward ?? 0)} ${COIN} claim ho gaye!`);
-        showRewardAd();
       } else if (result.reason === "cooldown") {
         toast.info(`Agla claim ${countdown(result.next_claim_at, skew.current)} baad.`);
       } else if (result.reason === "not_mining") {
