@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { admobUnits, shouldShowAdAfterDownload } from "./admob";
+import { admobUnits, shouldShowAdAfterCoinMining, shouldShowAdAfterDownload } from "./admob";
 
 describe("admob units", () => {
   test("test flag demo units, warna asal units", () => {
@@ -10,9 +10,13 @@ describe("admob units", () => {
   });
 });
 
-describe("download-only rule", () => {
+describe("download + coin mining rule", () => {
   test("har download par ad attempt, koi cap nahi", () => {
     // Owner rule 2027-01-01: grace/task/time/daily cap khatam.
     for (let i = 0; i < 20; i++) expect(shouldShowAdAfterDownload()).toBe(true);
+  });
+
+  test("har coin mining start/claim par ad attempt, koi cap nahi", () => {
+    for (let i = 0; i < 20; i++) expect(shouldShowAdAfterCoinMining()).toBe(true);
   });
 });

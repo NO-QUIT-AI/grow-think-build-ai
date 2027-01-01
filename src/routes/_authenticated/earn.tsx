@@ -79,8 +79,9 @@ function Earn({ userId }: { userId: string }) {
   const [adBusy, setAdBusy] = useState(false);
   const [, setTick] = useState(0);
 
-  // Earn par forced/banner ad nahi. Sirf user khud button dabaye to
-  // rewarded ad; baqi forced ads sirf download ke baad aate hain.
+  // Earn par banner ad nahi. Coin mining start/claim kamyab honay ke
+  // baad forced ad aata hai (coins pehle, ad baad mein); rewarded ad
+  // sirf user ke khud button dabane par.
   useEffect(() => {
     let cancelled = false;
     void import("@/lib/admob").then((admob) => {
@@ -106,6 +107,11 @@ function Earn({ userId }: { userId: string }) {
     } finally {
       setAdBusy(false);
     }
+  }
+  function triggerCoinMiningAd() {
+    void import("@/components/ads/RewardAd")
+      .then((ads) => ads.showAdAfterCoinMining())
+      .catch(() => {});
   }
   const skew = useRef(0);
 
@@ -144,9 +150,11 @@ function Earn({ userId }: { userId: string }) {
     setBusy(true);
     try {
       const result = await startMining();
-      if (result.ok === false && result.reason === "already_mining") toast.info("Mining is already running.");
+      const started = !(result.ok === false && result.reason === "already_mining");
+      if (!started) toast.info("Mining is already running.");
       else toast.success(`Mining shuru! ${formatCoins(result.mining_rate)} ${COIN} har ghanta.`);
       await load();
+      if (started) triggerCoinMiningAd();
     } catch {
       toast.error("Couldn't start mining, please try again.");
     } finally {
@@ -158,9 +166,11 @@ function Earn({ userId }: { userId: string }) {
     setBusy(true);
     try {
       const result = await claimMining();
+      let claimed = false;
       if (result.ok) {
         backupToWorker("coins", { reward: result.reward ?? 0, next_claim_at: result.next_claim_at ?? null });
         toast.success(`+${formatCoins(result.reward ?? 0)} ${COIN} claim ho gaye!`);
+        claimed = true;
       } else if (result.reason === "cooldown") {
         toast.info(`Agla claim ${countdown(result.next_claim_at, skew.current)} baad.`);
       } else if (result.reason === "not_mining") {
@@ -169,6 +179,7 @@ function Earn({ userId }: { userId: string }) {
         toast.info("Nothing mined yet — claim a little later.");
       }
       await load();
+      if (claimed) triggerCoinMiningAd();
     } catch {
       toast.error("Couldn't claim, please try again later.");
     } finally {

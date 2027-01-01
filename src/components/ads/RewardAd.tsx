@@ -2,26 +2,28 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { isDownloadAnchor, isSameDownloadEvent } from "@/lib/download-ad";
 
-const EVT = "nqai-show-download-ad";
+const EVT = "nqai-show-forced-ad";
 const tag = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;overflow:hidden;background:transparent"><script src="https://quge5.com/88/tag.min.js" data-zone="11875406" async data-cfasync="false"><\/script></body></html>`;
 
 /**
- * Owner rule (2027-01-01): forced ad SIRF download ke baad, har download
- * par. Koi timer/task cap nahi, aur download se pehle ad kabhi nahi —
- * file pehle start hoti hai, ad us ke baad aata hai.
+ * Owner rule (2027-01-01): forced ad SIRF download ke baad (har download
+ * par) aur coin mining start/claim kamyab honay ke baad. Koi timer/task
+ * cap nahi, aur action se pehle ad kabhi nahi — file/mining/coins pehle,
+ * ad us ke baad.
  * Native Android app mein AdMob interstitial; third-party web tag app ke
  * andar kabhi nahi (double network + policy risk). Web par purana tag.
  */
-export function showAdAfterDownload() {
+function showForcedAd(kind: "download" | "coin-mining") {
   if (typeof window === "undefined") return;
-  // Download ko pehle start honay do, phir ad.
+  // Action ko pehle mukammal honay do, phir ad.
   window.setTimeout(() => {
     void (async () => {
       try {
         const { Capacitor } = await import("@capacitor/core");
         if (Capacitor.isNativePlatform()) {
           const admob = await import("@/lib/admob");
-          await admob.showInterstitialAfterDownload();
+          if (kind === "coin-mining") await admob.showInterstitialAfterCoinMining();
+          else await admob.showInterstitialAfterDownload();
           return;
         }
       } catch {
@@ -30,6 +32,14 @@ export function showAdAfterDownload() {
       window.dispatchEvent(new Event(EVT));
     })();
   }, 600);
+}
+
+export function showAdAfterDownload() {
+  showForcedAd("download");
+}
+
+export function showAdAfterCoinMining() {
+  showForcedAd("coin-mining");
 }
 
 let downloadHookInstalled = false;

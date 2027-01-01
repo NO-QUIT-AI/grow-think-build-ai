@@ -2,8 +2,10 @@ import { Capacitor } from "@capacitor/core";
 import { AdMob } from "@capacitor-community/admob";
 
 // AdMob (Android app only). Owner rule (2027-01-01): forced ad sirf
-// download ke baad, har download par. Time/task caps nahi; kaam ke beech,
-// chat/call, app open/exit ya Earn claim par kabhi nahi.
+// download ke baad (har download par) aur coin mining start/claim kamyab
+// honay ke baad. Time/task caps nahi; kaam ke beech, chat/call ya
+// app open/exit par kabhi nahi. Mining/coins pehle milte hain, ad baad
+// mein — reward ad dekhne par bandha nahi hai.
 // Web par ye module kabhi plugin call nahi karta (native guard har jagah).
 // Test: VITE_ADMOB_TEST=true (ya ?admob_test=1) -> Google demo units,
 // warna asal units. Release se pehle flag check lazmi hai.
@@ -50,13 +52,18 @@ export function shouldShowAdAfterDownload(): boolean {
   return true;
 }
 
+// Coin mining par bhi har kamyab start/claim ke baad ek ad attempt.
+export function shouldShowAdAfterCoinMining(): boolean {
+  return true;
+}
+
 // ---- Plugin wrapper ------------------------------------------------------
 let initPromise: Promise<boolean> | null = null;
 let interstitialReady = false;
 let rewardedReady = false;
 let interstitialLoad: Promise<boolean> | null = null;
 let interstitialShowing = false;
-let pendingDownloadAds = 0;
+let pendingInterstitialAds = 0;
 
 function preloadInterstitial(): Promise<boolean> {
   if (interstitialReady) return Promise.resolve(true);
@@ -123,16 +130,17 @@ export function initAdMob(): Promise<boolean> {
 }
 
 /**
- * Sirf download start/complete honay ke baad bulao. Har download par ek
- * attempt; koi 5/10-minute timer ya task cap nahi. Ad ready na ho to
- * download ke baad thoda wait karke load try hota hai, phir skip —
- * file kabhi ad ki wajah se nahi rukti. Download ad ke doran ho to
- * queue mein rehta hai aur agla ad tayyar hotay hi dikhta hai.
+ * Sirf download ya coin mining start/claim kamyab honay ke baad bulao.
+ * Har aisi action par ek attempt; koi 5/10-minute timer ya task cap
+ * nahi. Ad ready na ho to thoda wait karke load try hota hai, phir
+ * skip — file/mining/coins kabhi ad ki wajah se nahi rukte. Ad ke
+ * doran doosri action ho to queue mein rehti hai aur agla ad tayyar
+ * hotay hi dikhta hai.
  */
-export async function showInterstitialAfterDownload(): Promise<boolean> {
-  if (!isNativeAdMob() || !shouldShowAdAfterDownload()) return false;
+async function showInterstitialAttempt(): Promise<boolean> {
+  if (!isNativeAdMob()) return false;
   if (interstitialShowing) {
-    pendingDownloadAds += 1;
+    pendingInterstitialAds += 1;
     return true;
   }
   if (!(await initAdMob())) return false;
@@ -150,11 +158,21 @@ export async function showInterstitialAfterDownload(): Promise<boolean> {
       interstitialShowing = false;
     }
     void preloadInterstitial();
-    if (pendingDownloadAds > 0) pendingDownloadAds -= 1;
+    if (pendingInterstitialAds > 0) pendingInterstitialAds -= 1;
     else break;
   } while (true);
   void preloadInterstitial();
   return shownAny;
+}
+
+export async function showInterstitialAfterDownload(): Promise<boolean> {
+  if (!shouldShowAdAfterDownload()) return false;
+  return showInterstitialAttempt();
+}
+
+export async function showInterstitialAfterCoinMining(): Promise<boolean> {
+  if (!shouldShowAdAfterCoinMining()) return false;
+  return showInterstitialAttempt();
 }
 
 /** User ki marzi wala rewarded ad. Poora dekhe to reward item, warna null. */
