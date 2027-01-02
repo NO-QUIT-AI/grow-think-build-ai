@@ -1,0 +1,2 @@
+import {describe,expect,test} from "bun:test";import {isNoquitKey,validMessages} from "./noquit-api";
+describe("noquit api",()=>{test("key format",()=>{expect(isNoquitKey("nq_live_"+"a".repeat(32))).toBe(true);expect(isNoquitKey("sk-123")).toBe(false)});test("messages",()=>{expect(validMessages([{role:"user",content:"salam"}])?.length).toBe(1);expect(validMessages([{role:"system",content:"x"}])).toBeNull();expect(validMessages([{role:"user",content:"x".repeat(4001)}])).toBeNull()})});

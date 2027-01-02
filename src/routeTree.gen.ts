@@ -33,6 +33,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScottRouteImport } from './routes/scott'
 import { Route as SpaceRouteImport } from './routes/space'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AuthenticatedApiKeysRouteImport } from './routes/_authenticated/api-keys'
 import { Route as AuthenticatedAutoVideoRouteImport } from './routes/_authenticated/auto-video'
 import { Route as AuthenticatedBackgroundRemoverRouteImport } from './routes/_authenticated/background-remover'
 import { Route as AuthenticatedBolKarKaamRouteImport } from './routes/_authenticated/bol-kar-kaam'
@@ -78,6 +79,7 @@ import { Route as ApiJalsaAiRouteImport } from './routes/api/jalsa-ai'
 import { Route as ApiLearnFromAiRouteImport } from './routes/api/learn-from-ai'
 import { Route as ApiMindRouteImport } from './routes/api/mind'
 import { Route as ApiNasaApodRouteImport } from './routes/api/nasa-apod'
+import { Route as ApiNoquitKeysRouteImport } from './routes/api/noquit-keys'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiOwnerHealthRouteImport } from './routes/api/owner-health'
 import { Route as ApiR2UploadRouteImport } from './routes/api/r2-upload'
@@ -109,6 +111,7 @@ import { Route as ApiPublicR2VideoRouteImport } from './routes/api/public/r2-vid
 import { Route as ApiPublicSiteEventsRouteImport } from './routes/api/public/site-events'
 import { Route as ApiPublicSiteStorageRouteImport } from './routes/api/public/site-storage'
 import { Route as ApiPublicJobsDailyReportRouteImport } from './routes/api/public/jobs/daily-report'
+import { Route as ApiV1ChatCompletionsRouteImport } from './routes/api/v1/chat/completions'
 import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
 const IndexRoute = IndexRouteImport.update({
@@ -229,6 +232,11 @@ const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedApiKeysRoute = AuthenticatedApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAutoVideoRoute = AuthenticatedAutoVideoRouteImport.update({
   id: '/auto-video',
@@ -471,6 +479,11 @@ const ApiNasaApodRoute = ApiNasaApodRouteImport.update({
   path: '/api/nasa-apod',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNoquitKeysRoute = ApiNoquitKeysRouteImport.update({
+  id: '/api/noquit-keys',
+  path: '/api/noquit-keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOwnerRoute = ApiOwnerRouteImport.update({
   id: '/api/owner',
   path: '/api/owner',
@@ -631,6 +644,11 @@ const ApiPublicJobsDailyReportRoute =
     path: '/api/public/jobs/daily-report',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1ChatCompletionsRoute = ApiV1ChatCompletionsRouteImport.update({
+  id: '/api/v1/chat/completions',
+  path: '/api/v1/chat/completions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWorkflowsWorkflowIdStepsRoute =
   ApiWorkflowsWorkflowIdStepsRouteImport.update({
     id: '/api/workflows/$workflowId/steps',
@@ -662,6 +680,7 @@ export interface FileRoutesByFullPath {
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
   '/terms': typeof TermsRoute
+  '/api-keys': typeof AuthenticatedApiKeysRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/background-remover': typeof AuthenticatedBackgroundRemoverRoute
   '/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
@@ -707,6 +726,7 @@ export interface FileRoutesByFullPath {
   '/api/learn-from-ai': typeof ApiLearnFromAiRoute
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
+  '/api/noquit-keys': typeof ApiNoquitKeysRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/owner-health': typeof ApiOwnerHealthRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
@@ -738,6 +758,7 @@ export interface FileRoutesByFullPath {
   '/api/public/site-events': typeof ApiPublicSiteEventsRoute
   '/api/public/site-storage': typeof ApiPublicSiteStorageRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
+  '/api/v1/chat/completions': typeof ApiV1ChatCompletionsRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesByTo {
@@ -764,6 +785,7 @@ export interface FileRoutesByTo {
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
   '/terms': typeof TermsRoute
+  '/api-keys': typeof AuthenticatedApiKeysRoute
   '/auto-video': typeof AuthenticatedAutoVideoRoute
   '/background-remover': typeof AuthenticatedBackgroundRemoverRoute
   '/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
@@ -809,6 +831,7 @@ export interface FileRoutesByTo {
   '/api/learn-from-ai': typeof ApiLearnFromAiRoute
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
+  '/api/noquit-keys': typeof ApiNoquitKeysRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/owner-health': typeof ApiOwnerHealthRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
@@ -840,6 +863,7 @@ export interface FileRoutesByTo {
   '/api/public/site-events': typeof ApiPublicSiteEventsRoute
   '/api/public/site-storage': typeof ApiPublicSiteStorageRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
+  '/api/v1/chat/completions': typeof ApiV1ChatCompletionsRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesById {
@@ -868,6 +892,7 @@ export interface FileRoutesById {
   '/scott': typeof ScottRoute
   '/space': typeof SpaceRoute
   '/terms': typeof TermsRoute
+  '/_authenticated/api-keys': typeof AuthenticatedApiKeysRoute
   '/_authenticated/auto-video': typeof AuthenticatedAutoVideoRoute
   '/_authenticated/background-remover': typeof AuthenticatedBackgroundRemoverRoute
   '/_authenticated/bol-kar-kaam': typeof AuthenticatedBolKarKaamRoute
@@ -913,6 +938,7 @@ export interface FileRoutesById {
   '/api/learn-from-ai': typeof ApiLearnFromAiRoute
   '/api/mind': typeof ApiMindRouteWithChildren
   '/api/nasa-apod': typeof ApiNasaApodRoute
+  '/api/noquit-keys': typeof ApiNoquitKeysRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/owner-health': typeof ApiOwnerHealthRoute
   '/api/r2-upload': typeof ApiR2UploadRoute
@@ -944,6 +970,7 @@ export interface FileRoutesById {
   '/api/public/site-events': typeof ApiPublicSiteEventsRoute
   '/api/public/site-storage': typeof ApiPublicSiteStorageRoute
   '/api/public/jobs/daily-report': typeof ApiPublicJobsDailyReportRoute
+  '/api/v1/chat/completions': typeof ApiV1ChatCompletionsRoute
   '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRouteTypes {
@@ -972,6 +999,7 @@ export interface FileRouteTypes {
     | '/scott'
     | '/space'
     | '/terms'
+    | '/api-keys'
     | '/auto-video'
     | '/background-remover'
     | '/bol-kar-kaam'
@@ -1017,6 +1045,7 @@ export interface FileRouteTypes {
     | '/api/learn-from-ai'
     | '/api/mind'
     | '/api/nasa-apod'
+    | '/api/noquit-keys'
     | '/api/owner'
     | '/api/owner-health'
     | '/api/r2-upload'
@@ -1048,6 +1077,7 @@ export interface FileRouteTypes {
     | '/api/public/site-events'
     | '/api/public/site-storage'
     | '/api/public/jobs/daily-report'
+    | '/api/v1/chat/completions'
     | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1074,6 +1104,7 @@ export interface FileRouteTypes {
     | '/scott'
     | '/space'
     | '/terms'
+    | '/api-keys'
     | '/auto-video'
     | '/background-remover'
     | '/bol-kar-kaam'
@@ -1119,6 +1150,7 @@ export interface FileRouteTypes {
     | '/api/learn-from-ai'
     | '/api/mind'
     | '/api/nasa-apod'
+    | '/api/noquit-keys'
     | '/api/owner'
     | '/api/owner-health'
     | '/api/r2-upload'
@@ -1150,6 +1182,7 @@ export interface FileRouteTypes {
     | '/api/public/site-events'
     | '/api/public/site-storage'
     | '/api/public/jobs/daily-report'
+    | '/api/v1/chat/completions'
     | '/api/workflows/$workflowId/steps'
   id:
     | '__root__'
@@ -1177,6 +1210,7 @@ export interface FileRouteTypes {
     | '/scott'
     | '/space'
     | '/terms'
+    | '/_authenticated/api-keys'
     | '/_authenticated/auto-video'
     | '/_authenticated/background-remover'
     | '/_authenticated/bol-kar-kaam'
@@ -1222,6 +1256,7 @@ export interface FileRouteTypes {
     | '/api/learn-from-ai'
     | '/api/mind'
     | '/api/nasa-apod'
+    | '/api/noquit-keys'
     | '/api/owner'
     | '/api/owner-health'
     | '/api/r2-upload'
@@ -1253,6 +1288,7 @@ export interface FileRouteTypes {
     | '/api/public/site-events'
     | '/api/public/site-storage'
     | '/api/public/jobs/daily-report'
+    | '/api/v1/chat/completions'
     | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
 }
@@ -1297,6 +1333,7 @@ export interface RootRouteChildren {
   ApiLearnFromAiRoute: typeof ApiLearnFromAiRoute
   ApiMindRoute: typeof ApiMindRouteWithChildren
   ApiNasaApodRoute: typeof ApiNasaApodRoute
+  ApiNoquitKeysRoute: typeof ApiNoquitKeysRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiOwnerHealthRoute: typeof ApiOwnerHealthRoute
   ApiR2UploadRoute: typeof ApiR2UploadRoute
@@ -1321,6 +1358,7 @@ export interface RootRouteChildren {
   ApiPublicSiteEventsRoute: typeof ApiPublicSiteEventsRoute
   ApiPublicSiteStorageRoute: typeof ApiPublicSiteStorageRoute
   ApiPublicJobsDailyReportRoute: typeof ApiPublicJobsDailyReportRoute
+  ApiV1ChatCompletionsRoute: typeof ApiV1ChatCompletionsRoute
   ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 
@@ -1493,6 +1531,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/api-keys': {
+      id: '/_authenticated/api-keys'
+      path: '/api-keys'
+      fullPath: '/api-keys'
+      preLoaderRoute: typeof AuthenticatedApiKeysRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/auto-video': {
       id: '/_authenticated/auto-video'
@@ -1809,6 +1854,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNasaApodRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/noquit-keys': {
+      id: '/api/noquit-keys'
+      path: '/api/noquit-keys'
+      fullPath: '/api/noquit-keys'
+      preLoaderRoute: typeof ApiNoquitKeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/owner': {
       id: '/api/owner'
       path: '/api/owner'
@@ -2026,6 +2078,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsDailyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/chat/completions': {
+      id: '/api/v1/chat/completions'
+      path: '/api/v1/chat/completions'
+      fullPath: '/api/v1/chat/completions'
+      preLoaderRoute: typeof ApiV1ChatCompletionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/workflows/$workflowId/steps': {
       id: '/api/workflows/$workflowId/steps'
       path: '/api/workflows/$workflowId/steps'
@@ -2037,6 +2096,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedApiKeysRoute: typeof AuthenticatedApiKeysRoute
   AuthenticatedAutoVideoRoute: typeof AuthenticatedAutoVideoRoute
   AuthenticatedBackgroundRemoverRoute: typeof AuthenticatedBackgroundRemoverRoute
   AuthenticatedBolKarKaamRoute: typeof AuthenticatedBolKarKaamRoute
@@ -2075,6 +2135,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedApiKeysRoute: AuthenticatedApiKeysRoute,
   AuthenticatedAutoVideoRoute: AuthenticatedAutoVideoRoute,
   AuthenticatedBackgroundRemoverRoute: AuthenticatedBackgroundRemoverRoute,
   AuthenticatedBolKarKaamRoute: AuthenticatedBolKarKaamRoute,
@@ -2168,6 +2229,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLearnFromAiRoute: ApiLearnFromAiRoute,
   ApiMindRoute: ApiMindRouteWithChildren,
   ApiNasaApodRoute: ApiNasaApodRoute,
+  ApiNoquitKeysRoute: ApiNoquitKeysRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiOwnerHealthRoute: ApiOwnerHealthRoute,
   ApiR2UploadRoute: ApiR2UploadRoute,
@@ -2192,6 +2254,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSiteEventsRoute: ApiPublicSiteEventsRoute,
   ApiPublicSiteStorageRoute: ApiPublicSiteStorageRoute,
   ApiPublicJobsDailyReportRoute: ApiPublicJobsDailyReportRoute,
+  ApiV1ChatCompletionsRoute: ApiV1ChatCompletionsRoute,
   ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }
 export const routeTree = rootRouteImport
