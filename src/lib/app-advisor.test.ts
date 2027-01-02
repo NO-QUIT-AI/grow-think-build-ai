@@ -95,3 +95,16 @@ describe("advisor sahi ginti (2026-12-30 wala ×27 bug)", () => {
     expect(answerAdvisor("tumhein kya tools chahiye", []).text).toContain("ban chuke hain");
   });
 });
+
+describe("advisor greeting purani reports chhupata nahi (2027-01-02)", () => {
+  test("taaza problem na ho to purani open reports gin kar bataata hai", () => {
+    const old = new Date(Date.now() - 48 * 3600_000).toISOString();
+    const a = answerAdvisor("Aaj sab se important ek advice kya hai aur kyun?", [
+      { tool: "app", route: "/", message: "Unexpected token '{'", status: "open", report_count: 78, last_seen_at: old },
+      { tool: "app", route: "/auth", message: "Minified React error #418", status: "open", report_count: 5, last_seen_at: old },
+    ]);
+    expect(a.text).toContain("koi taaza open problem nahi");
+    expect(a.text).toContain("2 purani report ab bhi open");
+    expect(a.suggestions[0]?.id).toBe("call-turn-test");
+  });
+});

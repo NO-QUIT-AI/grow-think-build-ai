@@ -12,7 +12,7 @@ async function iceServersWithTurn(): Promise<IceServerConfig[]> {
   if (keyId && apiToken) {
     try {
       const response = await fetch(
-        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate`,
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
         {
           method: "POST",
           headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },

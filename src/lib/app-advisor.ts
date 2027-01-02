@@ -170,7 +170,7 @@ export function answerAdvisor(question: string, health: AdvisorHealth[] = []): A
     suggestions = all.slice(0, 3);
     text = open.length
       ? `Bhai, meri kami pehle woh hai jo main khud report kar rahi hun (${open.length} open problem), phir user ko rokne wali cheezen. Mera suggestion neeche hai, number 1 sab se pehle. ${ADVISOR_RULE}`
-      : `Bhai, sehat theek hai, koi open problem nahi. Ab kami user ko rokne aur dukaan ko customer dilane mein hai — mera suggestion neeche hai, number 1 sab se pehle. ${ADVISOR_RULE}`;
+      : `Bhai, sehat theek hai, koi taaza open problem nahi${staleCount ? ` — ${staleCount} purani report ab bhi open likhi hain, woh neeche alag suggestion mein hain` : ""}. Ab kami user ko rokne aur dukaan ko customer dilane mein hai — mera suggestion neeche hai, number 1 sab se pehle. ${ADVISOR_RULE}`;
   }
   return { text, suggestions };
 }

@@ -19,6 +19,25 @@ test("cloudflare TURN response parses turn urls only", () => {
   expect(servers).toEqual([{ urls: ["turn:turn.cloudflare.com:3478?transport=udp"], username: "u", credential: "c" }]);
   expect(parseCloudflareTurn(null)).toEqual([]);
   expect(parseCloudflareTurn({})).toEqual([]);
+  // Current Cloudflare generate-ice-servers shape: iceServers is an array
+  // (STUN entry first, TURN entry with username/credential second).
+  const arrayForm = parseCloudflareTurn({
+    iceServers: [
+      { urls: ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:443"] },
+      {
+        urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"],
+        username: "u2",
+        credential: "c2",
+      },
+    ],
+  });
+  expect(arrayForm).toEqual([
+    {
+      urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"],
+      username: "u2",
+      credential: "c2",
+    },
+  ]);
 });
 test("busy ignores own invite and stale rings", () => {
   const now = 1_000_000;
