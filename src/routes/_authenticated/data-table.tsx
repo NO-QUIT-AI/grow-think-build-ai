@@ -17,7 +17,7 @@ function Page(){
  function save(blob:Blob,name:string){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
  async function xlsx(){const zip=new JSZip();for(const[p,c]of Object.entries(xlsxFiles(t)))zip.file(p,c);save(await zip.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),safeFileName(t.title)+".xlsx");setMsg("Excel file download ho gayi ✅")}
  return <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
-  <h1 className="flex items-center gap-2 text-2xl font-bold"><Table2/> Data Table + Excel Download</h1>
+  <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><Table2/> Data Table + Excel Download</h1>
   <p className="rounded-2xl bg-white p-4 shadow">Dukaan ke order, hisaab ya list yahan likho. Table isi phone mein save rehti hai. Phir Excel ya CSV file download karke kisi ko bhi bhej do.</p>
   <section className="space-y-3 rounded-2xl bg-white p-4 shadow">
    <div><Label>Table ka naam</Label><Input className="bg-white text-slate-900" value={t.title} onChange={e=>setT({...t,title:e.target.value})}/></div>
@@ -27,9 +27,9 @@ function Page(){
     <tr>{t.columns.map((_,c)=>{const total=columnTotal(t,c);return <td key={c} className="border bg-slate-50 p-2 font-bold">{c===0?"Total":total===null?"":total}</td>})}<td className="border bg-slate-50"/></tr></tbody>
    </table></div>
    <div className="flex flex-wrap gap-2">
-    <Button variant="outline" onClick={()=>setT(x=>({...x,rows:[...x.rows,x.columns.map(()=>"")]}))}><Plus/> Row add karo</Button>
-    <Button variant="outline" onClick={()=>setT(x=>({...x,columns:[...x.columns,"Naya column"],rows:x.rows.map(r=>[...r,""])}))}><Plus/> Column add karo</Button>
-    <Button variant="outline" onClick={()=>{if(confirm("Poori table saaf kar dun?"))setT(emptyTable())}}>Saaf karo</Button>
+    <Button variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={()=>setT(x=>({...x,rows:[...x.rows,x.columns.map(()=>"")]}))}><Plus/> Row add karo</Button>
+    <Button variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={()=>setT(x=>({...x,columns:[...x.columns,"Naya column"],rows:x.rows.map(r=>[...r,""])}))}><Plus/> Column add karo</Button>
+    <Button variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={()=>{if(confirm("Poori table saaf kar dun?"))setT(emptyTable())}}>Saaf karo</Button>
    </div>
    {msg&&<p className="rounded-lg bg-emerald-50 p-3 text-sm">{msg}</p>}
    <div className="grid grid-cols-2 gap-3">
@@ -41,7 +41,7 @@ function Page(){
    <h2 className="font-bold">Purani list yahan chipkao</h2>
    <p className="text-sm">CSV text chipka kar table bana lo. Pehli line column ke naam hogi.</p>
    <textarea className="min-h-24 w-full rounded-md border bg-white p-3 text-slate-900" value={paste} onChange={e=>setPaste(e.target.value)} placeholder={"Naam,Qeemat\nAli,500"}/>
-   <Button variant="outline" onClick={()=>{if(paste.trim()){setT({...parseCsv(paste),title:t.title});setMsg("Table ban gayi ✅")}}}>Table banao</Button>
+   <Button variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={()=>{if(paste.trim()){setT({...parseCsv(paste),title:t.title});setMsg("Table ban gayi ✅")}}}>Table banao</Button>
   </section>
  </main>
 }

@@ -227,7 +227,7 @@ function Page() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
-      <h1 className="flex items-center gap-2 text-2xl font-bold"><Volume2 /> {tx.title}</h1>
+      <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><Volume2 /> {tx.title}</h1>
       <p className="rounded-2xl bg-white p-4 shadow">{tx.intro}</p>
       <section className="space-y-3 rounded-2xl bg-white p-4 shadow">
         <Label>{tx.language}</Label>
@@ -237,6 +237,7 @@ function Page() {
               key={l.code}
               variant={lang === l.code ? "default" : "outline"}
               size="sm"
+              className={lang === l.code ? "" : "bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900"}
               aria-pressed={lang === l.code}
               onClick={() => {
                 setTouchedLang(true);
@@ -260,7 +261,7 @@ function Page() {
         />
         <div className="flex flex-wrap gap-2">
           {tx.examples.map((x) => (
-            <Button key={x} variant="outline" size="sm" onClick={() => setText(x)}>{x.slice(0, 42)}…</Button>
+            <Button key={x} variant="outline" size="sm" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={() => setText(x)}>{x.slice(0, 42)}…</Button>
           ))}
         </div>
         {plan.engine === "urdu-model" && !cached && (
@@ -295,14 +296,14 @@ function Page() {
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
           <audio className="w-full" controls src={audioUrl} />
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900">
               <a href={audioUrl} download="urdu-sunao-voice-note.wav"><Download /> {tx.download}</a>
             </Button>
-            <Button variant="outline" onClick={() => void shareVoiceNote()}><Share2 /> {tx.share}</Button>
+            <Button variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={() => void shareVoiceNote()}><Share2 /> {tx.share}</Button>
           </div>
         </section>
       )}
-      <p className="text-xs text-slate-500">{URDU_TTS_CREDIT}</p>
+      <p className="rounded-lg bg-white p-2 text-xs text-slate-600">{URDU_TTS_CREDIT}</p>
     </main>
   );
 }

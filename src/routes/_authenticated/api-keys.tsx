@@ -14,18 +14,18 @@ function Page(){
  async function revoke(id:string){await call({action:"revoke",id});await load()}
  const example=`fetch("https://noquitai.com/api/v1/chat/completions",{\n method:"POST",\n headers:{"Content-Type":"application/json","Authorization":"Bearer TUMHARI_KEY"},\n body:JSON.stringify({model:"noquit-free",messages:[{role:"user",content:"Salam!"}]})\n})`;
  return <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
-  <h1 className="flex items-center gap-2 text-2xl font-bold"><KeyRound/> NO QUIT API Keys</h1>
+  <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><KeyRound/> NO QUIT API Keys</h1>
   <p className="rounded-2xl bg-white p-4 shadow">Apni key banao aur apni app/website ke backend mein lagao — jaise bari companies ki key lagti hai, waise hi NO QUIT ki key lagegi. Free version: <b>roz 20 jawab</b>, zyada se zyada 3 keys. Key sirf ek dafa dikhegi, copy karke safe jagah rakho. Key kisi ko mat do — jis ke paas key hogi woh tumhari limit use karega.</p>
   <section className="space-y-3 rounded-2xl bg-white p-4 shadow">
    <label className="text-sm font-medium">Key ka naam</label>
    <input className="w-full rounded-md border bg-white p-3 text-slate-900" value={name} onChange={e=>setName(e.target.value)} maxLength={40}/>
    <Button className="w-full" disabled={busy} onClick={create}>{busy?"Ban rahi hai…":"Nayi key banao"}</Button>
-   {fresh&&<div className="space-y-2 rounded-lg bg-emerald-50 p-3"><p className="font-bold">Tumhari key (abhi copy karo, dobara nahi dikhegi):</p><code className="block break-all rounded bg-white p-2 text-sm">{fresh}</code><Button variant="outline" onClick={async()=>{await navigator.clipboard.writeText(fresh);setMsg("Copy ho gayi ✅")}}><Copy/> Copy</Button></div>}
+   {fresh&&<div className="space-y-2 rounded-lg bg-emerald-50 p-3"><p className="font-bold">Tumhari key (abhi copy karo, dobara nahi dikhegi):</p><code className="block break-all rounded bg-white p-2 text-sm">{fresh}</code><Button variant="outline" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={async()=>{await navigator.clipboard.writeText(fresh);setMsg("Copy ho gayi ✅")}}><Copy/> Copy</Button></div>}
    {msg&&<p className="rounded-lg bg-amber-50 p-3 text-sm">{msg}</p>}
   </section>
   <section className="space-y-3 rounded-2xl bg-white p-4 shadow">
    <h2 className="font-bold">Meri keys</h2>
-   {keys.length===0?<p className="text-sm">Abhi koi key nahi bani.</p>:keys.map(k=><div key={k.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3"><div><p className="font-medium">{k.name} {k.revoked?"(band)":""}</p><code className="text-sm">{k.prefix}</code></div>{!k.revoked&&<Button variant="outline" size="sm" onClick={()=>revoke(k.id)}><Trash2/> Band karo</Button>}</div>)}
+   {keys.length===0?<p className="text-sm">Abhi koi key nahi bani.</p>:keys.map(k=><div key={k.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3"><div><p className="font-medium">{k.name} {k.revoked?"(band)":""}</p><code className="text-sm">{k.prefix}</code></div>{!k.revoked&&<Button variant="outline" size="sm" className="bg-white text-slate-900 hover:bg-slate-100 hover:text-slate-900" onClick={()=>revoke(k.id)}><Trash2/> Band karo</Button>}</div>)}
   </section>
   <section className="space-y-2 rounded-2xl bg-white p-4 shadow">
    <h2 className="font-bold">Apni app mein aise lagao</h2>
