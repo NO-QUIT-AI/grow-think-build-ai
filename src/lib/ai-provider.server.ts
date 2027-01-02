@@ -1,6 +1,7 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type ModelMessage } from "ai";
 import { clodEnabled, clodTextModel, CLOD_BASE, CLOD_CAPS } from "./clod-backup.server";
+import { zaiEnabled, zaiTextModel, zaiVisionModel, ZAI_BASE, ZAI_CAPS } from "./zai-backup.server";
 
 type Model = ReturnType<ReturnType<typeof createOpenAICompatible>["chatModel"]>;
 type StreamPart = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer P> ? P : never;
@@ -26,7 +27,11 @@ type Candidate = { name: string; model: Model; free?: boolean | undefined; rpm?:
  * busy/limited. Coding-only, never chat/voice/vision, and no private/customer code on the free tier.
  * CLōD free backup (checked 2026-12-28, clod-backup.server.ts): 50 text req/200K tokens/day
  * shared account quota, 8K in/2K out, free models only; flag CLOD_ENABLED=true (default OFF),
- * caps 5/min + 40/day, text-only, placed after OpenRouter free router. No private data. */
+ * caps 5/min + 40/day, text-only, placed after OpenRouter free router. No private data.
+ * Z.ai direct free (checked 2027-01-02, zai-backup.server.ts): glm-4.7-flash/glm-4.5-flash text
+ * + glm-4.6v-flash vision priced Free on docs.z.ai, same endpoint sells paid models so allow-list
+ * only; flag ZAI_ENABLED=true (default OFF until account + synthetic test), caps 5/min + 40/day
+ * shared, coding after OpenRouter GLM, vision backup after OpenRouter free. Card-free $0 account. */
 export const AI_FREE_LIMITS = [
   { provider: "Gemini", model: "gemini-3.5-flash-lite", rpm: 15, rpd: 500, capRpm: 12, capRpd: 450 },
   { provider: "Groq", model: "openai/gpt-oss-120b", rpm: 10, rpd: 100, capRpm: 8, capRpd: 90, tpm: 8000, tpd: 200000 },
@@ -34,6 +39,7 @@ export const AI_FREE_LIMITS = [
   { provider: "OpenRouter", model: "prime-intellect/intellect-4:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
   { provider: "OpenRouter", model: "~z-ai/glm-latest:free", rpm: 20, rpd: 50, capRpm: 8, capRpd: 40 },
   { provider: "CLōD", model: "clod/gemma-4-31b-it", rpm: 50, rpd: 50, capRpm: 5, capRpd: 40 },
+  { provider: "Z.ai", model: "glm-4.7-flash", rpm: 5, rpd: 40, capRpm: 5, capRpd: 40 },
 ] as const;
 // Per-instance counters + cooldowns: serverless instances each count separately, so these are a
 // safety brake, not a global quota ledger. Provider 429/402 still triggers failover + cooldown.
@@ -114,9 +120,21 @@ export function aiCandidates(vision = false, task: AITask = "chat", freeOnly = f
         free: true, rpm: CLOD_CAPS.textRpm, rpd: CLOD_CAPS.textRpd, maxInputTokens: 6000, maxOutputTokens: 1500,
         quotaKey: "CLōD:free-pool", textOnly: true }]
     : [];
+  // Z.ai direct free: flag OFF by default (ZAI_ENABLED=true enables, =off rolls back). Text is
+  // textOnly so vision requests use the vision model instead; both share one capped counter.
+  const zaiText: Config[] = zaiEnabled()
+    ? [{ name: "Z.ai", key: process.env["ZAI_API_KEY"], baseURL: ZAI_BASE, model: zaiTextModel(),
+        free: true, rpm: ZAI_CAPS.rpm, rpd: ZAI_CAPS.rpd, maxInputTokens: 24000, maxOutputTokens: 8000,
+        quotaKey: "Z.ai:free-pool", textOnly: true }]
+    : [];
+  const zaiVision: Config[] = zaiEnabled() && vision
+    ? [{ name: "Z.ai", key: process.env["ZAI_API_KEY"], baseURL: ZAI_BASE, model: zaiVisionModel(),
+        free: true, rpm: ZAI_CAPS.rpm, rpd: ZAI_CAPS.rpd, maxInputTokens: 24000, maxOutputTokens: 8000,
+        quotaKey: "Z.ai:free-pool" }]
+    : [];
   const configs: Config[] = task === "coding"
-    ? [helium, flashLite, rest[0]!, ...intellect, ...glm, rest[1]!, ...clod, ...rest.slice(2)]
-    : [flashLite, rest[0]!, rest[1]!, ...clod, helium, ...rest.slice(2)];
+    ? [helium, flashLite, rest[0]!, ...intellect, ...glm, ...zaiText, ...zaiVision, rest[1]!, ...clod, ...rest.slice(2)]
+    : [flashLite, rest[0]!, rest[1]!, ...zaiVision, ...clod, ...zaiText, helium, ...rest.slice(2)];
   const seen = new Set<string>();
   return configs.flatMap(c => {
     // DeepSeek chat and Groq text models do not accept images; do not silently discard attachments.
