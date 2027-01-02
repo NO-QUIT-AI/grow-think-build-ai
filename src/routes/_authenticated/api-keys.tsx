@@ -13,7 +13,7 @@ function Page(){
  async function create(){setBusy(true);try{const r=await call({action:"create",name});setFresh(r.key);await load()}catch(e){setMsg(e instanceof Error?e.message:"Ruk gaya")}finally{setBusy(false)}}
  async function revoke(id:string){await call({action:"revoke",id});await load()}
  const example=`fetch("https://noquitai.com/api/v1/chat/completions",{\n method:"POST",\n headers:{"Content-Type":"application/json","Authorization":"Bearer TUMHARI_KEY"},\n body:JSON.stringify({model:"noquit-free",messages:[{role:"user",content:"Salam!"}]})\n})`;
- return <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
+ return <main className="light-tool-page mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
   <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><KeyRound/> NO QUIT API Keys</h1>
   <p className="rounded-2xl bg-white p-4 shadow">Apni key banao aur apni app/website ke backend mein lagao — jaise bari companies ki key lagti hai, waise hi NO QUIT ki key lagegi. Free version: <b>roz 20 jawab</b>, zyada se zyada 3 keys. Key sirf ek dafa dikhegi, copy karke safe jagah rakho. Key kisi ko mat do — jis ke paas key hogi woh tumhari limit use karega.</p>
   <section className="space-y-3 rounded-2xl bg-white p-4 shadow">

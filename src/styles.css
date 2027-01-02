@@ -166,6 +166,50 @@
   --primary-foreground: #ffffff;
   --ring: #0f766e;
 }
+/*
+ * Light tool pages (Data Table, Boss Message, Learn from AI, AAB Maker,
+ * Urdu Sunao, API Keys): white cards with dark text. Scoping the light
+ * tokens here keeps every heading, label, outline/ghost button, input and
+ * placeholder readable — without this they inherit the dark app tokens and
+ * dark text lands on the dark page background (black-on-black).
+ */
+.light-tool-page {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --surface: #f8fafc;
+  --surface-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #ecfdf5;
+  --accent-foreground: #065f46;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #0f766e;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0f766e;
+  --shadow-panel: 0 24px 60px -30px rgb(15 23 42 / 0.25);
+  --gradient-surface: linear-gradient(160deg, #ffffff, #f8fafc);
+  background: linear-gradient(180deg, #ecfdf5 0%, #f0fdf9 32%, #ffffff 68%, #f8fafc 100%);
+  color: #0f172a;
+  min-height: 100dvh;
+  box-shadow: 0 0 0 100vmax #ecfdf5;
+  clip-path: inset(0 -100vmax);
+}
 .survival-world {
   --game-ground: #708773;
   --game-tile: #b2b7a3;

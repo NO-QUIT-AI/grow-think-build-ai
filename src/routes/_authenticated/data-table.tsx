@@ -16,7 +16,7 @@ function Page(){
  const setCol=(c:number,v:string)=>setT(x=>({...x,columns:x.columns.map((col,i)=>i===c?v:col)}));
  function save(blob:Blob,name:string){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
  async function xlsx(){const zip=new JSZip();for(const[p,c]of Object.entries(xlsxFiles(t)))zip.file(p,c);save(await zip.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),safeFileName(t.title)+".xlsx");setMsg("Excel file download ho gayi ✅")}
- return <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
+ return <main className="light-tool-page mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
   <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><Table2/> Data Table + Excel Download</h1>
   <p className="rounded-2xl bg-white p-4 shadow">Dukaan ke order, hisaab ya list yahan likho. Table isi phone mein save rehti hai. Phir Excel ya CSV file download karke kisi ko bhi bhej do.</p>
   <section className="space-y-3 rounded-2xl bg-white p-4 shadow">

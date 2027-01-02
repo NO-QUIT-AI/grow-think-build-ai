@@ -28,7 +28,7 @@ function Page() {
     } catch (e) { setMsg(e instanceof Error ? e.message : "Kuch ruk gaya, dobara try karo"); } finally { setBusy(false); }
   }
   async function remove(id: string) { await supabase.from("knowledge").delete().eq("id", id); setSavedList((p) => p.filter((x) => x.id !== id)); }
-  return <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
+  return <main className="light-tool-page mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
     <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><GraduationCap /> How to Learn from AI</h1>
     <p className="rounded-2xl bg-white p-4 shadow">Apna sawal ya prompt likho. AI us se ek skill seekhega, tumhein prompt template aur context banana sikhayega, aur seekhi hui baat tumhari memory mein save kar dega — taake agli dafa yaad rahe. Private baat (phone, email, password) save nahi hoti. Muft hai.</p>
     <section className="space-y-3 rounded-2xl bg-white p-4 shadow">

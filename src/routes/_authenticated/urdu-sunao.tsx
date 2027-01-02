@@ -226,7 +226,7 @@ function Page() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
+    <main className="light-tool-page mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
       <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><Volume2 /> {tx.title}</h1>
       <p className="rounded-2xl bg-white p-4 shadow">{tx.intro}</p>
       <section className="space-y-3 rounded-2xl bg-white p-4 shadow">

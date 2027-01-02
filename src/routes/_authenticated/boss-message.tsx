@@ -14,7 +14,7 @@ function Page(){
    const r=await fetch("/api/boss-message",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({text})});
    if(!r.ok)throw new Error(await r.text());setOut(await r.json() as BossMessage);
   }catch(e){setMsg(e instanceof Error?e.message:"Kuch ruk gaya, dobara try karo")}finally{setBusy(false)}}
- return <main className="mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
+ return <main className="light-tool-page mx-auto max-w-3xl space-y-5 p-4 text-slate-900">
   <h1 className="flex items-center gap-2 rounded-2xl bg-white p-4 text-2xl font-bold text-slate-900 shadow"><MessageSquareText/> Boss ko Message Likho</h1>
   <p className="rounded-2xl bg-white p-4 shadow">Roman Urdu mein apni baat likho, boss/customer ke liye saaf English message tayyar milega — sath Urdu matlab bhi, taake bhejne se pehle samajh aa jaye. Muft hai.</p>
   <section className="space-y-3 rounded-2xl bg-white p-4 shadow">
