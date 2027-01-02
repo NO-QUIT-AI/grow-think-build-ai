@@ -1,42 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import {
-  MONETAG_SCRIPT_ID,
-  MONETAG_TAG_SRC,
-  MONETAG_ZONE,
-  injectWebAdTag,
-  shouldInjectWebAdTag,
-} from "./web-ad-tag";
+import { MONETAG_DIRECT_LINK_URL, webAdCopy } from "./web-ad-tag";
 
-describe("web ad tag (blank-box fix)", () => {
-  test("tag ek dafa hi load hota hai, dobara stack nahi", () => {
-    expect(shouldInjectWebAdTag(false)).toBe(true);
-    expect(shouldInjectWebAdTag(true)).toBe(false);
+describe("web ad (Direct Link ad-screen fix)", () => {
+  test("Direct Link zone 11883852 hai, https hai", () => {
+    expect(MONETAG_DIRECT_LINK_URL).toBe("https://omg10.com/4/11883852");
   });
 
-  test("script main page ke head mein lagta hai, iframe mein kabhi nahi", () => {
-    const appended: Array<Record<string, unknown>> = [];
-    const fakeDoc = {
-      getElementById: () => null,
-      createElement: () => ({ dataset: {} }) as Record<string, unknown>,
-      head: { appendChild: (el: Record<string, unknown>) => appended.push(el) },
-      documentElement: { appendChild: () => {} },
-    } as unknown as Document;
-
-    expect(injectWebAdTag(fakeDoc)).toBe(true);
-    expect(appended).toHaveLength(1);
-    expect(appended[0]?.id).toBe(MONETAG_SCRIPT_ID);
-    expect(appended[0]?.src).toBe(MONETAG_TAG_SRC);
-    expect((appended[0]?.dataset as Record<string, string>)?.zone).toBe(MONETAG_ZONE);
+  test("download screen: file milne ki baat pehle, ad saaf likha hai", () => {
+    const copy = webAdCopy("ur", "download");
+    expect(copy.title).toContain("Download ho gaya");
+    expect(copy.body).toContain("sponsored ad");
+    expect(copy.continueLabel).toBe("Continue");
+    expect(copy.sponsoredLabel).toBe("Sponsored ad");
   });
 
-  test("pehle se laga tag dobara nahi lagta", () => {
-    const fakeDoc = {
-      getElementById: () => ({}),
-      createElement: () => ({ dataset: {} }),
-      head: { appendChild: () => { throw new Error("dobara nahi lagna chahiye"); } },
-      documentElement: { appendChild: () => {} },
-    } as unknown as Document;
+  test("coin-mining screen: coins milne ki baat hai", () => {
+    const copy = webAdCopy("en", "coin-mining");
+    expect(copy.title).toContain("Coins");
+    expect(copy.body).toContain("Coins");
+  });
 
-    expect(injectWebAdTag(fakeDoc)).toBe(false);
+  test("selected language: Arabic copy Arabic mein, ajnabi lang par English/Roman fallback", () => {
+    expect(webAdCopy("ar", "download").closeLabel).toBe("إغلاق");
+    expect(webAdCopy("xx", "download").title).toContain("Download ho gaya");
   });
 });

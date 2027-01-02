@@ -1,9 +1,11 @@
 import { ExternalLink, Sparkles } from "lucide-react";
+import { MONETAG_DIRECT_LINK_URL } from "@/lib/web-ad-tag";
 
 // Monetag Direct Link (SmartLink). Official method: a plain <a target="_blank">
 // that opens ONLY on an explicit user click. Never opened automatically,
-// never in an iframe, never as a popup/redirect.
-export const SMARTLINK_URL = "https://omg10.com/4/11883852";
+// never in an iframe, never as a popup/redirect. URL ka ek hi source
+// web-ad-tag.ts hai (download ad-screen bhi wahi istemal karti hai).
+export const SMARTLINK_URL = MONETAG_DIRECT_LINK_URL;
 
 // Hidden for AdSense review — set to true to show the sponsored bar again.
 const SHOW_SMARTLINK = false;

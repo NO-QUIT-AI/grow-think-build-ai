@@ -1,36 +1,70 @@
-// Website (web) ad tag — Monetag zone 11875406.
+// Website (web) ad — Monetag Direct Link (SmartLink) zone 11883852.
 //
-// Ye zone banner-box wala ad NAHI hai: quge5.com/88/tag.min.js OnClick
-// type ka tag hai. Monetag ki apni guide kehti hai ke OnClick/In-Page/
-// Vignette tag page ke <head> mein top-level lagta hai, iframe ke andar
-// nahi. Pehle ye tag sandboxed iframe (320x250 box) mein chal raha tha,
-// jahan popups/top-navigation band thay — is liye box hamesha khaali
-// safed dikhta tha aur earning bhi zero thi (live test 2027-01-02).
-//
-// Fix: koi khaali box nahi. Tag sirf owner rule ke mutabiq download ya
-// coin-mining kamyab honay ke BAAD main page ke head mein ek dafa load
-// hota hai (page load/timer par kabhi nahi), phir Monetag apne format
-// ke mutabiq ad dikhata hai. Native Android app mein ye tag kabhi nahi
-// chalta — wahan AdMob hai (RewardAd showForcedAd pehle check karta hai).
-export const MONETAG_ZONE = "11875406";
-export const MONETAG_TAG_SRC = "https://quge5.com/88/tag.min.js";
-export const MONETAG_SCRIPT_ID = "nqai-monetag-tag";
+// Kyun Direct Link, OnClick tag kyun nahi (2027-01-02 live tests):
+// 1) OnClick zone 11875406 (quge5.com/88/tag.min.js) sandboxed iframe
+//    box mein chala to sirf khaali safed "Advertisement" dabba aaya.
+// 2) Tag ko download ke BAAD head mein load kiya to bhi ad nahi aaya —
+//    Monetag guide ke mutabiq OnClick sirf page click par khulta hai
+//    aur tag ko click se PEHLE loaded hona chahiye; download wala
+//    click guzar chuka hota hai. Tag page-load par lagana owner rule
+//    ke khilaf hai (ad sirf download/coin-mining ke baad, kaam ke
+//    beech kabhi nahi — armed tag kisi bhi aglay click par phat sakta
+//    hai).
+// Direct Link official tareeqa plain <a target="_blank"> hai: sirf
+// user ke saaf click par khulta hai, automatic kabhi nahi. Is liye
+// download/coin-mining kamyab honay ke baad (file/coins pehle) ek
+// safed ad-screen aati hai; Continue dabane par sponsored ad naye
+// tab mein khulta hai, Close se bina ad wapas. Har download par
+// screen aati hai (owner rule, koi cap/timer nahi). Native Android
+// app mein ye kabhi nahi chalta — wahan AdMob hai.
+export const MONETAG_DIRECT_LINK_URL = "https://omg10.com/4/11883852";
 
-/** Tag ek page session mein sirf ek dafa load ho — dobara download par
- *  script stack nahi hota, Monetag ki apni frequency cap chalti hai. */
-export function shouldInjectWebAdTag(alreadyInjected: boolean): boolean {
-  return !alreadyInjected;
-}
+export type WebAdKind = "download" | "coin-mining";
 
-/** Main page ke head mein tag load karo (iframe kabhi nahi). */
-export function injectWebAdTag(doc: Document = document): boolean {
-  if (!shouldInjectWebAdTag(Boolean(doc.getElementById(MONETAG_SCRIPT_ID)))) return false;
-  const script = doc.createElement("script");
-  script.id = MONETAG_SCRIPT_ID;
-  script.src = MONETAG_TAG_SRC;
-  script.async = true;
-  script.dataset.zone = MONETAG_ZONE;
-  script.dataset.cfasync = "false";
-  (doc.head ?? doc.documentElement).appendChild(script);
-  return true;
+export type WebAdCopy = {
+  title: string;
+  body: string;
+  continueLabel: string;
+  closeLabel: string;
+  sponsoredLabel: string;
+};
+
+/** Ad-screen ka text user ki selected language mein (en/ur Roman/hi/ar). */
+export function webAdCopy(lang: string, kind: WebAdKind): WebAdCopy {
+  const done =
+    kind === "coin-mining"
+      ? {
+          en: "Coins mil gaye ✅",
+          ur: "Coins mil gaye ✅",
+          hi: "Coins मिल गए ✅",
+          ar: "وصلتك العملات ✅",
+        }
+      : {
+          en: "Download ho gaya ✅",
+          ur: "Download ho gaya ✅",
+          hi: "Download हो गया ✅",
+          ar: "اكتمل التنزيل ✅",
+        };
+  const body = {
+    en: "File aap ko mil gayi hai. Jaari rakhne ke liye Continue dabayein — ek sponsored ad naye tab mein khulega. Isi ad se NO QUIT AI sab ke liye free rehta hai.",
+    ur: "File aap ko mil gayi hai. Jaari rakhne ke liye Continue dabayein — ek sponsored ad naye tab mein khulega. Isi ad se NO QUIT AI sab ke liye free rehta hai.",
+    hi: "File आपको मिल गई है। जारी रखने के लिए Continue दबाएँ — एक sponsored ad नए tab में खुलेगा। इसी ad से NO QUIT AI सब के लिए free रहता है।",
+    ar: "وصلك الملف. اضغط Continue للمتابعة — سيفتح إعلان مدعوم في تبويب جديد. بهذا الإعلان يبقى NO QUIT AI مجانيًا للجميع.",
+  };
+  const coinBody = {
+    en: "Coins aap ke account mein aa gaye hain. Jaari rakhne ke liye Continue dabayein — ek sponsored ad naye tab mein khulega. Isi ad se NO QUIT AI sab ke liye free rehta hai.",
+    ur: "Coins aap ke account mein aa gaye hain. Jaari rakhne ke liye Continue dabayein — ek sponsored ad naye tab mein khulega. Isi ad se NO QUIT AI sab ke liye free rehta hai.",
+    hi: "Coins आपके account में आ गए हैं। जारी रखने के लिए Continue दबाएँ — एक sponsored ad नए tab में खुलेगा। इसी ad से NO QUIT AI सब के लिए free रहता है।",
+    ar: "وصلت العملات إلى حسابك. اضغط Continue للمتابعة — سيفتح إعلان مدعوم في تبويب جديد. بهذا الإعلان يبقى NO QUIT AI مجانيًا للجميع.",
+  };
+  const key = (["en", "ur", "hi", "ar"] as const).includes(lang as never)
+    ? (lang as "en" | "ur" | "hi" | "ar")
+    : "en";
+  return {
+    title: done[key],
+    body: kind === "coin-mining" ? coinBody[key] : body[key],
+    continueLabel: "Continue",
+    closeLabel: key === "ar" ? "إغلاق" : key === "hi" ? "बंद करें" : "Close",
+    sponsoredLabel: "Sponsored ad",
+  };
 }
