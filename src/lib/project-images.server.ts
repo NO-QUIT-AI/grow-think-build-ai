@@ -1,5 +1,5 @@
 import { fetchPollinationsImage } from "@/lib/pollinations.server";
-import { IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, mapConcurrent, staggeredImageRace } from "@/lib/image-race";
+import { IMAGE_RACE_CLOUDFLARE_MS, IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, mapConcurrent, staggeredImageRace } from "@/lib/image-race";
 import type { ProjectImageSlot } from "@/lib/project-images";
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -40,7 +40,7 @@ async function imageBytes(res: Response): Promise<{ bytes: ArrayBuffer; type: st
 
 /**
  * One project image, free route only, staggered race (owner rule 2026-12-27):
- * Pollinations flux at t=0, our API (Pollinations turbo) joins at 25s, free
+ * Pollinations flux at t=0, our API (Pollinations turbo) joins at 25s, Cloudflare FLUX HD backup joins at 35s (flag-gated), free
  * HuggingFace fallback joins at 47s; first image wins, losers aborted, hard
  * cap 90s. Waits out the 45-second free-photo cooldown instead of failing,
  * reporting progress while waiting so the chat watchdog sees the flow alive.
@@ -67,6 +67,11 @@ export async function* generateProjectImage(
   const winner = await staggeredImageRace([
     { provider: "pollinations-flux", delayMs: 0, run: pollinations("flux") },
     { provider: "pollinations-turbo", delayMs: IMAGE_RACE_OUR_API_MS, run: pollinations("turbo") },
+    {
+      provider: "cloudflare-flux",
+      delayMs: IMAGE_RACE_CLOUDFLARE_MS,
+      run: async (signal) => imageBytes(await (await import("@/lib/cloudflare-image.server")).cloudflareImage(slot.prompt, signal)),
+    },
     {
       provider: "huggingface",
       delayMs: IMAGE_RACE_FREE_FALLBACK_MS,

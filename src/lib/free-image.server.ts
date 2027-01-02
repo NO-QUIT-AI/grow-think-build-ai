@@ -1,5 +1,5 @@
 import { fetchPollinationsImage } from "@/lib/pollinations.server";
-import { IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, staggeredImageRace } from "@/lib/image-race";
+import { IMAGE_RACE_CLOUDFLARE_MS, IMAGE_RACE_FREE_FALLBACK_MS, IMAGE_RACE_OUR_API_MS, staggeredImageRace } from "@/lib/image-race";
 
 /** Prompt enhancement uses the same direct text-provider fallback. */
 export async function enhanceImagePrompt(prompt: string) {
@@ -53,13 +53,14 @@ async function pollinationsImage(prompt: string, model: "flux" | "turbo", signal
 /**
  * Server image, staggered free race (owner rule 2026-12-27): Pollinations
  * flux at t=0, our API (Pollinations turbo, owner key server-side) joins at
- * 25s, free HuggingFace fallback joins at 47s. First image wins, losers are
+ * 25s, Cloudflare FLUX HD backup joins at 35s (flag-gated, free Neurons), free HuggingFace fallback joins at 47s. First image wins, losers are
  * aborted; hard cap 90s. No paid provider is ever called.
  */
 export async function serverImage(prompt: string): Promise<Response> {
   const winner = await staggeredImageRace<Response>([
     { provider: "pollinations-flux", delayMs: 0, run: (signal) => pollinationsImage(prompt, "flux", signal) },
     { provider: "pollinations-turbo", delayMs: IMAGE_RACE_OUR_API_MS, run: (signal) => pollinationsImage(prompt, "turbo", signal) },
+    { provider: "cloudflare-flux", delayMs: IMAGE_RACE_CLOUDFLARE_MS, run: async (signal) => (await import("@/lib/cloudflare-image.server")).cloudflareImage(prompt, signal) },
     { provider: "huggingface", delayMs: IMAGE_RACE_FREE_FALLBACK_MS, run: (signal) => huggingFaceImage(prompt, signal) },
   ]);
   if (!winner) return new Response("All free image providers failed", { status: 502 });

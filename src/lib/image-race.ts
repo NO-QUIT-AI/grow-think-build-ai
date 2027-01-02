@@ -9,6 +9,7 @@
  * Free providers only — this never triggers a paid call.
  */
 export const IMAGE_RACE_OUR_API_MS = 25_000;
+export const IMAGE_RACE_CLOUDFLARE_MS = 35_000;
 export const IMAGE_RACE_FREE_FALLBACK_MS = 47_000;
 /** Hard cap so a hung provider can never stall the build forever. */
 export const IMAGE_RACE_MAX_MS = 90_000;
